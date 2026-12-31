@@ -45,15 +45,16 @@ public class ThemeCatalogTest {
         assertEquals("Pearl", ThemeTokens.resolveName("Pearl White"));
     }
 
-    @Test public void orbStyleCatalogHasSixRealisticStylesWithAuroraDefault() {
+    @Test public void orbStyleCatalogRestoresOriginalSixStylesWithAuraDefault() {
         assertEquals(6, OrbView.STYLES.length);
-        assertEquals("aurora_core", OrbView.DEFAULT_STYLE);
-        assertEquals("aurora_core", OrbView.resolveStyle(null));
-        assertEquals("aurora_core", OrbView.resolveStyle("Aura"));
-        assertEquals("plasma_ring", OrbView.resolveStyle("plasma_ring"));
-        assertEquals("solar_pulse", OrbView.resolveStyle("solar_pulse"));
-        assertEquals("emerald_mist", OrbView.resolveStyle("emerald_mist"));
-        assertEquals("neon_prism", OrbView.resolveStyle("neon_prism"));
-        assertEquals("obsidian_halo", OrbView.resolveStyle("obsidian_halo"));
+        assertEquals("Aura", OrbView.DEFAULT_STYLE);
+        assertEquals(Arrays.asList("Aura", "Glass", "Boond", "Aqeel", "Rings", "Chrome"), Arrays.asList(OrbView.STYLES));
+        assertEquals("Aura", OrbView.resolveStyle(null));
+        assertEquals("Aura", OrbView.resolveStyle("aurora_core"));
+        assertEquals("Glass", OrbView.resolveStyle("glass"));
+        assertEquals("Boond", OrbView.resolveStyle("Boond"));
+        assertEquals("Aqeel", OrbView.resolveStyle("aqeel"));
+        assertEquals("Rings", OrbView.resolveStyle("Rings"));
+        assertEquals("Chrome", OrbView.resolveStyle("chrome"));
     }
 }
