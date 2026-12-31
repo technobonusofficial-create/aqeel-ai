@@ -746,7 +746,9 @@ final class SettingsPanels {
             if (Build.VERSION.SDK_INT >= 31) {
                 try {
                     w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-                    w.setBlurBehindRadius(22);
+                    WindowManager.LayoutParams attrs = w.getAttributes();
+                    attrs.setBlurBehindRadius(22);
+                    w.setAttributes(attrs);
                 } catch (Throwable ignored) {}
             }
         }
