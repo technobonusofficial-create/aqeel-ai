@@ -35,7 +35,7 @@ public class IdentityResponderTest {
 
         String enUnset = IdentityResponder.matchWithProfiles("What is my name?", "", "Akil");
         assertNotNull(enUnset);
-        assertTrue(enUnset.contains("not set"));
+        assertTrue(enUnset.contains("isn't set"));
 
         // Updated profile name -> reflects immediately without restart
         String bnSet = IdentityResponder.matchWithProfiles("আমার নাম কী?", "আরিফ", "Akil");

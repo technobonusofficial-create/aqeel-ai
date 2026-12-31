@@ -1,7 +1,6 @@
 package com.cybertitanium.myra;
 
 import android.content.Context;
-import org.json.JSONArray;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -151,10 +150,16 @@ final class WakeWords {
             phrases.add("hey baby");
         }
         List<String> unsupported = c == null ? Collections.emptyList() : validateAgainstVoskGraph(c, phrases);
-        JSONArray arr = new JSONArray();
-        for (String ph : phrases) arr.put(ph);
-        arr.put("[unk]");
-        return new Config(custom, presetBaby, stable, new ArrayList<>(phrases), unsupported, arr.toString());
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        for (String ph : phrases) {
+            if (!first) sb.append(',');
+            sb.append('"').append(ph.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+            first = false;
+        }
+        if (!first) sb.append(',');
+        sb.append("\"[unk]\"]");
+        return new Config(custom, presetBaby, stable, new ArrayList<>(phrases), unsupported, sb.toString());
     }
 
     private static void addActiveVariants(Set<String> out, String raw) {
