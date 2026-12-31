@@ -743,7 +743,6 @@ final class Ui {
                     break;
                 case "eq": {
                     p.setStyle(Paint.Style.FILL);
-                    float d = getResources().getDisplayMetrics().density;
                     float totalH = Math.min(getHeight(), 24f * d);
                     float barW = Math.max(2.6f * d, totalH * 0.14f);
                     float gap = barW * 1.45f;
