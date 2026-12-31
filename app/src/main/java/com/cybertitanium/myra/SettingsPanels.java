@@ -79,7 +79,7 @@ final class SettingsPanels {
         container.setVerticalFadingEdgeEnabled(false);
         container.setOverScrollMode(View.OVER_SCROLL_NEVER);
         container.setClipToPadding(false);
-        container.setPadding(0, dp(4), 0, dp(16));
+        container.setPadding(0, dp(4), 0, dp(110));
         root = ui.vertical();
         container.addView(root, new ScrollView.LayoutParams(-1, -2));
         render();
@@ -235,10 +235,12 @@ final class SettingsPanels {
         root.addView(title);
         ui.gap(root, 10);
 
-        // Compact, flatter premium colorful glass Profile Header card
+        // Standalone single frosted glass Profile Header card (22dp radius, 18dp/16dp pad, 12dp bottom gap)
         LinearLayout profileCard = ui.row();
-        profileCard.setPadding(dp(12), dp(10), dp(12), dp(10));
-        profileCard.setBackground(ui.colorfulGlassCard(20, 1));
+        profileCard.setPadding(dp(18), dp(16), dp(18), dp(16));
+        profileCard.setBackground(ui.glassCard(22));
+        Ui.clearShadow(profileCard);
+        Ui.attachPressEffect(profileCard, prefs.flag("motion_enabled"));
         profileCard.setClickable(true);
         profileCard.setFocusable(true);
         profileCard.setOnClickListener(v -> open(PROFILE));
@@ -284,27 +286,21 @@ final class SettingsPanels {
         String phoneSub = AutomationState.ready(activity) ? "Accessibility connected" : "Permissions & Accessibility";
         String autoSub = (TriggerEngine.activeCount(activity) + CustomTriggerStore.enabledCount(activity)) + " active automations";
 
-        LinearLayout hubBox = ui.vertical();
-        hubBox.setBackground(ui.colorfulGlassCard(22, 0));
-        hubBox.setPadding(dp(12), dp(12), dp(12), dp(12));
+        // Standalone single frosted glass cards for every Settings category (zero outer double-border box)
+        hubRow(root, "speaker", "Voice & Speech", prefs.get("voice", "Aoede") + " · " + prefs.get("language", "en") + " · speed & pitch", VOICE, false);
+        hubRow(root, "key", "AI & API", apiSub, API, false);
+        hubRow(root, "wave", "Wake Word & Identity", wakeSub, WAKE, false);
+        hubRow(root, "shield", "Phone Control", phoneSub, PHONE, false);
+        hubRow(root, "bolt", "Automation", autoSub, AUTO, false);
+        hubRow(root, "lock", "Privacy & Memory", "Memory, identity bio & data controls", PRIVACY, false);
+        hubRow(root, "palette", "Appearance & Themes", ui.theme.name + " · " + prefs.get("orb_style", "Aura") + " orb", APPEAR, false);
+        hubRow(root, "cpu", "Advanced", "Diagnostics, live state & control check", ADVANCED, false);
+        hubRow(root, "info", "About", "Mohammad Akil Akhtar · AQEEL AI", ABOUT, true);
 
-        hubRow(hubBox, "speaker", "Voice & Speech", prefs.get("voice", "Aoede") + " · " + prefs.get("language", "en") + " · speed & pitch", VOICE, false);
-        hubRow(hubBox, "key", "AI & API", apiSub, API, false);
-        hubRow(hubBox, "wave", "Wake Word & Identity", wakeSub, WAKE, false);
-        hubRow(hubBox, "shield", "Phone Control", phoneSub, PHONE, false);
-        hubRow(hubBox, "bolt", "Automation", autoSub, AUTO, false);
-        hubRow(hubBox, "lock", "Privacy & Memory", "Memory, identity bio & data controls", PRIVACY, false);
-        hubRow(hubBox, "palette", "Appearance & Themes", ui.theme.name + " · " + prefs.get("orb_style", "Aura") + " orb", APPEAR, false);
-        hubRow(hubBox, "cpu", "Advanced", "Diagnostics, live state & control check", ADVANCED, false);
-        hubRow(hubBox, "info", "About", "Mohammad Akil Akhtar · AQEEL AI", ABOUT, true);
-
-        root.addView(hubBox, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 12);
-
         TextView sig = ui.text("Developed by Mohammad Akil Akhtar", 12, t.textMuted);
         sig.setGravity(Gravity.CENTER);
-        sig.setPadding(dp(12), dp(8), dp(12), dp(8));
-        sig.setBackground(ui.glassDetailRow(14));
+        sig.setPadding(dp(12), dp(10), dp(12), dp(10));
         root.addView(sig, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -481,9 +477,11 @@ final class SettingsPanels {
     private void hubRow(LinearLayout parent, String icon, String title, String sub, int target, boolean isLast) {
         ThemeTokens t = ui.theme;
         LinearLayout row = ui.row();
-        row.setMinimumHeight(dp(56));
-        row.setPadding(dp(12), dp(10), dp(10), dp(10));
-        row.setBackground(ui.glassDetailRow(16));
+        row.setMinimumHeight(dp(60));
+        row.setPadding(dp(18), dp(16), dp(18), dp(16));
+        row.setBackground(ui.glassCard(22));
+        Ui.clearShadow(row);
+        Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
         row.setClickable(true);
         row.setFocusable(true);
         row.setOnClickListener(v -> open(target));
@@ -492,8 +490,8 @@ final class SettingsPanels {
         row.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
 
         LinearLayout words = ui.vertical();
-        words.setPadding(dp(12), 0, dp(8), 0);
-        TextView tvT = ui.text(title, 15, t.textPrimary);
+        words.setPadding(dp(14), 0, dp(8), 0);
+        TextView tvT = ui.text(title, 15.5f, t.textPrimary);
         tvT.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         words.addView(tvT);
         ui.gap(words, 2);
@@ -507,7 +505,7 @@ final class SettingsPanels {
         row.addView(chev, new LinearLayout.LayoutParams(dp(18), dp(18)));
 
         parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        if (!isLast) ui.gap(parent, 8);
+        if (!isLast) ui.gap(parent, 12);
     }
 
     private void subHeader(String titleText) {
@@ -1656,11 +1654,11 @@ final class SettingsPanels {
     private LinearLayout card(String title, String sub, int variant) {
         ThemeTokens t = ui.theme;
         LinearLayout c = ui.vertical();
-        c.setPadding(dp(14), dp(14), dp(14), dp(14));
+        c.setPadding(dp(18), dp(16), dp(18), dp(16));
         c.setBackground(ui.glassCard(22));
         Ui.clearShadow(c);
         root.addView(c, new LinearLayout.LayoutParams(-1, -2));
-        ui.gap(root, 10);
+        ui.gap(root, 12);
 
         TextView h = ui.text(title, 16, t.textPrimary);
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -1690,11 +1688,10 @@ final class SettingsPanels {
     }
 
     private void rowAction(LinearLayout parent, String label, Runnable action) {
-        LinearLayout row = detailColumnBox();
         TextView btn = ui.pill(label, action);
-        row.addView(btn, new LinearLayout.LayoutParams(-1, -2));
-        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        ui.gap(parent, 8);
+        Ui.attachPressEffect(btn, prefs.flag("motion_enabled"));
+        parent.addView(btn, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(parent, 10);
     }
 
     private TextView statusLine(String text, int color) {

@@ -261,9 +261,7 @@ public final class MainActivity extends Activity {
     private LinearLayout buildHeader() {
         ThemeTokens t = ui.theme;
         LinearLayout top = ui.row();
-        top.setBackground(ui.glassNav(22));
-        Ui.clearShadow(top);
-        top.setPadding(dp(10), dp(4), dp(6), dp(4));
+        top.setPadding(dp(4), dp(4), dp(2), dp(4));
 
         brandView = new Ui.AqeelBrandView(this, t);
         brandView.setUserName(ProfileStore.rawDisplayName(this));
@@ -272,6 +270,7 @@ public final class MainActivity extends Activity {
         bellBtn = new FrameLayout(this);
         bellBtn.setBackground(ui.glassCard(18));
         Ui.clearShadow(bellBtn);
+        Ui.attachPressEffect(bellBtn, prefs.flag("motion_enabled"));
         bellBtn.setClickable(true);
         bellBtn.setFocusable(true);
         bellBtn.setContentDescription("Notifications and Control Center");
@@ -327,7 +326,7 @@ public final class MainActivity extends Activity {
         sv.setFillViewport(true);
         sv.setClipChildren(false);
         sv.setClipToPadding(false);
-        sv.setPadding(0, dp(8), 0, dp(16));
+        sv.setPadding(0, dp(10), 0, dp(110));
 
         LinearLayout inner = ui.vertical();
         inner.setClipChildren(false);
@@ -336,15 +335,15 @@ public final class MainActivity extends Activity {
         sv.addView(inner, new ScrollView.LayoutParams(-1, -2));
         container.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        // Unclipped 1:1 orb container with >= 24dp internal margin inside OrbView
+        // Unclipped 1:1 orb container with >= 28dp internal safe margin inside OrbView
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int orbBox = Math.max(dp(176), Math.min(Math.round(screenW * 0.52f), Math.round(screenH * 0.27f)));
+        int orbBox = Math.max(dp(190), Math.min(Math.round(screenW * 0.56f), Math.round(screenH * 0.29f)));
         homeOrb = new OrbView(this);
         applyOrbPreferences(homeOrb);
         homeOrb.setOnClickListener(v -> startListeningFlow());
         LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(orbBox, orbBox);
-        orbLp.topMargin = dp(6);
+        orbLp.topMargin = dp(8);
         inner.addView(homeOrb, orbLp);
 
         homeGreeting = ui.text(ProfileStore.hasDisplayName(this) ? "Hello, " + ProfileStore.displayName(this) + "!" : "Hello!", 26, t.textPrimary);
@@ -423,6 +422,7 @@ public final class MainActivity extends Activity {
         card.setPadding(dp(15), dp(14), dp(14), dp(14));
         card.setBackground(ui.glassCard(22));
         Ui.clearShadow(card);
+        Ui.attachPressEffect(card, prefs.flag("motion_enabled"));
         card.setMinimumHeight(dp(92));
         card.setClickable(true);
         card.setFocusable(true);
@@ -543,6 +543,8 @@ public final class MainActivity extends Activity {
         chatScroll.setVerticalScrollBarEnabled(false);
         chatScroll.setVerticalFadingEdgeEnabled(false);
         chatScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        chatScroll.setClipToPadding(false);
+        chatScroll.setPadding(0, 0, 0, dp(110));
         chatList = ui.vertical();
         chatScroll.addView(chatList, new ScrollView.LayoutParams(-1, -2));
         glassContainer.addView(chatScroll, new LinearLayout.LayoutParams(-1, -1));
@@ -628,7 +630,7 @@ public final class MainActivity extends Activity {
         sv.setVerticalFadingEdgeEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setClipToPadding(false);
-        sv.setPadding(0, dp(4), 0, dp(16));
+        sv.setPadding(0, dp(4), 0, dp(110));
 
         triggersView = ui.vertical();
         sv.addView(triggersView, new ScrollView.LayoutParams(-1, -2));
@@ -640,22 +642,20 @@ public final class MainActivity extends Activity {
 
         TextView addBtn = ui.text("+ New", 13, t.textPrimary);
         addBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        addBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
-        addBtn.setMinimumHeight(dp(40));
+        addBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
+        addBtn.setMinimumHeight(dp(44));
         addBtn.setGravity(Gravity.CENTER);
-        addBtn.setBackground(ui.glassCard(18));
+        addBtn.setBackground(ui.glassCard(22));
+        Ui.clearShadow(addBtn);
+        Ui.attachPressEffect(addBtn, prefs.flag("motion_enabled"));
         addBtn.setOnClickListener(v -> showTriggerEditor(null));
         titleRow.addView(addBtn);
         triggersView.addView(titleRow);
-        ui.gap(triggersView, 12);
+        ui.gap(triggersView, 14);
 
-        // Built-in sensor & schedule triggers
-        LinearLayout glassBox = ui.vertical();
-        glassBox.setBackground(ui.glassCard(24));
-        glassBox.setPadding(dp(12), dp(12), dp(12), dp(12));
-
+        // Standalone single frosted glass cards (NO outer nested container border)
         swClap = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_CLAP));
-        glassBox.addView(buildTriggerRow("Clap to wake", "Condition: 2 claps → Action: Open listening", swClap, v -> {
+        triggersView.addView(buildTriggerRow("Clap to wake", "Condition: 2 claps → Action: Open listening", swClap, v -> {
             if (swClap.isChecked() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 swClap.setChecked(false, false);
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
@@ -664,8 +664,8 @@ public final class MainActivity extends Activity {
             prefs.set(TriggerEngine.KEY_CLAP, swClap.isChecked());
             triggers.sync(resumed);
             updateTriggerSummary();
-        }));
-        ui.gap(glassBox, 10);
+        }), new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(triggersView, 12);
 
         swShake = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_SHAKE));
         LinearLayout shakeRow = buildTriggerRow("Shake for torch", ShakeTorchService.statusSummary(this), swShake, v -> {
@@ -675,22 +675,18 @@ public final class MainActivity extends Activity {
             updateTriggerSummary();
         });
         shakeSubText = (TextView) shakeRow.getTag(R.id.tag_sub);
-        glassBox.addView(shakeRow);
-        ui.gap(glassBox, 10);
+        triggersView.addView(shakeRow, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(triggersView, 12);
 
         swNight = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_NIGHT));
-        glassBox.addView(buildTriggerRow("Night silence", "Condition: 23:00–06:00 → Action: Mute unsolicited speech", swNight, v -> {
+        triggersView.addView(buildTriggerRow("Night silence", "Condition: 23:00–06:00 → Action: Mute unsolicited speech", swNight, v -> {
             prefs.set(TriggerEngine.KEY_NIGHT, swNight.isChecked());
             updateTriggerSummary();
-        }));
-
-        triggersView.addView(glassBox, new LinearLayout.LayoutParams(-1, -2));
+        }), new LinearLayout.LayoutParams(-1, -2));
         ui.gap(triggersView, 14);
 
-        // Custom Triggers CRUD container
+        // Custom Triggers rendered directly as standalone single glass cards (zero double borders)
         customTriggersList = ui.vertical();
-        customTriggersList.setBackground(ui.glassCard(22));
-        customTriggersList.setPadding(dp(14), dp(14), dp(14), dp(14));
         triggersView.addView(customTriggersList, new LinearLayout.LayoutParams(-1, -2));
         renderCustomTriggers();
 
@@ -709,31 +705,39 @@ public final class MainActivity extends Activity {
         customTriggersList.removeAllViews();
 
         LinearLayout hdr = ui.row();
+        hdr.setPadding(dp(4), 0, dp(4), 0);
         hdr.addView(ui.text("Custom Automations", 15, t.textPrimary), new LinearLayout.LayoutParams(0, -2, 1f));
         hdr.addView(ui.text("Voice & text rules", 11.5f, t.textMuted));
         customTriggersList.addView(hdr);
-        ui.gap(customTriggersList, 8);
+        ui.gap(customTriggersList, 10);
 
         List<CustomTriggerStore.Rule> rules = CustomTriggerStore.list(this);
         if (rules.isEmpty()) {
-            customTriggersList.addView(ui.text("No custom triggers yet. Tap “+ New” to create a phrase → action rule.", 12.5f, t.textSecondary));
-            ui.gap(customTriggersList, 8);
-            customTriggersList.addView(ui.pill("Create Custom Trigger", () -> showTriggerEditor(null)));
+            LinearLayout emptyCard = ui.vertical();
+            emptyCard.setBackground(ui.glassCard(22));
+            emptyCard.setPadding(dp(18), dp(16), dp(18), dp(16));
+            Ui.clearShadow(emptyCard);
+            emptyCard.addView(ui.text("No custom triggers yet. Tap “+ New” to create a phrase → action rule.", 13, t.textSecondary));
+            ui.gap(emptyCard, 12);
+            emptyCard.addView(ui.pill("Create Custom Trigger", () -> showTriggerEditor(null)));
+            customTriggersList.addView(emptyCard, new LinearLayout.LayoutParams(-1, -2));
             return;
         }
 
         for (CustomTriggerStore.Rule rule : rules) {
             LinearLayout card = ui.vertical();
-            card.setBackground(ui.glassCard(18));
-            card.setPadding(dp(12), dp(10), dp(12), dp(10));
+            card.setBackground(ui.glassCard(22));
+            card.setPadding(dp(18), dp(16), dp(18), dp(16));
+            Ui.clearShadow(card);
+            Ui.attachPressEffect(card, prefs.flag("motion_enabled"));
 
             LinearLayout top = ui.row();
             LinearLayout words = ui.vertical();
-            TextView tvN = ui.text(rule.name.isEmpty() ? rule.phrase : rule.name, 14.5f, t.textPrimary);
+            TextView tvN = ui.text(rule.name.isEmpty() ? rule.phrase : rule.name, 15.5f, t.textPrimary);
             tvN.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             words.addView(tvN);
-            ui.gap(words, 2);
-            words.addView(ui.text(rule.summary(), 11.5f, t.textSecondary));
+            ui.gap(words, 3);
+            words.addView(ui.text(rule.summary(), 12, t.textSecondary));
             top.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
 
             Ui.GlassSwitch sw = new Ui.GlassSwitch(this, t, rule.enabled);
@@ -743,7 +747,7 @@ public final class MainActivity extends Activity {
             });
             top.addView(sw);
             card.addView(top);
-            ui.gap(card, 8);
+            ui.gap(card, 10);
 
             LinearLayout actions = ui.row();
             TextView runB = ui.pill("Run", () -> executeCustomRule(rule));
@@ -753,8 +757,8 @@ public final class MainActivity extends Activity {
                 renderCustomTriggers();
                 updateTriggerSummary();
             });
-            LinearLayout.LayoutParams a1 = new LinearLayout.LayoutParams(0, -2, 1f); a1.rightMargin = dp(5);
-            LinearLayout.LayoutParams a2 = new LinearLayout.LayoutParams(0, -2, 1f); a2.rightMargin = dp(5);
+            LinearLayout.LayoutParams a1 = new LinearLayout.LayoutParams(0, -2, 1f); a1.rightMargin = dp(6);
+            LinearLayout.LayoutParams a2 = new LinearLayout.LayoutParams(0, -2, 1f); a2.rightMargin = dp(6);
             LinearLayout.LayoutParams a3 = new LinearLayout.LayoutParams(0, -2, 1f);
             actions.addView(runB, a1);
             actions.addView(editB, a2);
@@ -762,7 +766,7 @@ public final class MainActivity extends Activity {
             card.addView(actions);
 
             customTriggersList.addView(card, new LinearLayout.LayoutParams(-1, -2));
-            ui.gap(customTriggersList, 8);
+            ui.gap(customTriggersList, 12);
         }
     }
 
@@ -874,9 +878,11 @@ public final class MainActivity extends Activity {
     private LinearLayout buildTriggerRow(String title, String sub, Ui.GlassSwitch sw, View.OnClickListener afterToggle) {
         ThemeTokens t = ui.theme;
         LinearLayout row = ui.row();
-        row.setPadding(dp(14), dp(13), dp(12), dp(13));
-        row.setBackground(ui.glassCard(20));
-        row.setMinimumHeight(dp(60));
+        row.setPadding(dp(18), dp(16), dp(18), dp(16));
+        row.setBackground(ui.glassCard(22));
+        Ui.clearShadow(row);
+        Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
+        row.setMinimumHeight(dp(64));
 
         LinearLayout words = ui.vertical();
         TextView tvTitle = ui.text(title, 15.5f, t.textPrimary);
@@ -1173,10 +1179,12 @@ public final class MainActivity extends Activity {
 
     private void updateNavHighlights() {
         ThemeTokens t = ui.theme;
+        int activeColor = t.light ? 0xFF101828 : 0xFFFFFFFF;
+        int inactiveColor = t.light ? 0x8C101828 : 0x8CFFFFFF;
         for (int i = 0; i < 4; i++) {
             boolean active = !listeningOverlay && i == currentTab;
             navItems[i].setBackground(active ? ui.glassActivePill(22) : null);
-            int c = active ? t.textPrimary : t.textSecondary;
+            int c = active ? activeColor : inactiveColor;
             navIcons[i].setTint(c);
             navLabels[i].setTextColor(c);
             navLabels[i].setTypeface(Typeface.create(active ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));

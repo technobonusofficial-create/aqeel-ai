@@ -92,8 +92,12 @@ final class Ui {
         return liquidSurface(theme.glassFill, theme.glassFill, radius, theme.border);
     }
 
+    /** Borderless subtle inset row for controls inside a big standalone frosted glass card (zero double border). */
     android.graphics.drawable.Drawable glassDetailRow(int radius) {
-        return liquidSurface(theme.rowGlassTop, theme.rowGlassBottom, radius, theme.rowGlassBorder);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(theme.light ? 0x36FFFFFF : 0x12FFFFFF);
+        d.setCornerRadius(dp(radius));
+        return d;
     }
 
     /** Primary high-contrast Save / Apply button distinct from glass cards and secondary pills. */
@@ -196,7 +200,10 @@ final class Ui {
     }
 
     android.graphics.drawable.Drawable glassActivePill(int radius) {
-        return liquidSurface(theme.glassActive, theme.glassBottom, radius, theme.primaryAccent);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(theme.light ? 0xA8FFFFFF : 0x2EFFFFFF);
+        d.setCornerRadius(dp(radius));
+        return d;
     }
 
     android.graphics.drawable.Drawable glassComposer(int radius) {
@@ -212,9 +219,9 @@ final class Ui {
         view.setOnTouchListener((v, event) -> {
             int a = event.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
-                v.animate().scaleX(0.975f).scaleY(0.975f).setDuration(150).start();
+                v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(140).start();
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                v.animate().scaleX(1f).scaleY(1f).setDuration(190).start();
+                v.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
             }
             return false;
         });
@@ -245,9 +252,9 @@ final class Ui {
     TextView pill(String s, Runnable action) {
         TextView t = text(s, 13.5f, theme.textPrimary);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        t.setPadding(dp(16), dp(12), dp(16), dp(12));
         t.setMinimumHeight(dp(48));
-        t.setBackground(glassDetailRow(14));
+        t.setBackground(glassCard(18));
         clearShadow(t);
         t.setClickable(true);
         t.setFocusable(true);
