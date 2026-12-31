@@ -4,9 +4,11 @@ import android.content.Context;
 import java.util.regex.Pattern;
 
 /**
- * Explicit local intent handler for developer/creator identity questions.
- * Supports full scripted response, short mode, editable custom bio, and opt-out/speech toggle
- * without sending biography details to external cloud services.
+ * Explicit local intent handler for:
+ * 1) User's own saved profile name ("আমার নাম কী?", "What is my name?", etc.)
+ * 2) Assistant's own name (using separated persistent assistantName, default "Akil")
+ * 3) Developer/creator identity ("তোমাকে কে তৈরি করেছে?", "Who made you?", etc.)
+ * Runs purely locally and never exposes profile/biography details to external cloud APIs.
  */
 final class IdentityResponder {
     static final String KEY_ENABLED = "identity_enabled";
@@ -66,6 +68,24 @@ final class IdentityResponder {
     static final String HINGLISH_SHORT =
             "Mujhe Mohammad Akil Akhtar ne banaya hai. Mera naam Akil AI (AQEEL AI) hai.";
 
+    private static final Pattern USER_NAME_BN = Pattern.compile(
+            "(?is)^(?:(?:hey|hello|হ্যালো|হেলো)\\s+)?(?:(?:aqeel|akil|আকিল)[,، ]+)?(?:আমার নাম (?:কী|কি|টা কী|টা কি)|আমাকে কি নামে চেনো|আমি কে)[?।! ]*$");
+    private static final Pattern USER_NAME_EN = Pattern.compile(
+            "(?is)^(?:(?:hey|hello)\\s+)?(?:(?:aqeel|akil)[, ]+)?(?:what(?:'?s| is) my name|tell me my name|do you know my name|who am i)[?!. ]*$");
+    private static final Pattern USER_NAME_HI = Pattern.compile(
+            "(?is)^(?:मेरा नाम क्या है|मैं कौन हूँ)[?।! ]*$");
+    private static final Pattern USER_NAME_HINGLISH = Pattern.compile(
+            "(?is)^(?:(?:hey|hello)\\s+)?(?:(?:aqeel|akil)[, ]+)?(?:mera naam kya hai|main kaun hoon|mera naam batao)[?!. ]*$");
+
+    private static final Pattern ASSIST_NAME_BN = Pattern.compile(
+            "(?is)^(?:(?:hey|hello|হ্যালো|হেলো)\\s+)?(?:(?:aqeel|akil|আকিল)[,، ]+)?(?:তোমার নাম (?:কী|কি)|আপনার নাম (?:কী|কি)|তুমি কে|আপনি কে)[?।! ]*$");
+    private static final Pattern ASSIST_NAME_EN = Pattern.compile(
+            "(?is)^(?:(?:hey|hello)\\s+)?(?:(?:aqeel|akil)[, ]+)?(?:what(?:'?s| is) your name|who are you|tell me your name)[?!. ]*$");
+    private static final Pattern ASSIST_NAME_HI = Pattern.compile(
+            "(?is)^(?:तुम्हारा नाम क्या है|आपका नाम क्या है|तुम कौन हो)[?।! ]*$");
+    private static final Pattern ASSIST_NAME_HINGLISH = Pattern.compile(
+            "(?is)^(?:(?:hey|hello)\\s+)?(?:(?:aqeel|akil)[, ]+)?(?:tumhara naam kya hai|aapka naam kya hai|tum kaun ho)[?!. ]*$");
+
     private static final Pattern BN_IDENTITY = Pattern.compile(
             "(?is)(?:তোমাকে|তুমারে|আপনাকে|আকিল(?:কে)?|এআই(?:কে)?).*?(?:কে বানিয়েছে|কে বানিয়েছে|কে বানালো|কে বানাইছে|কে তৈরি করেছে|কে তৈরি করলো|কে ডেভেলপ করেছে|কার তৈরি)"
                     + "|(?:কে তোমাকে|কে তুমারে).*?(?:বানিয়েছে|বানিয়েছে|বানালো|তৈরি করেছে|ডেভেলপ করেছে)"
@@ -85,7 +105,36 @@ final class IdentityResponder {
             "(?is)(?:tumhe|tujhe|aapko|aqeel ko|akil ko).*?(?:kisne banaya|kisne create kiya|kisne develop kiya)"
                     + "|(?:tumhara|tera|aapka).*?(?:developer kaun|owner kaun|creator kaun|malik kaun)");
 
+    static boolean isUserNameQuestion(String raw) {
+        if (raw == null) return false;
+        String s = raw.trim();
+        if (s.isEmpty() || s.length() > 140) return false;
+        return USER_NAME_BN.matcher(s).find()
+                || USER_NAME_EN.matcher(s).find()
+                || USER_NAME_HI.matcher(s).find()
+                || USER_NAME_HINGLISH.matcher(s).find();
+    }
+
+    static boolean isAssistantNameQuestion(String raw) {
+        if (raw == null) return false;
+        String s = raw.trim();
+        if (s.isEmpty() || s.length() > 140) return false;
+        return ASSIST_NAME_BN.matcher(s).find()
+                || ASSIST_NAME_EN.matcher(s).find()
+                || ASSIST_NAME_HI.matcher(s).find()
+                || ASSIST_NAME_HINGLISH.matcher(s).find();
+    }
+
     static boolean isIdentityQuestion(String raw) {
+        if (raw == null) return false;
+        String s = raw.trim();
+        if (s.isEmpty() || s.length() > 220) return false;
+        return isUserNameQuestion(s)
+                || isAssistantNameQuestion(s)
+                || isDeveloperQuestion(s);
+    }
+
+    static boolean isDeveloperQuestion(String raw) {
         if (raw == null) return false;
         String s = raw.trim();
         if (s.isEmpty() || s.length() > 220) return false;
@@ -96,19 +145,42 @@ final class IdentityResponder {
     }
 
     static String match(String raw) {
-        return match(null, raw, false);
+        return match(null, raw, false, "", ProfileStore.DEFAULT_ASSISTANT_NAME);
     }
 
     static String match(Context c, String raw) {
-        return match(c, raw, false);
+        String prof = c == null ? "" : ProfileStore.rawDisplayName(c);
+        String asst = c == null ? ProfileStore.DEFAULT_ASSISTANT_NAME : ProfileStore.assistantName(c);
+        return match(c, raw, false, prof, asst);
     }
 
     static String speechReply(Context c, String raw) {
-        return match(c, raw, true);
+        String prof = c == null ? "" : ProfileStore.rawDisplayName(c);
+        String asst = c == null ? ProfileStore.DEFAULT_ASSISTANT_NAME : ProfileStore.assistantName(c);
+        return match(c, raw, true, prof, asst);
     }
 
-    private static String match(Context c, String raw, boolean forSpeech) {
-        if (!isIdentityQuestion(raw)) return null;
+    /** Pure JVM overload for deterministic unit tests without Android Context. */
+    static String matchWithProfiles(String raw, String profileName, String assistantName) {
+        return match(null, raw, false,
+                profileName == null ? "" : profileName.trim(),
+                (assistantName == null || assistantName.trim().isEmpty())
+                        ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName.trim());
+    }
+
+    private static String match(Context c, String raw, boolean forSpeech, String profileName, String assistantName) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        if (s.isEmpty()) return null;
+
+        if (isUserNameQuestion(s)) {
+            return answerUserName(s, profileName);
+        }
+        if (isAssistantNameQuestion(s)) {
+            return answerAssistantName(s, assistantName);
+        }
+        if (!isDeveloperQuestion(s)) return null;
+
         boolean enabled = true, shortMode = false, speakBio = true;
         String custom = "";
         if (c != null) {
@@ -121,18 +193,61 @@ final class IdentityResponder {
         }
         if (forSpeech && !speakBio) shortMode = true;
 
-        String s = raw.trim();
-        if (!custom.isEmpty() && !shortMode) return custom;
+        if (!custom.isEmpty() && !shortMode) return applyAssistantName(custom, assistantName);
         if (BN_IDENTITY.matcher(s).find() || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
-            return shortMode ? BENGALI_SHORT : BENGALI_RESPONSE;
+            return applyAssistantName(shortMode ? BENGALI_SHORT : BENGALI_RESPONSE, assistantName);
         }
         if (HI_IDENTITY.matcher(s).find() || s.matches("(?s).*[\\u0900-\\u097F].*")) {
-            return shortMode ? HINDI_SHORT : HINDI_RESPONSE;
+            return applyAssistantName(shortMode ? HINDI_SHORT : HINDI_RESPONSE, assistantName);
         }
         if (HINGLISH_IDENTITY.matcher(s).find()) {
-            return shortMode ? HINGLISH_SHORT : HINGLISH_RESPONSE;
+            return applyAssistantName(shortMode ? HINGLISH_SHORT : HINGLISH_RESPONSE, assistantName);
         }
-        return shortMode ? ENGLISH_SHORT : ENGLISH_RESPONSE;
+        return applyAssistantName(shortMode ? ENGLISH_SHORT : ENGLISH_RESPONSE, assistantName);
+    }
+
+    private static String answerUserName(String s, String profileName) {
+        boolean hasName = profileName != null && !profileName.isEmpty();
+        if (USER_NAME_BN.matcher(s).find() || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
+            return hasName
+                    ? "আপনার নাম " + profileName + "।"
+                    : "আপনার নাম এখনো সেট করা হয়নি। আপনার নাম কী বলুন, অথবা Settings → প্রোফাইলে গিয়ে সেভ করুন।";
+        }
+        if (USER_NAME_HI.matcher(s).find() || s.matches("(?s).*[\\u0900-\\u097F].*")) {
+            return hasName
+                    ? "आपका नाम " + profileName + " है।"
+                    : "आपका नाम अभी सेट नहीं है। कृपया Settings में प्रोफ़ाइल खोलकर अपना नाम सेव करें।";
+        }
+        if (USER_NAME_HINGLISH.matcher(s).find()) {
+            return hasName
+                    ? "Aapka naam " + profileName + " hai."
+                    : "Aapka naam abhi set nahi hai. Kripya Settings me Profile kholkar apna naam save karein.";
+        }
+        return hasName
+                ? "Your name is " + profileName + "."
+                : "Your profile name isn't set yet. What should I call you, or you can save it in Settings → Profile?";
+    }
+
+    private static String answerAssistantName(String s, String assistantName) {
+        String name = (assistantName == null || assistantName.isEmpty())
+                ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName;
+        if (ASSIST_NAME_BN.matcher(s).find() || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
+            return "আমার নাম " + name + " — AQEEL AI ভয়েস অ্যাসিস্ট্যান্ট। আমাকে তৈরি করেছেন মোহাম্মদ আকিল আখতার।";
+        }
+        if (ASSIST_NAME_HI.matcher(s).find() || s.matches("(?s).*[\\u0900-\\u097F].*")) {
+            return "मेरा नाम " + name + " है — AQEEL AI वॉइस असिस्टेंट। मुझे मोहम्मद अकील अख्तर ने बनाया है।";
+        }
+        if (ASSIST_NAME_HINGLISH.matcher(s).find()) {
+            return "Mera naam " + name + " hai — AQEEL AI voice assistant. Mujhe Mohammad Akil Akhtar ne banaya hai.";
+        }
+        return "My name is " + name + ", your AQEEL AI voice assistant created by Mohammad Akil Akhtar.";
+    }
+
+    private static String applyAssistantName(String text, String assistantName) {
+        if (assistantName == null || assistantName.isEmpty() || ProfileStore.DEFAULT_ASSISTANT_NAME.equals(assistantName)) {
+            return text;
+        }
+        return text.replace("Akil AI", assistantName + " AI");
     }
 
     static String speechLocaleHint(String text) {

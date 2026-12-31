@@ -78,6 +78,137 @@ final class Ui {
         return d;
     }
 
+    GradientDrawable colorfulGlassCard(int radius, int variant) {
+        int c1, c2;
+        switch (Math.abs(variant) % 3) {
+            case 1:
+                c1 = theme.cardTintB1;
+                c2 = theme.cardTintB2;
+                break;
+            case 2:
+                c1 = theme.cardTintC1;
+                c2 = theme.cardTintC2;
+                break;
+            default:
+                c1 = theme.cardTintA1;
+                c2 = theme.cardTintA2;
+                break;
+        }
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
+        d.setCornerRadius(dp(radius));
+        d.setStroke(Math.max(1, dp(1)), theme.glassBorderTop);
+        return d;
+    }
+
+    GradientDrawable glassDetailRow(int radius) {
+        GradientDrawable d = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{theme.rowGlassTop, theme.rowGlassBottom}
+        );
+        d.setCornerRadius(dp(radius));
+        d.setStroke(Math.max(1, dp(1)), theme.rowGlassBorder);
+        return d;
+    }
+
+    /** Primary high-contrast Save / Apply button distinct from glass cards and secondary pills. */
+    static final class SaveButton extends LinearLayout {
+        enum VisualState { DISABLED, READY, SAVING, SAVED, ERROR }
+
+        private final ThemeTokens theme;
+        private final String baseLabel;
+        private final Icon icon;
+        private final TextView labelTv;
+        private final Ui ui;
+        private VisualState state = VisualState.DISABLED;
+
+        SaveButton(Ui ui, String label, Runnable onClick) {
+            super(ui.c);
+            this.ui = ui;
+            this.theme = ui.theme;
+            this.baseLabel = label;
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER);
+            setMinimumHeight(ui.dp(48));
+            setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+            setClickable(true);
+            setFocusable(true);
+
+            icon = new Icon(ui.c, "save", theme.saveText);
+            addView(icon, new LayoutParams(ui.dp(18), ui.dp(18)));
+
+            View gap = new View(ui.c);
+            addView(gap, new LayoutParams(ui.dp(8), 1));
+
+            labelTv = ui.text(label, 14, theme.saveText);
+            labelTv.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+            labelTv.setMaxLines(1);
+            labelTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            addView(labelTv);
+
+            setOnClickListener(v -> {
+                if (state == VisualState.READY || state == VisualState.ERROR) {
+                    onClick.run();
+                }
+            });
+            setVisualState(VisualState.DISABLED, null);
+        }
+
+        void setVisualState(VisualState next, String overrideText) {
+            this.state = next;
+            boolean active = next == VisualState.READY || next == VisualState.ERROR;
+            setEnabled(active);
+            setClickable(active);
+
+            if (next == VisualState.READY) {
+                GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{theme.saveGradStart, theme.saveGradEnd});
+                bg.setCornerRadius(ui.dp(16));
+                bg.setStroke(Math.max(1, ui.dp(1)), 0x66FFFFFF);
+                setBackground(bg);
+                icon.setType("save");
+                icon.setTint(theme.saveText);
+                labelTv.setTextColor(theme.saveText);
+                labelTv.setText(overrideText != null ? overrideText : baseLabel);
+                setAlpha(1f);
+            } else if (next == VisualState.SAVING) {
+                GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{theme.saveGradStart, theme.saveGradEnd});
+                bg.setCornerRadius(ui.dp(16));
+                setBackground(bg);
+                icon.setType("save");
+                icon.setTint(theme.saveText);
+                labelTv.setTextColor(theme.saveText);
+                labelTv.setText(overrideText != null ? overrideText : "Saving…");
+                setAlpha(0.75f);
+            } else if (next == VisualState.SAVED) {
+                GradientDrawable bg = ui.shape(theme.light ? 0x22139A67 : 0x3026B87A, 16, theme.accentGreen);
+                setBackground(bg);
+                icon.setType("check");
+                icon.setTint(theme.accentGreen);
+                labelTv.setTextColor(theme.accentGreen);
+                labelTv.setText(overrideText != null ? overrideText : "Saved");
+                setAlpha(1f);
+            } else if (next == VisualState.ERROR) {
+                GradientDrawable bg = ui.shape(0x44FF3B30, 16, theme.accentRed);
+                setBackground(bg);
+                icon.setType("save");
+                icon.setTint(theme.textPrimary);
+                labelTv.setTextColor(theme.textPrimary);
+                labelTv.setText(overrideText != null ? overrideText : "Retry " + baseLabel);
+                setAlpha(1f);
+            } else {
+                GradientDrawable bg = ui.shape(theme.saveDisabledBg, 16, theme.saveDisabledBorder);
+                setBackground(bg);
+                icon.setType("save");
+                icon.setTint(theme.saveDisabledText);
+                labelTv.setTextColor(theme.saveDisabledText);
+                labelTv.setText(overrideText != null ? overrideText : baseLabel);
+                setAlpha(0.85f);
+            }
+            setContentDescription(labelTv.getText());
+        }
+    }
+
     GradientDrawable glassActivePill(int radius) {
         GradientDrawable d = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -652,6 +783,17 @@ final class Ui {
                         c.drawLine(x + s * 0.26f, y + k * s * 0.12f, x + s * 0.42f, y + k * s * 0.12f, p);
                     }
                     break;
+                case "save": {
+                    c.drawRoundRect(new RectF(x - s * 0.38f, y - s * 0.38f, x + s * 0.38f, y + s * 0.38f), s * 0.10f, s * 0.10f, p);
+                    c.drawRect(x - s * 0.22f, y - s * 0.38f, x + s * 0.16f, y - s * 0.12f, p);
+                    c.drawRoundRect(new RectF(x - s * 0.22f, y + s * 0.06f, x + s * 0.22f, y + s * 0.38f), s * 0.05f, s * 0.05f, p);
+                    break;
+                }
+                case "check": {
+                    c.drawLine(x - s * 0.34f, y + s * 0.04f, x - s * 0.08f, y + s * 0.30f, p);
+                    c.drawLine(x - s * 0.08f, y + s * 0.30f, x + s * 0.36f, y - s * 0.24f, p);
+                    break;
+                }
                 case "settings":
                     c.drawCircle(x, y, s * 0.28f, p);
                     for (int k = 0; k < 8; k++) {

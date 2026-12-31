@@ -30,7 +30,11 @@ final class GeminiTextClient {
         String memory = prefs.get("memory", "");
 
         try {
-            String sys = "You are AQEEL AI, a helpful personal Android assistant. Reply concisely and naturally in preferred language (" + lang + "). "
+            String assistantName = ProfileStore.assistantName(context);
+            String userName = ProfileStore.rawDisplayName(context);
+            String profileNote = userName.isEmpty() ? "" : " User's profile name: " + userName + ".";
+            String sys = "You are " + assistantName + " (AQEEL AI), a helpful personal Android assistant developed by Mohammad Akil Akhtar." + profileNote
+                    + " Reply concisely and naturally in preferred language (" + lang + "). "
                     + "Do not fabricate device actions or unseen data. User preferences: " + memory.substring(0, Math.min(800, memory.length()));
             JSONObject body = new JSONObject()
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))

@@ -60,6 +60,10 @@ final class WakeEngine implements AutoCloseable {
                 }
                 errors = 0;
                 clip.add(buf, n);
+                if (VoiceStudio.isSpeaking() || PrivateSpeech.isSpeaking()) {
+                    stable = 0;
+                    continue;
+                }
                 if (hit) {
                     if (clip.finished()) break;
                     continue;

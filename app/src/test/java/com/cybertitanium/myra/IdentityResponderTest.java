@@ -26,6 +26,45 @@ public class IdentityResponderTest {
         assertEquals(IdentityResponder.HINGLISH_RESPONSE, IdentityResponder.match("Tumhe kisne banaya?"));
     }
 
+    @Test public void userProfileNameDynamicAcrossLanguages() {
+        // Unset -> asks cleanly
+        String bnUnset = IdentityResponder.matchWithProfiles("আমার নাম কী?", "", "Akil");
+        assertNotNull(bnUnset);
+        assertFalse(bnUnset.contains("User"));
+        assertTrue(bnUnset.contains("সেট করা হয়নি"));
+
+        String enUnset = IdentityResponder.matchWithProfiles("What is my name?", "", "Akil");
+        assertNotNull(enUnset);
+        assertTrue(enUnset.contains("not set"));
+
+        // Updated profile name -> reflects immediately without restart
+        String bnSet = IdentityResponder.matchWithProfiles("আমার নাম কী?", "আরিফ", "Akil");
+        assertEquals("আপনার নাম আরিফ।", bnSet);
+
+        String bnUpdated = IdentityResponder.matchWithProfiles("আমার নাম কি", "Rahim", "Akil");
+        assertEquals("আপনার নাম Rahim।", bnUpdated);
+
+        String enSet = IdentityResponder.matchWithProfiles("What's my name?", "Rahim", "Akil");
+        assertEquals("Your name is Rahim.", enSet);
+    }
+
+    @Test public void assistantNameSeparateFromWakePhraseAndProfileName() {
+        String bnAsst = IdentityResponder.matchWithProfiles("তোমার নাম কী?", "Rahim", "Aqeel");
+        assertNotNull(bnAsst);
+        assertTrue(bnAsst.contains("Aqeel"));
+        assertFalse(bnAsst.contains("Rahim"));
+
+        String enAsst = IdentityResponder.matchWithProfiles("What is your name?", "Rahim", "Nova");
+        assertNotNull(enAsst);
+        assertTrue(enAsst.contains("Nova"));
+        assertFalse(enAsst.contains("Rahim"));
+
+        // Developer bio adopts custom assistantName cleanly
+        String devCustom = IdentityResponder.matchWithProfiles("Who developed you?", "Rahim", "Aqeel");
+        assertTrue(devCustom.contains("Aqeel AI"));
+        assertTrue(devCustom.contains("Mohammad Akil Akhtar"));
+    }
+
     @Test public void unrelatedQueriesDoNotTrigger() {
         assertNull(IdentityResponder.match("আজ আবহাওয়া কেমন?"));
         assertNull(IdentityResponder.match("open YouTube"));

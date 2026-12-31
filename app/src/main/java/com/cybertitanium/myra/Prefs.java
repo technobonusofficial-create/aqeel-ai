@@ -14,6 +14,8 @@ final class Prefs {
     boolean flag(String key){return p.getBoolean(key,false);}
     void set(String key,String value){p.edit().putString(key,value).apply();}
     void set(String key,boolean value){p.edit().putBoolean(key,value).apply();}
+    boolean setCommit(String key,String value){return p.edit().putString(key,value).commit();}
+    boolean setCommit(String key,boolean value){return p.edit().putBoolean(key,value).commit();}
     private javax.crypto.SecretKey key() throws Exception{
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
         if(!ks.containsAlias("myra_private_v1")){

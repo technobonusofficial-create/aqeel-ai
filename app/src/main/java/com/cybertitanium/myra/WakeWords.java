@@ -7,13 +7,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * Custom offline wake-word configuration, sensitivity, preset ("Hey Baby" off by default),
- * and honest vocabulary validation against the bundled English Vosk model.
+ * Custom offline wake-word configuration, sensitivity, optional "Hey Baby" preset (off by default),
+ * honest OpenFst Gr.fst token validation, and old-phrase rejection when changed.
  */
 final class WakeWords {
     static final String KEY_PHRASE = "wake_custom_phrase";
     static final String KEY_PRESET_BABY = "wake_preset_baby";
     static final String KEY_SENSITIVITY = "wake_sensitivity";
+    private static final String KEY_MIGRATED = "wake_v7_migrated";
 
     static final String DEFAULT_PHRASE = "Hey Akil";
 
@@ -43,14 +44,57 @@ final class WakeWords {
         }
     }
 
+    static final class Validation {
+        final boolean valid;
+        final String normalized;
+        final String error;
+        final List<String> unsupportedWords;
+
+        Validation(boolean valid, String normalized, String error, List<String> unsupportedWords) {
+            this.valid = valid;
+            this.normalized = normalized;
+            this.error = error;
+            this.unsupportedWords = unsupportedWords;
+        }
+    }
+
+    static void migrate(Context c) {
+        if (c == null) return;
+        Prefs p = new Prefs(c);
+        if (p.flag(KEY_MIGRATED)) return;
+        if (!p.p.contains(KEY_PHRASE) || p.get(KEY_PHRASE, "").trim().isEmpty()) {
+            p.set(KEY_PHRASE, DEFAULT_PHRASE);
+        }
+        p.set(KEY_MIGRATED, true);
+    }
+
     static String customPhrase(Prefs p) {
         String raw = p.get(KEY_PHRASE, DEFAULT_PHRASE).trim();
         return raw.isEmpty() ? DEFAULT_PHRASE : raw;
     }
 
+    static boolean saveCustomPhrase(Prefs p, String phrase) {
+        String clean = sanitizePhrase(phrase);
+        if (clean.length() < 2) return false;
+        return p.setCommit(KEY_PHRASE, clean);
+    }
+
     static void setCustomPhrase(Prefs p, String phrase) {
-        String clean = phrase == null ? "" : phrase.trim().replaceAll("\\s+", " ");
-        p.set(KEY_PHRASE, clean.isEmpty() ? DEFAULT_PHRASE : clean);
+        saveCustomPhrase(p, phrase);
+    }
+
+    static boolean restoreDefaults(Context c) {
+        if (c == null) return false;
+        Prefs p = new Prefs(c);
+        boolean ok1 = p.setCommit(KEY_PHRASE, DEFAULT_PHRASE);
+        boolean ok2 = p.setCommit(KEY_PRESET_BABY, false);
+        boolean ok3 = p.setCommit(KEY_SENSITIVITY, "medium");
+        boolean ok4 = ProfileStore.saveAssistantName(c, ProfileStore.DEFAULT_ASSISTANT_NAME);
+        return ok1 && ok2 && ok3 && ok4;
+    }
+
+    static String sanitizePhrase(String phrase) {
+        return phrase == null ? "" : phrase.trim().replaceAll("\\s+", " ");
     }
 
     static String sensitivity(Prefs p) {
@@ -64,73 +108,130 @@ final class WakeWords {
         return 2;
     }
 
+    static Validation validateInput(Context c, String raw) {
+        String clean = sanitizePhrase(raw);
+        if (clean.length() < 2 || clean.length() > 40) {
+            return new Validation(false, clean, "Enter a wake phrase between 2 and 40 characters.", Collections.emptyList());
+        }
+        // Check non-ASCII scripts unsupported by bundled English Vosk model
+        for (int i = 0; i < clean.length(); i++) {
+            char ch = clean.charAt(i);
+            if (ch > 127) {
+                return new Validation(false, clean,
+                        "Bundled offline wake model (vosk-model-small-en-us-0.15) supports English words only. Use English letters for wake phrase.",
+                        Collections.singletonList(clean));
+            }
+        }
+        String norm = normalizeAscii(clean);
+        if (norm.length() < 2) {
+            return new Validation(false, clean, "Wake phrase must include English letters or numbers.", Collections.emptyList());
+        }
+        List<String> words = new ArrayList<>();
+        for (String w : norm.split("\\s+")) if (!w.isEmpty()) words.add(w);
+        List<String> missing = validateAgainstVoskGraph(c, Collections.singletonList(norm));
+        if (!missing.isEmpty()) {
+            return new Validation(false, clean,
+                    "Unsupported by offline English Vosk dictionary: " + missing + ". Try another English phrase (e.g. Hey Akil, Hello Nova).",
+                    missing);
+        }
+        return new Validation(true, clean, "", Collections.emptyList());
+    }
+
     static Config buildConfig(Context c) {
         Prefs p = new Prefs(c);
-        String custom = customPhrase(p);
-        boolean baby = p.flag(KEY_PRESET_BABY);
-        int stable = stableThreshold(sensitivity(p));
+        return buildConfig(customPhrase(p), p.flag(KEY_PRESET_BABY), sensitivity(p), c);
+    }
 
+    /** Pure config builder (testable with null Context for unit tests). */
+    static Config buildConfig(String custom, boolean presetBaby, String sensitivity, Context c) {
+        int stable = stableThreshold(sensitivity);
         LinkedHashSet<String> phrases = new LinkedHashSet<>();
-        addPhraseVariants(phrases, custom);
-        // Retain core AQEEL / Akil wake variants
-        phrases.add("hey akil");
-        phrases.add("akil");
-        phrases.add("aqeel");
-        phrases.add("hey aqeel");
-        phrases.add("a keel");
-        phrases.add("hey a keel");
-        if (baby) {
+        addActiveVariants(phrases, custom);
+        if (presetBaby) {
             phrases.add("hey baby");
-            phrases.add("baby");
         }
-
-        List<String> unsupported = validateAgainstVoskGraph(c, phrases);
+        List<String> unsupported = c == null ? Collections.emptyList() : validateAgainstVoskGraph(c, phrases);
         JSONArray arr = new JSONArray();
         for (String ph : phrases) arr.put(ph);
         arr.put("[unk]");
-
-        return new Config(custom, baby, stable, new ArrayList<>(phrases), unsupported, arr.toString());
+        return new Config(custom, presetBaby, stable, new ArrayList<>(phrases), unsupported, arr.toString());
     }
 
-    private static void addPhraseVariants(Set<String> out, String raw) {
-        String norm = raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9\\s]", " ").replaceAll("\\s+", " ").trim();
+    private static void addActiveVariants(Set<String> out, String raw) {
+        String norm = normalizeAscii(raw);
         if (norm.isEmpty()) return;
         out.add(norm);
-        if (!norm.startsWith("hey ") && !norm.startsWith("hello ")) {
-            out.add("hey " + norm);
-            out.add("hello " + norm);
+        // Only add phonetic "a keel" when user's active phrase actually uses "akil" or "aqeel",
+        // never when user customized wakePhrase to a different phrase such as "Hello Nova".
+        if (norm.contains("akil") || norm.contains("aqeel")) {
+            String phonetic = norm.replaceAll("\\b(?:akil|aqeel)\\b", "a keel");
+            if (!phonetic.equals(norm)) out.add(phonetic);
         }
     }
 
-    /** Checks unpacked Vosk Gr.fst binary for ASCII token presence; honest limitation reporting. */
-    static List<String> validateAgainstVoskGraph(Context c, Collection<String> phrases) {
-        List<String> missing = new ArrayList<>();
-        if (c == null || !WakeModel.ready(c)) return missing;
-        File fst = new File(WakeModel.path(c), "graph/Gr.fst");
-        if (!fst.isFile() || fst.length() > 16_000_000L) return missing;
+    static String normalizeAscii(String raw) {
+        if (raw == null) return "";
+        return raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9'\\s]", " ").replaceAll("\\s+", " ").trim();
+    }
 
-        byte[] data;
+    /**
+     * Reads the OpenFst symbol table header (first 4 MB of graph/Gr.fst) and checks exact
+     * length-prefixed OpenFst symbol entries: [uint32_le length][UTF-8 lowercase token].
+     */
+    static List<String> validateAgainstVoskGraph(Context c, Collection<String> phrases) {
+        if (c == null || !WakeModel.ready(c)) return Collections.emptyList();
+        File fst = new File(WakeModel.path(c), "graph/Gr.fst");
+        if (!fst.isFile()) return Collections.emptyList();
+
+        int maxRead = (int) Math.min(fst.length(), 4_500_000L);
+        byte[] header = new byte[maxRead];
         try (FileInputStream in = new FileInputStream(fst)) {
-            data = new byte[(int) fst.length()];
             int off = 0, n;
-            while (off < data.length && (n = in.read(data, off, data.length - off)) != -1) off += n;
+            while (off < maxRead && (n = in.read(header, off, maxRead - off)) != -1) off += n;
+            if (off < maxRead) header = Arrays.copyOf(header, off);
         } catch (Exception e) {
-            return missing;
+            return Collections.emptyList();
         }
-        String latinBlob = new String(data, StandardCharsets.ISO_8859_1).toLowerCase(Locale.ROOT);
+        return findMissingTokensInFstHeader(header, phrases);
+    }
+
+    static List<String> findMissingTokensInFstHeader(byte[] header, Collection<String> phrases) {
+        List<String> missing = new ArrayList<>();
+        if (header == null || header.length < 8) return missing;
         LinkedHashSet<String> checked = new LinkedHashSet<>();
         for (String ph : phrases) {
             for (String w : ph.split("\\s+")) {
-                if (w.isEmpty() || !checked.add(w)) continue;
-                if (!latinBlob.contains(w)) missing.add(w);
+                String token = w.trim().toLowerCase(Locale.ROOT);
+                if (token.isEmpty() || !checked.add(token)) continue;
+                if (!containsFstSymbol(header, token)) missing.add(token);
             }
         }
         return missing;
     }
 
+    /** Matches OpenFst SymbolTable binary entry: <int32_le length><ascii word bytes>. */
+    private static boolean containsFstSymbol(byte[] buf, String token) {
+        byte[] word = token.getBytes(StandardCharsets.US_ASCII);
+        int len = word.length;
+        if (len == 0 || len > 255) return false;
+        byte b0 = (byte) (len & 0xFF);
+        int limit = buf.length - (4 + len);
+        outer:
+        for (int i = 0; i <= limit; i++) {
+            if (buf[i] == b0 && buf[i + 1] == 0 && buf[i + 2] == 0 && buf[i + 3] == 0) {
+                for (int j = 0; j < len; j++) {
+                    if (buf[i + 4 + j] != word[j]) continue outer;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean matches(String recognizedPhrase, Config cfg) {
-        if (recognizedPhrase == null || recognizedPhrase.trim().isEmpty()) return false;
-        String p = recognizedPhrase.trim().toLowerCase(Locale.ROOT);
+        if (recognizedPhrase == null || cfg == null) return false;
+        String p = normalizeAscii(recognizedPhrase);
+        if (p.isEmpty()) return false;
         for (String target : cfg.activePhrases) {
             if (p.equals(target) || p.startsWith(target + " ")) return true;
         }

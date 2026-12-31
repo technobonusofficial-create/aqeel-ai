@@ -106,6 +106,8 @@ public final class MainActivity extends Activity {
         for (String k : new String[]{"auto_start", "auto_wake", "phone_actions", "direct_touch", "online_search", "sound_enabled", "motion_enabled"}) {
             if (!prefs.p.contains(k)) prefs.set(k, true);
         }
+        ProfileStore.migrate(this);
+        WakeWords.migrate(this);
         TriggerEngine.initDefaults(prefs);
         AutomationState.initialize(this);
         assistantInvocation = isAssistant(getIntent());
@@ -128,6 +130,9 @@ public final class MainActivity extends Activity {
                 applyOrbPreferences(homeOrb);
                 applyOrbPreferences(listenOrb);
                 if (backdrop != null) backdrop.setMotion(prefs.flag("motion_enabled"));
+            }
+            @Override public void onProfileChanged() {
+                updateGreeting();
             }
             @Override public void onTriggersChanged() {
                 triggers.sync(resumed);
@@ -311,7 +316,7 @@ public final class MainActivity extends Activity {
         orbLp.topMargin = dp(2);
         inner.addView(homeOrb, orbLp);
 
-        homeGreeting = ui.text("Hello!", 26, t.textPrimary);
+        homeGreeting = ui.text(ProfileStore.hasDisplayName(this) ? "Hello, " + ProfileStore.displayName(this) + "!" : "Hello!", 26, t.textPrimary);
         homeGreeting.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         homeGreeting.setGravity(Gravity.CENTER);
         inner.addView(homeGreeting);
@@ -969,7 +974,13 @@ public final class MainActivity extends Activity {
             item.setClickable(true);
             item.setFocusable(true);
             item.setContentDescription(names[i]);
-            item.setOnClickListener(v -> showTab(idx, true));
+            item.setOnClickListener(v -> {
+                if (currentTab == TAB_SETTINGS && idx != TAB_SETTINGS && settingsPanels != null) {
+                    settingsPanels.confirmLeaveIfDirty(() -> showTab(idx, true));
+                } else {
+                    showTab(idx, true);
+                }
+            });
 
             Ui.Icon ic = new Ui.Icon(this, icons[i], t.textPrimary);
             item.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
@@ -1247,6 +1258,7 @@ public final class MainActivity extends Activity {
 
         if (SystemClock.elapsedRealtime() - lastControlRefresh > 950) {
             lastControlRefresh = SystemClock.elapsedRealtime();
+            updateGreeting();
             if (homeStatusPill != null) {
                 String st = s != null && s.state != null ? s.state : AutomationState.status(this);
                 homeStatusPill.setText(st);
@@ -1423,6 +1435,12 @@ public final class MainActivity extends Activity {
                 })
                 .setNegativeButton("Later", null)
                 .show();
+    }
+
+    private void updateGreeting() {
+        if (homeGreeting != null) {
+            homeGreeting.setText(ProfileStore.hasDisplayName(this) ? "Hello, " + ProfileStore.displayName(this) + "!" : "Hello!");
+        }
     }
 
     private void applyOrbPreferences(OrbView orb) {

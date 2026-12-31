@@ -155,15 +155,21 @@ final class VoiceStudio {
     }
 
     static String sampleTextForLanguage(String lang) {
+        return sampleTextForLanguage(lang, ProfileStore.DEFAULT_ASSISTANT_NAME);
+    }
+
+    static String sampleTextForLanguage(String lang, String assistantName) {
+        String name = (assistantName == null || assistantName.trim().isEmpty())
+                ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName.trim();
         String p = normalizeLangPrefix(lang);
-        if ("bn".equals(p)) return "আসসালামু আলাইকুম। আমি আকিল এআই, আপনার ব্যক্তিগত সহকারী।";
-        if ("hi".equals(p)) return "नमस्ते। मैं अकील एआई हूँ, आपकी व्यक्तिगत सहायक।";
-        return "Hello! I am Aqeel AI, your personal assistant. How can I help you today?";
+        if ("bn".equals(p)) return "আসসালামু আলাইকুম। আমি " + name + ", AQEEL AI ভয়েস অ্যাসিস্ট্যান্ট। কীভাবে সাহায্য করতে পারি?";
+        if ("hi".equals(p)) return "नमस्ते। मैं " + name + " हूँ, AQEEL AI वॉइस असिस्टेंट। मैं आपकी क्या मदद कर सकती हूँ?";
+        return "Hello! I am " + name + ", your AQEEL AI assistant. How can I help you today?";
     }
 
     static void preview(Context c, Runnable finished) {
         Prefs p = new Prefs(c);
-        speakInternal(c, sampleTextForLanguage(p.get("language", "en")), true, finished);
+        speakInternal(c, sampleTextForLanguage(p.get("language", "en"), ProfileStore.assistantName(c)), true, finished);
     }
 
     static void speak(Context c, String text, Runnable finished) {
@@ -172,6 +178,8 @@ final class VoiceStudio {
 
     private static void speakInternal(Context c, String text, boolean isPreview, Runnable finished) {
         stop();
+        MyraService svc = MyraService.instance;
+        if (svc != null) svc.stopWake();
         Prefs p = new Prefs(c);
         if (!isPreview && (!p.p.getBoolean("sound_enabled", true) || TriggerEngine.isNightQuietNow(c))) {
             if (finished != null) ControlLane.ui.post(finished);
