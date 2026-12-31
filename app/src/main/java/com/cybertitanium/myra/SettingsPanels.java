@@ -2,7 +2,6 @@ package com.cybertitanium.myra;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.content.*;
 import android.content.pm.PackageInfo;
@@ -79,7 +78,7 @@ final class SettingsPanels {
         container.setVerticalFadingEdgeEnabled(false);
         container.setOverScrollMode(View.OVER_SCROLL_NEVER);
         container.setClipToPadding(false);
-        container.setPadding(0, dp(4), 0, dp(115));
+        container.setPadding(dp(16), dp(96), dp(16), dp(120));
         root = ui.vertical();
         container.addView(root, new ScrollView.LayoutParams(-1, -2));
         render();
@@ -243,7 +242,7 @@ final class SettingsPanels {
 
         // 1. Upgraded Profile Card at top of Settings (large circular avatar with soft accent ring + bold User Name + AQEEL AI frosted pill + Edit button)
         LinearLayout profileCard = ui.row();
-        profileCard.setPadding(dp(18), dp(16), dp(18), dp(16));
+        profileCard.setPadding(dp(18), dp(18), dp(18), dp(18));
         profileCard.setBackground(ui.glassCard(22));
         Ui.clearShadow(profileCard);
         Ui.attachPressEffect(profileCard, prefs.flag("motion_enabled"));
@@ -302,7 +301,7 @@ final class SettingsPanels {
 
         // 2. Inline Appearance & Themes directly BELOW Profile Card:
         //    5 circular 44dp theme swatches + 6 AI Orb style pills + borderless Orb Size & Glass Blur sliders
-        LinearLayout inlineAppearance = card("Appearance & Themes", "Active: " + t.name + " · " + OrbView.labelForStyle(prefs.orbStyle()), 0);
+        LinearLayout inlineAppearance = card("Appearance & Themes", t.name + " · " + OrbView.labelForStyle(prefs.orbStyle()), 0);
         LinearLayout swatchRow = ui.row();
         for (int i = 0; i < ThemeTokens.ALL.length; i++) {
             final ThemeTokens item = ThemeTokens.ALL[i];
@@ -399,22 +398,22 @@ final class SettingsPanels {
                     host.onOrbChanged();
                 }, false);
 
-        String apiSub = prefs.secret("gemini").isEmpty() ? "No API key · offline commands active" : prefs.get("model", "gemini-live-1") + " · key saved";
+        String apiSub = prefs.secret("gemini").isEmpty() ? "Offline" : prefs.get("model", "gemini-live-1");
         WakeWords.Config wCfg = WakeWords.buildConfig(activity);
-        String wakeSub = (prefs.flag("auto_wake") ? "On · " : "Off · ") + wCfg.displaySummary() + " · Assistant: " + ProfileStore.assistantName(activity);
-        String phoneSub = AutomationState.ready(activity) ? "Accessibility connected" : "Permissions & Accessibility";
-        String autoSub = (TriggerEngine.activeCount(activity) + CustomTriggerStore.enabledCount(activity)) + " active automations";
+        String wakeSub = (prefs.flag("auto_wake") ? "On · " : "Off · ") + wCfg.displaySummary();
+        String phoneSub = AutomationState.ready(activity) ? "Connected" : "Setup required";
+        String autoSub = (TriggerEngine.activeCount(activity) + CustomTriggerStore.enabledCount(activity)) + " active";
 
         // 3. Standalone single frosted glass cards for all remaining Settings categories
-        hubRow(root, "speaker", "Voice & Speech", prefs.get("voice", "Aoede") + " · " + prefs.get("language", "en") + " · speed & pitch", VOICE, false);
+        hubRow(root, "speaker", "Voice & Speech", prefs.get("voice", "Aoede") + " · " + prefs.get("language", "en").toUpperCase(Locale.ROOT), VOICE, false);
         hubRow(root, "key", "AI & API", apiSub, API, false);
         hubRow(root, "wave", "Wake Word & Identity", wakeSub, WAKE, false);
         hubRow(root, "shield", "Phone Control", phoneSub, PHONE, false);
         hubRow(root, "bolt", "Automation", autoSub, AUTO, false);
-        hubRow(root, "lock", "Privacy & Memory", "Memory, identity bio & data controls", PRIVACY, false);
-        hubRow(root, "palette", "Orb Preview & Effects", OrbView.labelForStyle(prefs.orbStyle()) + " · Sound & Motion toggles", APPEAR, false);
-        hubRow(root, "cpu", "Advanced", "Diagnostics, live state & control check", ADVANCED, false);
-        hubRow(root, "info", "About", "Mohammad Akil Akhtar · AQEEL AI", ABOUT, true);
+        hubRow(root, "lock", "Privacy & Memory", null, PRIVACY, false);
+        hubRow(root, "palette", "Orb Preview & Effects", OrbView.labelForStyle(prefs.orbStyle()), APPEAR, false);
+        hubRow(root, "cpu", "Advanced", null, ADVANCED, false);
+        hubRow(root, "info", "About", "Mohammad Akil Akhtar", ABOUT, true);
 
         ui.gap(root, 12);
         TextView sig = ui.text("Developed by Mohammad Akil Akhtar", 12, t.textMuted);
@@ -454,33 +453,18 @@ final class SettingsPanels {
 
     private void showProfilePhotoMenu() {
         boolean hasPhoto = ProfileStore.hasAvatar(activity);
-        LinearLayout body = themedDialogContainer();
-        TextView pick = dialogRowButton("Choose Photo from Gallery", () -> host.onPickProfilePhoto());
-        body.addView(pick);
-        if (hasPhoto) {
-            ui.gap(body, 8);
-            TextView rem = dialogRowButton("Remove Current Photo", () -> {
+        String[] options = hasPhoto
+                ? new String[]{"Choose Photo from Gallery", "Remove Current Photo"}
+                : new String[]{"Choose Photo from Gallery"};
+        ui.showGlassMenu("Profile Photo", options, which -> {
+            if (which == 0) {
+                host.onPickProfilePhoto();
+            } else if (which == 1) {
                 ProfileStore.removeAvatar(activity);
                 render();
                 host.onToast("Profile photo removed.");
-            });
-            body.addView(rem);
-        }
-        AlertDialog dlg = new AlertDialog.Builder(activity)
-                .setTitle("Profile Photo")
-                .setView(body)
-                .setNegativeButton("Cancel", null)
-                .create();
-        pick.setOnClickListener(v -> { dlg.dismiss(); host.onPickProfilePhoto(); });
-        if (hasPhoto) {
-            body.getChildAt(2).setOnClickListener(v -> {
-                dlg.dismiss();
-                ProfileStore.removeAvatar(activity);
-                render();
-                host.onToast("Profile photo removed.");
-            });
-        }
-        dlg.show();
+            }
+        }, "Cancel");
     }
 
     // ---- 11. PREMIUM PROFILE SETUP PAGE ----
@@ -668,7 +652,7 @@ final class SettingsPanels {
         ThemeTokens t = ui.theme;
         LinearLayout row = ui.row();
         row.setMinimumHeight(dp(60));
-        row.setPadding(dp(18), dp(16), dp(18), dp(16));
+        row.setPadding(dp(18), dp(18), dp(18), dp(18));
         row.setBackground(ui.glassCard(22));
         Ui.clearShadow(row);
         Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
@@ -684,11 +668,14 @@ final class SettingsPanels {
         TextView tvT = ui.text(title, 15.5f, t.textPrimary);
         tvT.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         words.addView(tvT);
-        ui.gap(words, 2);
-        TextView tvS = ui.text(sub, 12, t.textSecondary);
-        tvS.setMaxLines(1);
-        tvS.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        words.addView(tvS);
+        if (sub != null && !sub.isEmpty()) {
+            ui.gap(words, 2);
+            TextView tvS = ui.text(sub, 11, t.textMuted);
+            tvS.setAlpha(0.45f);
+            tvS.setMaxLines(1);
+            tvS.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(tvS);
+        }
         row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
 
         Ui.Icon chev = new Ui.Icon(activity, "chevron", t.textMuted);
@@ -729,7 +716,7 @@ final class SettingsPanels {
         root.addView(previewBox, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 8);
 
-        LinearLayout themesCard = card("Liquid Glass Themes (5)", "Active theme: " + t.name + " · Choose Dusk, Pearl, Crimson, Aurora, or Obsidian.", 1);
+        LinearLayout themesCard = card("Liquid Glass Themes (5)", t.name, 1);
         themesCard.addView(buildThemePreviewTile(t, true, () -> open(THEMES)));
         ui.gap(themesCard, 8);
         rowAction(themesCard, "Choose Theme (Dusk · Pearl · Crimson · Aurora · Obsidian) ›", () -> open(THEMES));
@@ -740,7 +727,7 @@ final class SettingsPanels {
             });
         }
 
-        LinearLayout orbCard = card("Orb Style & Size", "Style and size update live.", 0);
+        LinearLayout orbCard = card("Orb Style & Size", null, 0);
         String activeOrb = OrbView.resolveStyle(prefs.orbStyle());
         LinearLayout styleGroup = detailColumnBox();
         for (int r = 0; r < 2; r++) {
@@ -789,7 +776,7 @@ final class SettingsPanels {
         sizeRow.addView(sizeBar, sLp);
         orbCard.addView(sizeRow);
 
-        LinearLayout fxCard = card("Effects", "Immediate-apply motion & speech output toggles.", 2);
+        LinearLayout fxCard = card("Effects", null, 2);
         toggleRow(fxCard, "Sound", "UI & assistant speech output", "sound_enabled", true, on -> { if (!on) VoiceStudio.stop(); });
         toggleRow(fxCard, "Motion", "Continuous orb & glow animation", "motion_enabled", true, on -> { host.onOrbChanged(); refreshLive(); });
     }
@@ -799,7 +786,7 @@ final class SettingsPanels {
         subHeader("Voice & Speech");
         ThemeTokens t = ui.theme;
 
-        LinearLayout cloudCard = card("Cloud Voice & Language", "Adult female & male Gemini voices. Selections apply immediately.", 1);
+        LinearLayout cloudCard = card("Cloud Voice & Language", null, 1);
         LinearLayout voicesBox = detailColumnBox();
         String curVoice = prefs.get("voice", "Aoede");
         LinearLayout r1 = ui.row(), r2 = ui.row();
@@ -847,7 +834,7 @@ final class SettingsPanels {
         }
         cloudCard.addView(langBox);
 
-        LinearLayout ttsCard = card("Offline / Local TTS Engine", "Speed and pitch adjust the selected engine voice; they do not synthesize a new voice.", 2);
+        LinearLayout ttsCard = card("Offline / Local TTS Engine", null, 2);
         LinearLayout infoBox = detailColumnBox();
         ttsLabelTv = ui.text("Scanning installed Android TTS voices…", 12.5f, t.textSecondary);
         infoBox.addView(ttsLabelTv);
@@ -896,16 +883,12 @@ final class SettingsPanels {
         }
         String[] labels = new String[discoveredTts.size()];
         for (int i = 0; i < discoveredTts.size(); i++) labels[i] = discoveredTts.get(i).label;
-        new AlertDialog.Builder(activity)
-                .setTitle("Installed Android TTS Voices")
-                .setItems(labels, (d, i) -> {
-                    VoiceStudio.TtsVoiceInfo info = discoveredTts.get(i);
-                    prefs.set("tts_voice", info.id);
-                    if (ttsLabelTv != null) ttsLabelTv.setText("Active TTS voice: " + info.label);
-                    VoiceStudio.preview(activity, null);
-                })
-                .setNegativeButton("Close", null)
-                .show();
+        ui.showGlassMenu("Installed Android TTS Voices", labels, i -> {
+            VoiceStudio.TtsVoiceInfo info = discoveredTts.get(i);
+            prefs.set("tts_voice", info.id);
+            if (ttsLabelTv != null) ttsLabelTv.setText("Active TTS voice: " + info.label);
+            VoiceStudio.preview(activity, null);
+        }, "Close");
     }
 
     // ---- 3. AI & API ----
@@ -913,7 +896,7 @@ final class SettingsPanels {
         subHeader("AI & API");
         ThemeTokens t = ui.theme;
 
-        LinearLayout apiCard = card("Gemini Configuration", "Stored encrypted via Android Keystore. Cloud AI requires network access and your API key.", 0);
+        LinearLayout apiCard = card("Gemini Configuration", null, 0);
         final String[] savedKeyRef = {prefs.secret("gemini")};
         final String[] savedLiveRef = {prefs.get("model", "gemini-live-1")};
         final String[] savedTextRef = {prefs.get("project_model", "gemini-2.5-flash")};
@@ -1066,7 +1049,7 @@ final class SettingsPanels {
         WakeWords.Config cfg = WakeWords.buildConfig(activity);
 
         // Card 1: Assistant Name (separated from Profile name & Wake Phrase)
-        LinearLayout idCard = card("Assistant Name", "Your assistant's name (default: Akil) is separate from your wake phrase and profile name.", 1);
+        LinearLayout idCard = card("Assistant Name", null, 1);
         final String[] savedAsstRef = {ProfileStore.assistantName(activity)};
         EditText asstEt = field(idCard, "ASSISTANT NAME", savedAsstRef[0], "Akil", false);
         TextView asstStatus = statusLine("Current assistant name: " + savedAsstRef[0], t.accentBlue);
@@ -1117,8 +1100,7 @@ final class SettingsPanels {
         idCard.addView(saveAsstBtn[0], new LinearLayout.LayoutParams(-1, -2));
 
         // Card 2: Custom Wake Word + Reconfigure + Test + Restore Defaults
-        LinearLayout customCard = card("Wake Phrase & Recognizer",
-                "Uses the offline English Vosk model. Changing wake phrase stops the old phrase and reconfigures recognition immediately.", 0);
+        LinearLayout customCard = card("Wake Phrase & Recognizer", null, 0);
 
         LinearLayout activeBox = detailColumnBox();
         activeBox.addView(ui.text("ACTIVE WAKE TRIGGERS", 10.5f, t.textMuted));
@@ -1264,12 +1246,12 @@ final class SettingsPanels {
                 }));
 
         // Card 3: Proactive & Greeting Options
-        LinearLayout wakeCard = card("Proactive & Greeting Options", "Background listening requires visible foreground notification and respects Night silence.", 2);
-        toggleRow(wakeCard, "Speak when AQEEL opens", "Auto-start session when visible & permitted", "auto_start", true, null);
-        toggleRow(wakeCard, "Greet when unlocked", "Respects Night silence hours", "greet_unlock", true, null);
-        toggleRow(wakeCard, "Speak first when armed", "Greets when wake mode starts", "greet_on_arm", true, null);
-        toggleRow(wakeCard, "Proactive check-ins", "Periodic brief check-ins while armed", "checkin", true, null);
-        toggleRow(wakeCard, "Re-arm after phone restart", "Posts tap-to-activate notice on Android 11+", "boot_wake", false, null);
+        LinearLayout wakeCard = card("Proactive & Greeting Options", null, 2);
+        toggleRow(wakeCard, "Speak when AQEEL opens", null, "auto_start", true, null);
+        toggleRow(wakeCard, "Greet when unlocked", null, "greet_unlock", true, null);
+        toggleRow(wakeCard, "Speak first when armed", null, "greet_on_arm", true, null);
+        toggleRow(wakeCard, "Proactive check-ins", null, "checkin", true, null);
+        toggleRow(wakeCard, "Re-arm after phone restart", null, "boot_wake", false, null);
 
         final String[] savedMinRef = {prefs.get("checkin_minutes", "5")};
         EditText minEt = field(wakeCard, "CHECK-IN INTERVAL (MINUTES)", savedMinRef[0], "5–60", false);
@@ -1323,7 +1305,7 @@ final class SettingsPanels {
         wakeCard.addView(saveMinBtn[0], new LinearLayout.LayoutParams(-1, -2));
 
         // Card 4: Offline Wake Model
-        LinearLayout modelCard = card("Offline Wake Model (Vosk)", "English small model (vosk-model-small-en-us-0.15).", 0);
+        LinearLayout modelCard = card("Offline Wake Model (Vosk)", "English small model", 0);
         LinearLayout mBox = detailColumnBox();
         wakeStatusTv = ui.text(WakeModel.status(activity), 12.5f, t.accentBlue);
         mBox.addView(wakeStatusTv);
@@ -1376,7 +1358,7 @@ final class SettingsPanels {
         subHeader("Phone Control");
         ThemeTokens t = ui.theme;
 
-        LinearLayout roleCard = card("System Roles & Accessibility", "Android requires explicit user activation for Accessibility and Default Assistant.", 0);
+        LinearLayout roleCard = card("System Roles & Accessibility", null, 0);
         LinearLayout statusGroup = detailColumnBox();
         assistTv = ui.text("", 12.5f, t.accentBlue);
         statusGroup.addView(assistTv);
@@ -1388,11 +1370,11 @@ final class SettingsPanels {
         rowAction(roleCard, "Choose AQEEL as Default Assistant", this::chooseDefaultAssistant);
         rowAction(roleCard, "Enable Android Accessibility", () -> AutomationState.open(activity));
 
-        LinearLayout permCard = card("App & Screen Commands", "Consequential actions (calls, SMS, messaging sends) require explicit confirmation.", 1);
-        toggleRow(permCard, "Direct app commands", "Launch apps, search, torch, volume, timers, alarms", "phone_actions", true, null);
-        toggleRow(permCard, "Direct screen commands", "Scroll, navigation & safe text fields", "direct_touch", true, null);
-        toggleRow(permCard, "Direct phone calls", "Explicit contact or phone number", "direct_call", false, null);
-        toggleRow(permCard, "Explicit chat voice send", "Direct SMS & verified Send in supported chats", "voice_send", false, null);
+        LinearLayout permCard = card("App & Screen Commands", null, 1);
+        toggleRow(permCard, "Direct app commands", null, "phone_actions", true, null);
+        toggleRow(permCard, "Direct screen commands", null, "direct_touch", true, null);
+        toggleRow(permCard, "Direct phone calls", null, "direct_call", false, null);
+        toggleRow(permCard, "Explicit chat voice send", null, "voice_send", false, null);
         rowAction(permCard, "Installed Apps & Voice Aliases", this::showInstalledAppsDialog);
         rowAction(permCard, "App Access Center", () -> activity.startActivity(new Intent(activity, AppAccessActivity.class)));
         rowAction(permCard, "AQEEL Voice Keyboard Settings", () -> {
@@ -1411,7 +1393,7 @@ final class SettingsPanels {
                 Manifest.permission.SEND_SMS
         }, MainActivity.CONTACT_CALL));
 
-        LinearLayout callCard = card("Call Assistant & Busy Mode", "Silences non-allowlisted calls while busy. Android does not permit AI speech inside SIM calls.", 2);
+        LinearLayout callCard = card("Call Assistant & Busy Mode", null, 2);
         LinearLayout busyInfo = detailColumnBox();
         busyTv = ui.text(BusyMode.summary(activity), 12.5f, t.accentBlue);
         busyInfo.addView(busyTv);
@@ -1490,14 +1472,13 @@ final class SettingsPanels {
         subHeader("Automation");
         ThemeTokens t = ui.theme;
 
-        LinearLayout trigCard = card("Built-in Triggers", "Sensors & microphone triggers apply immediately when explicitly enabled.", 0);
-        toggleRow(trigCard, "Clap to wake", "Condition: 2 claps → Action: Open listening", TriggerEngine.KEY_CLAP, true, on -> host.onTriggersChanged());
-        toggleRow(trigCard, "Night silence", "Condition: 23:00–06:00 → Action: Mute unsolicited voice", TriggerEngine.KEY_NIGHT, true, on -> host.onTriggersChanged());
+        LinearLayout trigCard = card("Built-in Triggers", null, 0);
+        toggleRow(trigCard, "Clap to wake", null, TriggerEngine.KEY_CLAP, true, on -> host.onTriggersChanged());
+        toggleRow(trigCard, "Night silence", null, TriggerEngine.KEY_NIGHT, true, on -> host.onTriggersChanged());
         rowAction(trigCard, "Manage Custom Voice Triggers (" + CustomTriggerStore.list(activity).size() + ")", host::onOpenCustomTriggers);
 
-        LinearLayout shakeCard = card("Shake for Torch (Offline)",
-                "Runs locally via foreground service + accelerometer without internet. Some devices pause sensors when asleep or under Battery Saver.", 2);
-        toggleRow(shakeCard, "Enable Shake for Torch", "Double-shake toggles flashlight offline", TriggerEngine.KEY_SHAKE, false, on -> {
+        LinearLayout shakeCard = card("Shake for Torch (Offline)", null, 2);
+        toggleRow(shakeCard, "Enable Shake for Torch", null, TriggerEngine.KEY_SHAKE, false, on -> {
             host.onTriggersChanged();
             refreshLive();
         });
@@ -1546,7 +1527,7 @@ final class SettingsPanels {
             handler.postDelayed(this::refreshLive, 250);
         });
 
-        LinearLayout bgCard = card("Notifications & Background Access", "Opt-in active notification summaries and scheduled Gemini text jobs.", 1);
+        LinearLayout bgCard = card("Notifications & Background Access", null, 1);
         rowAction(bgCard, "Background Access & Projects", () -> activity.startActivity(new Intent(activity, BackgroundCenter.class)));
         rowAction(bgCard, "Notification & Media Access", () -> activity.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
     }
@@ -1556,10 +1537,9 @@ final class SettingsPanels {
         subHeader("Privacy & Memory");
         ThemeTokens t = ui.theme;
 
-        LinearLayout idPrefCard = card("Assistant Identity Response",
-                "Controls local creator identity answers (never sent to external cloud services).", 1);
-        toggleRow(idPrefCard, "Enable Developer Identity Bio", "Answer “Who made you?” with Mohammad Akil Akhtar identity", IdentityResponder.KEY_ENABLED, true, null);
-        toggleRow(idPrefCard, "Speak Personal Bio Details", "When off, spoken replies use the short summary", IdentityResponder.KEY_SPEAK_BIO, true, null);
+        LinearLayout idPrefCard = card("Assistant Identity Response", null, 1);
+        toggleRow(idPrefCard, "Enable Developer Identity Bio", null, IdentityResponder.KEY_ENABLED, true, null);
+        toggleRow(idPrefCard, "Speak Personal Bio Details", null, IdentityResponder.KEY_SPEAK_BIO, true, null);
 
         LinearLayout modeBox = detailColumnBox();
         modeBox.addView(ui.text("RESPONSE LENGTH", 10.5f, t.textMuted));
@@ -1639,7 +1619,7 @@ final class SettingsPanels {
         idPrefCard.addView(bioActions);
 
         // Personal Memory Card
-        LinearLayout memCard = card("Personal Memory", "Opt-in local preferences only. Do not store passwords, OTPs, or secrets here.", 2);
+        LinearLayout memCard = card("Personal Memory", null, 2);
         final String[] savedMemRef = {prefs.get("memory", "")};
         EditText memEt = field(memCard, "ABOUT YOU", savedMemRef[0], "Work preferences, style, hobbies", false);
         memEt.setSingleLine(false);
@@ -1693,7 +1673,7 @@ final class SettingsPanels {
         memCard.addView(mRow);
 
         // Data & Key Controls Card
-        LinearLayout dataCard = card("Data & Key Controls", "You control all local data deletion. Camera, screen, and mic require explicit action.", 0);
+        LinearLayout dataCard = card("Data & Key Controls", null, 0);
         rowAction(dataCard, "Delete Chat History", () -> showThemedConfirm(
                 "Delete chat history?", "Removes all saved local chat messages.", "Delete", "Cancel", () -> {
                     ChatStore.clear(activity);
@@ -1733,7 +1713,7 @@ final class SettingsPanels {
             ver = pi.versionName + " (" + pi.getLongVersionCode() + ")";
         } catch (Exception ignored) {}
 
-        LinearLayout idCard = card("Mohammad Akil Akhtar", "Owner & Developer of AQEEL AI", 1);
+        LinearLayout idCard = card("Mohammad Akil Akhtar", "Owner & Developer", 1);
         LinearLayout bioBox = detailColumnBox();
         TextView bioTv = ui.text(
                 "Mohammad Akil Akhtar is from Bazar Gaon, a small village in Uttar Dinajpur district, West Bengal, India. "
@@ -1745,7 +1725,7 @@ final class SettingsPanels {
         bioBox.addView(ui.text("AQEEL AI · Version " + ver, 12, t.textMuted));
         idCard.addView(bioBox);
 
-        LinearLayout contactCard = card("Contact Developer", "Reach Mohammad Akil Akhtar", 0);
+        LinearLayout contactCard = card("Contact Developer", null, 0);
         float dpWidth = activity.getResources().getDisplayMetrics().widthPixels / activity.getResources().getDisplayMetrics().density;
         int cols = dpWidth < 280 ? 1 : 2;
         for (int r = 0; r < SocialLinks.ALL.length; r += cols) {
@@ -1810,14 +1790,14 @@ final class SettingsPanels {
     private void renderLegal() {
         subHeader("Legal & Notices");
         ThemeTokens t = ui.theme;
-        LinearLayout own = card("Ownership & Rights", "AQEEL AI — Owner & Developer: Mohammad Akil Akhtar", 1);
+        LinearLayout own = card("Ownership & Rights", null, 1);
         LinearLayout b1 = detailColumnBox();
         b1.addView(ui.text("App ownership applies to AQEEL AI branding and original contributions only and does not transfer third-party rights or imply vendor endorsement.", 12.5f, t.textSecondary));
         ui.gap(b1, 8);
         b1.addView(ui.text("Privacy: API keys are encrypted locally with Android Keystore. Personal profile and biography details are stored locally only and are never sent to external cloud APIs.", 12.5f, t.textSecondary));
         own.addView(b1);
 
-        LinearLayout oss = card("Open-Source Attributions", "Upstream notices preserved as required by their licenses.", 0);
+        LinearLayout oss = card("Open-Source Attributions", null, 0);
         LinearLayout b2 = detailColumnBox();
         b2.addView(ui.text("• Functional baseline: MYRA Android Assistant Builder Skill (Copyright © 2026 Cyber Titanium Army, MIT / Apache-2.0)\n"
                 + "• Vosk Android 0.3.75 & vosk-model-small-en-us-0.15 (Apache 2.0)\n"
@@ -1832,7 +1812,7 @@ final class SettingsPanels {
     private void renderAdvanced() {
         subHeader("Advanced");
         ThemeTokens t = ui.theme;
-        LinearLayout diagCard = card("Runtime Diagnostics", "Live service, wake phrase, model, and accessibility state.", 2);
+        LinearLayout diagCard = card("Runtime Diagnostics", null, 2);
         LinearLayout dBox = detailColumnBox();
         diagTv = ui.text("", 12.5f, t.textSecondary);
         diagTv.setTextIsSelectable(true);
@@ -1847,7 +1827,7 @@ final class SettingsPanels {
     private LinearLayout card(String title, String sub, int variant) {
         ThemeTokens t = ui.theme;
         LinearLayout c = ui.vertical();
-        c.setPadding(dp(18), dp(16), dp(18), dp(16));
+        c.setPadding(dp(18), dp(18), dp(18), dp(18));
         c.setBackground(ui.glassCard(22));
         Ui.clearShadow(c);
         root.addView(c, new LinearLayout.LayoutParams(-1, -2));
@@ -1858,7 +1838,11 @@ final class SettingsPanels {
         c.addView(h);
         if (sub != null && !sub.isEmpty()) {
             ui.gap(c, 3);
-            c.addView(ui.text(sub, 12, t.textSecondary));
+            TextView s = ui.text(sub, 11, t.textMuted);
+            s.setAlpha(0.45f);
+            s.setMaxLines(1);
+            s.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            c.addView(s);
         }
         ui.gap(c, 10);
         return c;
@@ -1923,14 +1907,10 @@ final class SettingsPanels {
     private void toggleRow(LinearLayout p, String title, String desc, String key, boolean def, ToggleCb cb) {
         ThemeTokens t = ui.theme;
         LinearLayout r = detailRowBox();
-        r.setMinimumHeight(dp(52));
+        r.setMinimumHeight(dp(50));
         LinearLayout words = ui.vertical();
         words.setPadding(0, 0, dp(10), 0);
         words.addView(ui.text(title, 14, t.textPrimary));
-        if (desc != null && !desc.isEmpty()) {
-            ui.gap(words, 2);
-            words.addView(ui.text(desc, 11.5f, t.textMuted));
-        }
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
         Ui.GlassSwitch sw = new Ui.GlassSwitch(activity, t, prefs.p.getBoolean(key, def));
         sw.setOnToggleListener(on -> {
@@ -1979,7 +1959,7 @@ final class SettingsPanels {
         ThemeTokens t = ui.theme;
 
         LinearLayout headerCard = card("Liquid Glass Themes (" + ThemeTokens.ALL.length + ")",
-                "Active: " + t.name + " (" + (t.light ? "Light" : "Dark") + "). Dusk, Pearl, Crimson, Aurora, and Obsidian apply immediately and persist across restarts.", 1);
+                t.name + " · " + (t.light ? "Light" : "Dark"), 1);
         if (!ThemeTokens.DEFAULT_THEME.equals(t.name)) {
             rowAction(headerCard, "Reset to Default Theme (" + ThemeTokens.DEFAULT_THEME + ")", () -> showThemedConfirm(
                     "Reset theme to default?",
@@ -2083,30 +2063,8 @@ final class SettingsPanels {
         });
     }
 
-    private LinearLayout themedDialogContainer() {
-        LinearLayout box = ui.vertical();
-        box.setPadding(dp(16), dp(14), dp(16), dp(14));
-        box.setBackground(ui.colorfulGlassCard(18, 1));
-        return box;
-    }
-
-    private TextView dialogRowButton(String label, Runnable action) {
-        TextView btn = ui.pill(label, action);
-        btn.setBackground(ui.glassDetailRow(14));
-        return btn;
-    }
-
     private void showThemedConfirm(String title, String message, String confirmLabel, String cancelLabel, Runnable onConfirm) {
-        LinearLayout box = themedDialogContainer();
-        TextView msg = ui.text(message, 13.5f, ui.theme.textSecondary);
-        msg.setLineSpacing(dp(2), 1.1f);
-        box.addView(msg);
-        new AlertDialog.Builder(activity)
-                .setTitle(title)
-                .setView(box)
-                .setPositiveButton(confirmLabel, (d, w) -> onConfirm.run())
-                .setNegativeButton(cancelLabel, null)
-                .show();
+        ui.showGlassConfirm(title, message, confirmLabel, cancelLabel, onConfirm, null);
     }
 
     private void chooseDefaultAssistant() {
@@ -2135,33 +2093,27 @@ final class SettingsPanels {
         }
         if (listed.isEmpty()) { host.onToast("No launchable apps found."); return; }
         String[] labels = listed.keySet().toArray(new String[0]);
-        new AlertDialog.Builder(activity)
-                .setTitle("Installed apps · " + labels.length)
-                .setItems(labels, (d, i) -> {
-                    String pkg = listed.get(labels[i]);
-                    LinearLayout box = themedDialogContainer();
-                    EditText alias = new EditText(activity);
-                    alias.setSingleLine(true);
-                    alias.setTextColor(ui.theme.textPrimary);
-                    alias.setHintTextColor(ui.theme.textMuted);
-                    alias.setPadding(dp(12), dp(10), dp(12), dp(10));
-                    alias.setBackground(ui.glassDetailRow(12));
-                    alias.setHint("Voice alias (English / বাংলা)");
-                    alias.setText(prefs.get("app_alias:" + pkg, ""));
-                    box.addView(alias);
-                    new AlertDialog.Builder(activity)
-                            .setTitle("Voice alias")
-                            .setMessage(labels[i])
-                            .setView(box)
-                            .setPositiveButton("Save Alias", (dg, w) -> {
-                                prefs.setCommit("app_alias:" + pkg, alias.getText().toString().trim());
-                                host.onToast("Voice alias saved.");
-                            })
-                            .setNegativeButton("Cancel", null)
-                            .show();
-                })
-                .setNegativeButton("Close", null)
-                .show();
+        ui.showGlassMenu("Installed apps · " + labels.length, labels, i -> {
+            String pkg = listed.get(labels[i]);
+            EditText alias = new EditText(activity);
+            alias.setSingleLine(true);
+            alias.setTextColor(ui.theme.textPrimary);
+            alias.setHintTextColor(ui.theme.textMuted);
+            alias.setPadding(dp(12), dp(10), dp(12), dp(10));
+            alias.setBackground(ui.glassDetailRow(14));
+            alias.setHint("Voice alias (English / বাংলা)");
+            alias.setText(prefs.get("app_alias:" + pkg, ""));
+            ui.showGlassCustomDialog(
+                    "Voice alias",
+                    labels[i],
+                    alias,
+                    "Save Alias", d -> {
+                        prefs.setCommit("app_alias:" + pkg, alias.getText().toString().trim());
+                        host.onToast("Voice alias saved.");
+                        return true;
+                    },
+                    "Cancel", null);
+        }, "Close");
     }
 
     private void openUrl(String url) {

@@ -34,9 +34,9 @@ public final class MainActivity extends Activity {
     SettingsPanels settingsPanels;
 
     // Root & chrome
-    FrameLayout rootFrame, stageHost;
+    FrameLayout rootFrame, rootPage, stageHost;
     Ui.BackdropView backdrop;
-    LinearLayout rootPage, headerBar, composerDock, navDock;
+    LinearLayout headerWrap, headerBar, bottomWrap, composerDock, navDock;
     Ui.AqeelBrandView brandView;
     FrameLayout bellBtn;
     Ui.Icon bellIcon;
@@ -215,10 +215,9 @@ public final class MainActivity extends Activity {
         backdrop = ui.backdrop();
         rootFrame.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
-        rootPage = ui.vertical();
+        rootPage = new FrameLayout(this);
         rootPage.setClipChildren(false);
         rootPage.setClipToPadding(false);
-        rootPage.setPadding(dp(16), dp(10), dp(16), dp(10));
         rootFrame.addView(rootPage, new FrameLayout.LayoutParams(-1, -1));
         setContentView(rootFrame);
 
@@ -227,20 +226,18 @@ public final class MainActivity extends Activity {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 Insets ime = insets.getInsets(WindowInsets.Type.ime());
                 boolean imeOpen = ime.bottom > bars.bottom + dp(64);
-                v.setPadding(dp(16) + bars.left, dp(8) + bars.top, dp(16) + bars.right, dp(8) + Math.max(bars.bottom, ime.bottom));
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
                 if (navDock != null) navDock.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
+                if (chatView != null) chatView.setPadding(dp(16), dp(74), dp(16), dp(imeOpen ? 76 : 148));
                 return insets;
             });
         }
 
-        headerBar = buildHeader();
-        rootPage.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(56)));
-
-        // Clip vertical scroll viewport cleanly above the floating dock while keeping top orb aura unclipped
+        // Edge-to-edge stage behind frosted header & frosted bottom dock
         stageHost = new FrameLayout(this);
         stageHost.setClipChildren(false);
         stageHost.setClipToPadding(false);
-        rootPage.addView(stageHost, new LinearLayout.LayoutParams(-1, 0, 1f));
+        rootPage.addView(stageHost, new FrameLayout.LayoutParams(-1, -1));
 
         homeView = buildHomeView();
         chatView = buildChatView();
@@ -254,15 +251,28 @@ public final class MainActivity extends Activity {
         stageHost.addView(settingsView, new FrameLayout.LayoutParams(-1, -1));
         stageHost.addView(listeningView, new FrameLayout.LayoutParams(-1, -1));
 
+        headerWrap = ui.vertical();
+        headerWrap.setBackground(ui.headerFadeBackdrop());
+        headerWrap.setPadding(dp(16), dp(8), dp(16), dp(14));
+        headerBar = buildHeader();
+        headerWrap.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(56)));
+        rootPage.addView(headerWrap, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+
+        bottomWrap = ui.vertical();
+        bottomWrap.setClipChildren(false);
+        bottomWrap.setClipToPadding(false);
+        bottomWrap.setBackground(ui.bottomDockFadeBackdrop());
+        bottomWrap.setPadding(dp(16), dp(12), dp(16), dp(8));
+
         composerDock = buildComposer();
-        LinearLayout.LayoutParams compLp = new LinearLayout.LayoutParams(-1, -2);
-        compLp.topMargin = dp(8);
-        rootPage.addView(composerDock, compLp);
+        bottomWrap.addView(composerDock, new LinearLayout.LayoutParams(-1, -2));
 
         navDock = buildBottomNav();
         LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, -2);
         navLp.topMargin = dp(10);
-        rootPage.addView(navDock, navLp);
+        bottomWrap.addView(navDock, navLp);
+
+        rootPage.addView(bottomWrap, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         showTab(currentTab, false);
     }
@@ -328,7 +338,7 @@ public final class MainActivity extends Activity {
         container.setClipChildren(false);
         container.setClipToPadding(false);
         container.setGravity(Gravity.CENTER_HORIZONTAL);
-        container.setPadding(0, dp(4), 0, dp(8));
+        container.setPadding(dp(16), dp(72), dp(16), dp(148));
 
         View topSpacer = new View(this);
         container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 0.35f));
@@ -452,6 +462,7 @@ public final class MainActivity extends Activity {
     private LinearLayout buildChatView() {
         ThemeTokens t = ui.theme;
         LinearLayout page = ui.vertical();
+        page.setPadding(dp(16), dp(74), dp(16), dp(148));
 
         LinearLayout titleRow = ui.row();
         TextView title = ui.text("Chat", 25, t.textPrimary);
@@ -495,17 +506,16 @@ public final class MainActivity extends Activity {
         clearBtn.setMinimumHeight(dp(44));
         clearBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
         clearBtn.setBackground(ui.glassDetailRow(14));
-        clearBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("Clear chat history?")
-                .setMessage("Removes all saved local chat messages.")
-                .setPositiveButton("Clear", (d, w) -> {
+        clearBtn.setOnClickListener(v -> ui.showGlassConfirm(
+                "Clear chat history?",
+                "Removes all saved local chat messages.",
+                "Clear", "Cancel",
+                () -> {
                     ChatStore.clear(this);
                     lastChatCount = -1;
                     renderChatMessages();
                     toast("Chat history cleared");
-                })
-                .setNegativeButton("Cancel", null)
-                .show());
+                }, null));
         titleRow.addView(clearBtn);
         page.addView(titleRow);
 
@@ -543,7 +553,7 @@ public final class MainActivity extends Activity {
         chatScroll.setVerticalFadingEdgeEnabled(false);
         chatScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         chatScroll.setClipToPadding(false);
-        chatScroll.setPadding(0, 0, 0, dp(115));
+        chatScroll.setPadding(0, 0, 0, dp(4));
         chatList = ui.vertical();
         chatScroll.addView(chatList, new ScrollView.LayoutParams(-1, -2));
         glassContainer.addView(chatScroll, new LinearLayout.LayoutParams(-1, -1));
@@ -629,7 +639,7 @@ public final class MainActivity extends Activity {
         sv.setVerticalFadingEdgeEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setClipToPadding(false);
-        sv.setPadding(0, dp(4), 0, dp(115));
+        sv.setPadding(dp(16), dp(96), dp(16), dp(120));
 
         triggersView = ui.vertical();
         sv.addView(triggersView, new ScrollView.LayoutParams(-1, -2));
@@ -654,7 +664,7 @@ public final class MainActivity extends Activity {
 
         // Standalone single frosted glass cards (NO outer nested container border)
         swClap = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_CLAP));
-        triggersView.addView(buildTriggerRow("Clap to wake", "Condition: 2 claps → Action: Open listening", swClap, v -> {
+        triggersView.addView(buildTriggerRow("Clap to wake", null, swClap, v -> {
             if (swClap.isChecked() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 swClap.setChecked(false, false);
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
@@ -678,11 +688,11 @@ public final class MainActivity extends Activity {
         ui.gap(triggersView, 12);
 
         swNight = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_NIGHT));
-        triggersView.addView(buildTriggerRow("Night silence", "Condition: 23:00–06:00 → Action: Mute unsolicited speech", swNight, v -> {
+        triggersView.addView(buildTriggerRow("Night silence", null, swNight, v -> {
             prefs.set(TriggerEngine.KEY_NIGHT, swNight.isChecked());
             updateTriggerSummary();
         }), new LinearLayout.LayoutParams(-1, -2));
-        ui.gap(triggersView, 14);
+        ui.gap(triggersView, 12);
 
         // Custom Triggers rendered directly as standalone single glass cards (zero double borders)
         customTriggersList = ui.vertical();
@@ -714,7 +724,7 @@ public final class MainActivity extends Activity {
         if (rules.isEmpty()) {
             LinearLayout emptyCard = ui.vertical();
             emptyCard.setBackground(ui.glassCard(22));
-            emptyCard.setPadding(dp(18), dp(16), dp(18), dp(16));
+            emptyCard.setPadding(dp(18), dp(18), dp(18), dp(18));
             Ui.clearShadow(emptyCard);
             emptyCard.addView(ui.text("No custom triggers yet. Tap “+ New” to create a phrase → action rule.", 13, t.textSecondary));
             ui.gap(emptyCard, 12);
@@ -726,7 +736,7 @@ public final class MainActivity extends Activity {
         for (CustomTriggerStore.Rule rule : rules) {
             LinearLayout card = ui.vertical();
             card.setBackground(ui.glassCard(22));
-            card.setPadding(dp(18), dp(16), dp(18), dp(16));
+            card.setPadding(dp(18), dp(18), dp(18), dp(18));
             Ui.clearShadow(card);
             Ui.attachPressEffect(card, prefs.flag("motion_enabled"));
 
@@ -736,7 +746,11 @@ public final class MainActivity extends Activity {
             tvN.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             words.addView(tvN);
             ui.gap(words, 3);
-            words.addView(ui.text(rule.summary(), 12, t.textSecondary));
+            TextView tvRuleSub = ui.text(rule.summary(), 11, t.textMuted);
+            tvRuleSub.setAlpha(0.45f);
+            tvRuleSub.setSingleLine(true);
+            tvRuleSub.setEllipsize(TextUtils.TruncateAt.END);
+            words.addView(tvRuleSub);
             top.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
 
             Ui.GlassSwitch sw = new Ui.GlassSwitch(this, t, rule.enabled);
@@ -770,18 +784,30 @@ public final class MainActivity extends Activity {
     }
 
     private void showTriggerEditor(CustomTriggerStore.Rule existing) {
+        ThemeTokens t = ui.theme;
         LinearLayout form = ui.vertical();
-        form.setPadding(dp(18), dp(10), dp(18), dp(6));
 
         EditText nameEt = new EditText(this);
         nameEt.setHint("Trigger name (e.g., Morning News)");
+        nameEt.setTextColor(t.textPrimary);
+        nameEt.setHintTextColor(t.textMuted);
+        nameEt.setTextSize(14);
+        nameEt.setPadding(dp(12), dp(10), dp(12), dp(10));
+        nameEt.setBackground(ui.glassDetailRow(14));
         nameEt.setText(existing == null ? "" : existing.name);
         form.addView(nameEt);
+        ui.gap(form, 8);
 
         EditText phraseEt = new EditText(this);
         phraseEt.setHint("Condition phrase (e.g., morning news)");
+        phraseEt.setTextColor(t.textPrimary);
+        phraseEt.setHintTextColor(t.textMuted);
+        phraseEt.setTextSize(14);
+        phraseEt.setPadding(dp(12), dp(10), dp(12), dp(10));
+        phraseEt.setBackground(ui.glassDetailRow(14));
         phraseEt.setText(existing == null ? "" : existing.phrase);
         form.addView(phraseEt);
+        ui.gap(form, 8);
 
         Spinner typeSp = new Spinner(this);
         String[] typeNames = new String[CustomTriggerStore.TYPES.length];
@@ -793,31 +819,40 @@ public final class MainActivity extends Activity {
         typeSp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, typeNames));
         typeSp.setSelection(selIdx);
         form.addView(typeSp);
+        ui.gap(form, 8);
 
         EditText targetEt = new EditText(this);
         targetEt.setHint("Target app, command, or message");
+        targetEt.setTextColor(t.textPrimary);
+        targetEt.setHintTextColor(t.textMuted);
+        targetEt.setTextSize(14);
+        targetEt.setPadding(dp(12), dp(10), dp(12), dp(10));
+        targetEt.setBackground(ui.glassDetailRow(14));
         targetEt.setText(existing == null ? "" : existing.target);
         form.addView(targetEt);
+        ui.gap(form, 8);
 
         CheckBox confirmCb = new CheckBox(this);
         confirmCb.setText("Require confirmation before running");
+        confirmCb.setTextColor(t.textPrimary);
         confirmCb.setChecked(existing == null || existing.requireConfirm);
         form.addView(confirmCb);
 
-        new AlertDialog.Builder(this)
-                .setTitle(existing == null ? "New Custom Trigger" : "Edit Trigger")
-                .setView(form)
-                .setPositiveButton("Save", (d, w) -> {
+        ui.showGlassCustomDialog(
+                existing == null ? "New Custom Trigger" : "Edit Trigger",
+                null,
+                form,
+                "Save", d -> {
                     String phrase = phraseEt.getText().toString().trim();
                     String target = targetEt.getText().toString().trim();
                     String type = CustomTriggerStore.TYPES[typeSp.getSelectedItemPosition()];
                     if (phrase.isEmpty()) {
                         toast("Enter a condition phrase.");
-                        return;
+                        return false;
                     }
                     if (!CustomTriggerStore.TYPE_TORCH.equals(type) && !CustomTriggerStore.TYPE_BUSY.equals(type) && target.isEmpty()) {
                         toast("Enter a target for this action.");
-                        return;
+                        return false;
                     }
                     String id = existing == null ? String.valueOf(System.currentTimeMillis()) : existing.id;
                     String name = nameEt.getText().toString().trim();
@@ -827,9 +862,9 @@ public final class MainActivity extends Activity {
                     renderCustomTriggers();
                     updateTriggerSummary();
                     toast("Trigger saved.");
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                },
+                "Cancel", null);
     }
 
     private void executeCustomRule(CustomTriggerStore.Rule rule) {
@@ -863,12 +898,11 @@ public final class MainActivity extends Activity {
         };
 
         if (rule.sensitive()) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Confirm Trigger Action")
-                    .setMessage(rule.summary())
-                    .setPositiveButton("Run", (d, w) -> run.run())
-                    .setNegativeButton("Cancel", null)
-                    .show();
+            ui.showGlassConfirm(
+                    "Confirm Trigger Action",
+                    rule.summary(),
+                    "Run", "Cancel",
+                    run, null);
         } else {
             run.run();
         }
@@ -877,7 +911,7 @@ public final class MainActivity extends Activity {
     private LinearLayout buildTriggerRow(String title, String sub, Ui.GlassSwitch sw, View.OnClickListener afterToggle) {
         ThemeTokens t = ui.theme;
         LinearLayout row = ui.row();
-        row.setPadding(dp(18), dp(16), dp(18), dp(16));
+        row.setPadding(dp(18), dp(18), dp(18), dp(18));
         row.setBackground(ui.glassCard(22));
         Ui.clearShadow(row);
         Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
@@ -887,14 +921,20 @@ public final class MainActivity extends Activity {
         TextView tvTitle = ui.text(title, 15.5f, t.textPrimary);
         tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         words.addView(tvTitle);
-        ui.gap(words, 3);
-        TextView tvSub = ui.text(sub, 12, t.textSecondary);
-        words.addView(tvSub);
+        TextView tvSub = null;
+        if (sub != null && !sub.isEmpty()) {
+            ui.gap(words, 3);
+            tvSub = ui.text(sub, 11, t.textMuted);
+            tvSub.setAlpha(0.45f);
+            tvSub.setSingleLine(true);
+            tvSub.setEllipsize(TextUtils.TruncateAt.END);
+            words.addView(tvSub);
+        }
         row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
 
         sw.setOnToggleListener(checked -> afterToggle.onClick(sw));
         row.addView(sw);
-        row.setTag(R.id.tag_sub, tvSub);
+        if (tvSub != null) row.setTag(R.id.tag_sub, tvSub);
         return row;
     }
 
@@ -909,9 +949,11 @@ public final class MainActivity extends Activity {
     private LinearLayout buildListeningView() {
         ThemeTokens t = ui.theme;
         LinearLayout page = ui.vertical();
+        page.setPadding(dp(16), dp(74), dp(16), dp(148));
         page.setClipChildren(false);
         page.setClipToPadding(false);
         page.setGravity(Gravity.CENTER_HORIZONTAL);
+        page.setPadding(dp(16), dp(74), dp(16), dp(98));
 
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
@@ -1307,15 +1349,15 @@ public final class MainActivity extends Activity {
         };
 
         if (isConsequential(cmd)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Confirm Action")
-                    .setMessage("Run " + cmd.action + " for \"" + cmd.label + "\"" + (cmd.message.isEmpty() ? "?" : ": " + cmd.message))
-                    .setPositiveButton("Confirm", (d, w) -> execute.run())
-                    .setNegativeButton("Cancel", (d, w) -> {
+            ui.showGlassConfirm(
+                    "Confirm Action",
+                    "Run " + cmd.action + " for \"" + cmd.label + "\"" + (cmd.message.isEmpty() ? "?" : ": " + cmd.message),
+                    "Confirm", "Cancel",
+                    execute,
+                    () -> {
                         ChatStore.add(this, false, "Action canceled.", "Safety");
                         renderChatMessages();
-                    })
-                    .show();
+                    });
         } else {
             execute.run();
         }
@@ -1409,16 +1451,15 @@ public final class MainActivity extends Activity {
         if (camera != null) { stopCamera(); return; }
         MyraService s = MyraService.instance;
         if (s != null && s.sharing) { toast("Stop Screen Share first."); return; }
-        new AlertDialog.Builder(this)
-                .setTitle("Neural Lens (Camera Vision)")
-                .setMessage("Enabling Neural Lens captures camera frames (~1/sec) and sends them to Gemini Live while active. Camera closes when you leave the app.")
-                .setPositiveButton("Enable", (d, w) -> {
+        ui.showGlassConfirm(
+                "Neural Lens (Camera Vision)",
+                "Enabling Neural Lens captures camera frames (~1/sec) and sends them to Gemini Live while active. Camera closes when you leave the app.",
+                "Enable", "Cancel",
+                () -> {
                     if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                         requestPermissions(new String[]{Manifest.permission.CAMERA}, CAM);
                     } else startCamera();
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                }, null);
     }
 
     private void startCamera() {
@@ -1466,13 +1507,12 @@ public final class MainActivity extends Activity {
         if (s == null || s.live == null || !s.live.ready()) { toast("Start Voice Mode first to share screen."); return; }
         if (s.sharing) { s.stopScreen(); return; }
         stopCamera();
-        new AlertDialog.Builder(this)
-                .setTitle("Share Screen")
-                .setMessage("Screen frames will be streamed to Gemini for up to 5 minutes. Avoid banking or password screens.")
-                .setPositiveButton("Continue", (d, w) ->
-                        startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(), PROJECTION))
-                .setNegativeButton("Cancel", null)
-                .show();
+        ui.showGlassConfirm(
+                "Share Screen",
+                "Screen frames will be streamed to Gemini for up to 5 minutes. Avoid banking or password screens.",
+                "Continue", "Cancel",
+                () -> startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(), PROJECTION),
+                null);
     }
 
     private void showControlNotificationSheet() {
@@ -1490,26 +1530,22 @@ public final class MainActivity extends Activity {
                 "App Access Center",
                 "Stop All Listening"
         };
-        new AlertDialog.Builder(this)
-                .setTitle("AQEEL Control & Alerts")
-                .setItems(items, (d, which) -> {
-                    switch (which) {
-                        case 0: toggleCamera(); break;
-                        case 1: toggleScreenShare(); break;
-                        case 2:
-                            if (s != null && s.live != null) s.live.setMuted(!s.live.muted());
-                            else toast("Start Voice Mode to mute/unmute Live mic.");
-                            break;
-                        case 3: controlSetup(); break;
-                        case 4: showTextDialog("Gmail Alerts", NoticeHub.summary(this, NoticeHub.GMAIL, true)); break;
-                        case 5: showTextDialog("Active Notifications", NoticeHub.allSummary(this)); break;
-                        case 6: startActivity(new Intent(this, BackgroundCenter.class)); break;
-                        case 7: startActivity(new Intent(this, AppAccessActivity.class)); break;
-                        case 8: stopListeningFlow(); break;
-                    }
-                })
-                .setNegativeButton("Close", null)
-                .show();
+        ui.showGlassMenu("AQEEL Control & Alerts", items, which -> {
+            switch (which) {
+                case 0: toggleCamera(); break;
+                case 1: toggleScreenShare(); break;
+                case 2:
+                    if (s != null && s.live != null) s.live.setMuted(!s.live.muted());
+                    else toast("Start Voice Mode to mute/unmute Live mic.");
+                    break;
+                case 3: controlSetup(); break;
+                case 4: showTextDialog("Gmail Alerts", NoticeHub.summary(this, NoticeHub.GMAIL, true)); break;
+                case 5: showTextDialog("Active Notifications", NoticeHub.allSummary(this)); break;
+                case 6: startActivity(new Intent(this, BackgroundCenter.class)); break;
+                case 7: startActivity(new Intent(this, AppAccessActivity.class)); break;
+                case 8: stopListeningFlow(); break;
+            }
+        }, "Close");
     }
 
     private void showQuickCommandsSheet() {
@@ -1522,25 +1558,21 @@ public final class MainActivity extends Activity {
                 "Quick Command: Timer 5 minutes",
                 "Control Check Test Screen"
         };
-        new AlertDialog.Builder(this)
-                .setTitle("Quick Actions & Tools")
-                .setItems(options, (d, i) -> {
-                    switch (i) {
-                        case 0: toggleCamera(); break;
-                        case 1: toggleScreenShare(); break;
-                        case 2: startActivity(new Intent(this, BackgroundCenter.class)); break;
-                        case 3: composerInput.setText("scroll down"); sendComposerMessage(); break;
-                        case 4: composerInput.setText("open YouTube"); sendComposerMessage(); break;
-                        case 5: composerInput.setText("set a timer for 5 minutes"); sendComposerMessage(); break;
-                        case 6: startActivity(new Intent(this, AutomationTestActivity.class)); break;
-                    }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+        ui.showGlassMenu("Quick Actions & Tools", options, i -> {
+            switch (i) {
+                case 0: toggleCamera(); break;
+                case 1: toggleScreenShare(); break;
+                case 2: startActivity(new Intent(this, BackgroundCenter.class)); break;
+                case 3: composerInput.setText("scroll down"); sendComposerMessage(); break;
+                case 4: composerInput.setText("open YouTube"); sendComposerMessage(); break;
+                case 5: composerInput.setText("set a timer for 5 minutes"); sendComposerMessage(); break;
+                case 6: startActivity(new Intent(this, AutomationTestActivity.class)); break;
+            }
+        }, "Cancel");
     }
 
     private void showTextDialog(String title, String msg) {
-        new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton("Close", null).show();
+        ui.showGlassMessage(title, msg, "Close");
     }
 
     private void controlSetup() {
@@ -1548,17 +1580,16 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(this, AutomationTestActivity.class));
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Connect Phone Control")
-                .setMessage("Enable AQEEL Direct Commands in Android Accessibility settings for voice/typed scrolling, search, and safe taps in supported apps.")
-                .setPositiveButton("Open Android Settings", (d, w) -> {
+        ui.showGlassConfirm(
+                "Connect Phone Control",
+                "Enable AQEEL Direct Commands in Android Accessibility settings for voice/typed scrolling, search, and safe taps in supported apps.",
+                "Open Android Settings", "Later",
+                () -> {
                     prefs.set("phone_actions", true);
                     prefs.set("direct_touch", true);
                     try { AutomationState.open(this); }
                     catch (Exception e) { toast("Open Accessibility in Android Settings."); }
-                })
-                .setNegativeButton("Later", null)
-                .show();
+                }, null);
     }
 
     private void updateGreeting() {

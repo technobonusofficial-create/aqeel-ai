@@ -1,9 +1,12 @@
 package com.cybertitanium.myra;
 
+import android.app.Dialog;
 import android.content.Context;
 import android.graphics.*;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
 
@@ -269,6 +272,184 @@ final class Ui {
 
     void add(LinearLayout l, View v, int h) {
         l.addView(v, new LinearLayout.LayoutParams(-1, h < 0 ? h : dp(h)));
+    }
+
+    /** Soft frosted backdrop fading downward from top header bar so scrolled content tucks smoothly beneath it. */
+    android.graphics.drawable.Drawable headerFadeBackdrop() {
+        int base = theme.background;
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{
+                ThemeTokens.withAlpha(base, theme.light ? 0xEB : 0xDC),
+                ThemeTokens.withAlpha(base, theme.light ? 0xC4 : 0xAC),
+                ThemeTokens.withAlpha(base, 0x00)
+        });
+    }
+
+    /** Soft frosted backdrop fading upward from bottom dock so scrolled content tucks smoothly beneath it. */
+    android.graphics.drawable.Drawable bottomDockFadeBackdrop() {
+        int base = theme.background;
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{
+                ThemeTokens.withAlpha(base, 0x00),
+                ThemeTokens.withAlpha(base, theme.light ? 0xCC : 0xB4),
+                ThemeTokens.withAlpha(base, theme.light ? 0xF0 : 0xE2)
+        });
+    }
+
+    /** Custom frosted glass popup surface (28dp radius, light Pearl 0xEBFFFFFF / dark 0xE0181C24, 1dp subtle border). */
+    GradientDrawable glassDialogSurface(int radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(theme.light ? 0xEBFFFFFF : 0xE0181C24);
+        d.setCornerRadius(dp(radiusDp));
+        d.setStroke(Math.max(1, dp(1)), theme.light ? 0x220F172A : 0x33FFFFFF);
+        return d;
+    }
+
+    /** Sleek 44dp-tall 22dp-radius rounded pill action button for Liquid Glass dialogs. */
+    TextView dialogActionPill(String label, boolean primary, Runnable onClick) {
+        TextView btn = text(label, 14, primary
+                ? (theme.light ? 0xFFFFFFFF : theme.saveText)
+                : theme.textPrimary);
+        btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btn.setGravity(Gravity.CENTER);
+        btn.setSingleLine(true);
+        btn.setEllipsize(TextUtils.TruncateAt.END);
+        btn.setMinimumHeight(dp(44));
+        btn.setPadding(dp(16), dp(10), dp(16), dp(10));
+        int fill = primary
+                ? (theme.light ? 0xFF007AFF : theme.saveGradStart)
+                : (theme.light ? 0x18111827 : 0x1FFFFFFF);
+        btn.setBackground(shape(fill, 22, 0));
+        clearShadow(btn);
+        btn.setClickable(true);
+        btn.setFocusable(true);
+        attachPressEffect(btn, true);
+        if (onClick != null) btn.setOnClickListener(v -> onClick.run());
+        return btn;
+    }
+
+    TextView dialogMenuItem(String label, Runnable onClick) {
+        TextView item = text(label, 14, theme.textPrimary);
+        item.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        item.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        item.setMinimumHeight(dp(48));
+        item.setPadding(dp(16), dp(12), dp(16), dp(12));
+        item.setBackground(shape(theme.light ? 0x10111827 : 0x16FFFFFF, 18, 0));
+        clearShadow(item);
+        item.setClickable(true);
+        item.setFocusable(true);
+        attachPressEffect(item, true);
+        if (onClick != null) item.setOnClickListener(v -> onClick.run());
+        return item;
+    }
+
+    interface DialogSubmit { boolean onSubmit(Dialog dialog); }
+    interface MenuPick { void onPick(int index); }
+
+    Dialog showGlassCustomDialog(String title, String message, View customContent,
+                                 String primaryLabel, DialogSubmit onPrimary,
+                                 String secondaryLabel, Runnable onSecondary) {
+        Dialog dlg = new Dialog(c);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCanceledOnTouchOutside(true);
+        dlg.setOnCancelListener(d -> { if (onSecondary != null) onSecondary.run(); });
+
+        LinearLayout card = vertical();
+        card.setBackground(glassDialogSurface(28));
+        clearShadow(card);
+        card.setPadding(dp(22), dp(20), dp(22), dp(18));
+
+        if (title != null && !title.isEmpty()) {
+            TextView tvTitle = text(title, 18.5f, theme.textPrimary);
+            tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            card.addView(tvTitle);
+        }
+        if (message != null && !message.isEmpty()) {
+            gap(card, 10);
+            TextView tvMsg = text(message, 14f, theme.textSecondary);
+            tvMsg.setLineSpacing(dp(3), 1.12f);
+            card.addView(tvMsg);
+        }
+        if (customContent != null) {
+            gap(card, 12);
+            card.addView(customContent, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        boolean hasPrimary = primaryLabel != null && !primaryLabel.isEmpty();
+        boolean hasSecondary = secondaryLabel != null && !secondaryLabel.isEmpty();
+        if (hasPrimary || hasSecondary) {
+            gap(card, 18);
+            LinearLayout btnRow = row();
+            if (hasSecondary) {
+                TextView cancelBtn = dialogActionPill(secondaryLabel, false, () -> {
+                    dlg.dismiss();
+                    if (onSecondary != null) onSecondary.run();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+                if (hasPrimary) lp.rightMargin = dp(8);
+                btnRow.addView(cancelBtn, lp);
+            }
+            if (hasPrimary) {
+                TextView okBtn = dialogActionPill(primaryLabel, true, () -> {
+                    if (onPrimary == null || onPrimary.onSubmit(dlg)) dlg.dismiss();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+                if (hasSecondary) lp.leftMargin = dp(8);
+                btnRow.addView(okBtn, lp);
+            }
+            card.addView(btnRow, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        int screenW = c.getResources().getDisplayMetrics().widthPixels;
+        int dialogW = Math.min(Math.round(screenW * 0.90f), dp(410));
+        FrameLayout wrap = new FrameLayout(c);
+        wrap.addView(card, new FrameLayout.LayoutParams(dialogW, -2, Gravity.CENTER));
+        dlg.setContentView(wrap);
+
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setDimAmount(theme.light ? 0.28f : 0.46f);
+            w.setLayout(dialogW, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
+        return dlg;
+    }
+
+    void showGlassConfirm(String title, String message, String confirmLabel, String cancelLabel,
+                          Runnable onConfirm, Runnable onCancel) {
+        showGlassCustomDialog(title, message, null,
+                confirmLabel, d -> { if (onConfirm != null) onConfirm.run(); return true; },
+                cancelLabel, onCancel);
+    }
+
+    void showGlassMessage(String title, String message, String closeLabel) {
+        showGlassCustomDialog(title, message, null, null, null, closeLabel, null);
+    }
+
+    void showGlassMenu(String title, String[] items, MenuPick onPick, String closeLabel) {
+        int maxH = Math.round(c.getResources().getDisplayMetrics().heightPixels * 0.56f);
+        ScrollView sv = new ScrollView(c);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout list = vertical();
+        final Dialog[] holder = new Dialog[1];
+        for (int i = 0; i < items.length; i++) {
+            final int idx = i;
+            TextView row = dialogMenuItem(items[i], () -> {
+                if (holder[0] != null) holder[0].dismiss();
+                if (onPick != null) onPick.onPick(idx);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            if (i < items.length - 1) lp.bottomMargin = dp(8);
+            list.addView(row, lp);
+        }
+        sv.addView(list, new ScrollView.LayoutParams(-1, -2));
+        FrameLayout bound = new FrameLayout(c) {
+            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST));
+            }
+        };
+        bound.addView(sv, new FrameLayout.LayoutParams(-1, -2));
+        holder[0] = showGlassCustomDialog(title, null, bound, null, null, closeLabel, null);
     }
 
     BackdropView backdrop() {
