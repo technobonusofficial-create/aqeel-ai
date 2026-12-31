@@ -26,7 +26,7 @@ import java.util.*;
  * Privacy & Memory, Appearance, About (Akil Akhtar), and Advanced diagnostics.
  */
 final class SettingsPanels {
-    static final int HUB = 0, VOICE = 1, API = 2, WAKE = 3, PHONE = 4, AUTO = 5, PRIVACY = 6, APPEAR = 7, ABOUT = 8, ADVANCED = 9;
+    static final int HUB = 0, VOICE = 1, API = 2, WAKE = 3, PHONE = 4, AUTO = 5, PRIVACY = 6, APPEAR = 7, ABOUT = 8, ADVANCED = 9, LEGAL = 10;
 
     interface Host {
         void onThemeChanged();
@@ -169,6 +169,7 @@ final class SettingsPanels {
             case APPEAR: renderAppearance(); break;
             case ABOUT: renderAbout(); break;
             case ADVANCED: renderAdvanced(); break;
+            case LEGAL: renderLegal(); break;
             default: renderHub(); break;
         }
         refreshLive();
@@ -200,10 +201,14 @@ final class SettingsPanels {
         hubRow(hubBox, "bolt", "Automation", autoSub, AUTO);
         hubRow(hubBox, "lock", "Privacy & Memory", "Memory, chat history & API key reset", PRIVACY);
         hubRow(hubBox, "palette", "Appearance", prefs.get("ui_theme", ThemeTokens.DUSK) + " · " + prefs.get("orb_style", "Aura") + " orb", APPEAR);
-        hubRow(hubBox, "info", "About", "AQEEL AI · Akil Akhtar & licenses", ABOUT);
         hubRow(hubBox, "cpu", "Advanced", "Diagnostics, live state & control check", ADVANCED);
+        hubRow(hubBox, "info", "About", "Mohammad Akil Akhtar · AQEEL AI", ABOUT);
 
         root.addView(hubBox, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(root, 12);
+        TextView sig = ui.text("Made with passion by Mohammad Akil Akhtar", 11.5f, t.textMuted);
+        sig.setGravity(Gravity.CENTER);
+        root.addView(sig, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void hubRow(LinearLayout parent, String icon, String title, String sub, int target) {
@@ -695,6 +700,8 @@ final class SettingsPanels {
             host.onToast("API key removed from Android Keystore.");
         }));
         ui.gap(dataCard, 8);
+        dataCard.addView(ui.pill("Legal & Open-Source Notices", () -> open(LEGAL)));
+        ui.gap(dataCard, 8);
         dataCard.addView(ui.pill("Clear All Local Preferences & Data", () -> new AlertDialog.Builder(activity)
                 .setTitle("Reset all AQEEL AI data?")
                 .setMessage("This deletes chat history, memory, custom triggers, API key, and preferences.")
@@ -710,71 +717,121 @@ final class SettingsPanels {
                 .show()));
     }
 
-    // ---- 8. ABOUT (AKIL AKHTAR + OFFICIAL CONTACT ICONS) ----
+    // ---- 8. ABOUT (MOHAMMAD AKIL AKHTAR + OFFICIAL CONTACT GRID) ----
     private void renderAbout() {
         subHeader("About");
         ThemeTokens t = ui.theme;
 
-        String ver = "11.0.0 (12)";
+        String ver = "Unavailable";
         try {
             PackageInfo pi = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
             ver = pi.versionName + " (" + pi.getLongVersionCode() + ")";
         } catch (Exception ignored) {}
 
-        LinearLayout ownerCard = card("AQEEL AI", "Developed and owned by Akil Akhtar");
-        ownerCard.addView(ui.text("Version " + ver, 13, t.textPrimary));
-        ui.gap(ownerCard, 6);
-        ownerCard.addView(ui.text("Akil Akhtar is the developer and owner of AQEEL AI, a voice assistant project focused on voice commands and everyday mobile assistance.", 12.5f, t.textPrimary));
-        ui.gap(ownerCard, 6);
-        ownerCard.addView(ui.text("App ownership does not transfer third-party rights. Privacy: API keys are encrypted via Android Keystore with no embedded secrets and no background cloud uploads without explicit user action.", 12, t.textSecondary));
+        // Prominent developer identity section near top
+        LinearLayout idCard = ui.vertical();
+        idCard.setPadding(dp(18), dp(18), dp(18), dp(18));
+        idCard.setBackground(ui.glassCard(24));
+        root.addView(idCard, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(root, 12);
 
-        LinearLayout contactCard = card("Contact Akil Akhtar", "Official social channels");
+        TextView devName = ui.text("Mohammad Akil Akhtar", 22, t.textPrimary);
+        devName.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        idCard.addView(devName);
+        ui.gap(idCard, 4);
+
+        TextView roleTv = ui.text("Owner & Developer of AQEEL AI", 13.5f, t.accentBlue);
+        roleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        idCard.addView(roleTv);
+        ui.gap(idCard, 12);
+
+        TextView bioTv = ui.text(
+                "Mohammad Akil Akhtar is from Bazar Gaon, a small village in Uttar Dinajpur district, West Bengal, India. "
+                        + "His father is Mohammad Aziz. His passion for technology and creating new things inspired him to build AQEEL AI.",
+                13.5f, t.textSecondary);
+        bioTv.setLineSpacing(dp(3), 1.12f);
+        idCard.addView(bioTv);
+        ui.gap(idCard, 12);
+
+        TextView metaTv = ui.text("AQEEL AI · Version " + ver, 12, t.textMuted);
+        idCard.addView(metaTv);
+
+        // Contact Developer — balanced 2-column grid with equal optical 24dp brand icons
+        LinearLayout contactCard = card("Contact Developer", "Reach Mohammad Akil Akhtar");
         float dpWidth = activity.getResources().getDisplayMetrics().widthPixels / activity.getResources().getDisplayMetrics().density;
-        int cols = dpWidth < 400 ? 2 : 4;
+        int cols = dpWidth < 280 ? 1 : 2;
         for (int r = 0; r < SocialLinks.ALL.length; r += cols) {
             LinearLayout socialRow = ui.row();
             for (int c = 0; c < cols && (r + c) < SocialLinks.ALL.length; c++) {
                 final SocialLinks.Item item = SocialLinks.ALL[r + c];
-                LinearLayout cell = ui.vertical();
-                cell.setGravity(Gravity.CENTER);
-                cell.setPadding(dp(8), dp(12), dp(8), dp(12));
-                cell.setMinimumHeight(dp(68));
-                cell.setBackground(ui.glassCard(18));
-                cell.setClickable(true);
-                cell.setFocusable(true);
-                cell.setContentDescription(item.label + " " + item.handle);
-                cell.setOnClickListener(v -> SocialLinks.open(activity, item));
+                LinearLayout tile = ui.row();
+                tile.setGravity(Gravity.CENTER_VERTICAL);
+                tile.setPadding(dp(12), dp(12), dp(10), dp(12));
+                tile.setMinimumHeight(dp(58));
+                tile.setBackground(ui.glassCard(18));
+                tile.setClickable(true);
+                tile.setFocusable(true);
+                tile.setContentDescription(item.label + " " + item.handle);
+                tile.setOnClickListener(v -> SocialLinks.open(activity, item));
 
                 ImageView img = new ImageView(activity);
                 img.setImageResource(item.iconRes);
                 img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                cell.addView(img, new LinearLayout.LayoutParams(dp(26), dp(26)));
-                ui.gap(cell, 6);
-                TextView lbl = ui.text(item.label, 11.5f, t.textPrimary);
+                tile.addView(img, new LinearLayout.LayoutParams(dp(24), dp(24)));
+
+                LinearLayout txt = ui.vertical();
+                txt.setPadding(dp(10), 0, 0, 0);
+                TextView lbl = ui.text(item.label, 13.5f, t.textPrimary);
+                lbl.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 lbl.setMaxLines(1);
-                cell.addView(lbl);
+                lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                txt.addView(lbl);
+                ui.gap(txt, 2);
+                TextView hdl = ui.text(item.handle, 11, t.textMuted);
+                hdl.setMaxLines(1);
+                hdl.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                txt.addView(hdl);
+                tile.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
                 if (c > 0) lp.leftMargin = dp(8);
-                socialRow.addView(cell, lp);
+                socialRow.addView(tile, lp);
             }
             contactCard.addView(socialRow);
             if (r + cols < SocialLinks.ALL.length) ui.gap(contactCard, 8);
         }
 
-        LinearLayout licCard = card("Open-Source Attributions", "Third-party notices retained from upstream distribution.");
-        licCard.addView(ui.pill("View Licenses & Third-Party Notices", () -> new AlertDialog.Builder(activity)
-                .setTitle("AQEEL AI · Licenses & Attributions")
-                .setMessage("AQEEL AI — Developed and owned by Akil Akhtar.\n"
-                        + "App ownership does not transfer third-party rights.\n\n"
-                        + "Functional baseline: MYRA Android Assistant Builder Skill (Copyright © 2026 Cyber Titanium Army, MIT / Apache-2.0).\n\n"
-                        + "• Vosk Android 0.3.75 & vosk-model-small-en-us-0.15 (Apache 2.0)\n"
-                        + "• OkHttp 4.12.0 & Okio (Apache 2.0)\n"
-                        + "• JNA 5.18.1 (Apache 2.0 / LGPL 2.1)\n"
-                        + "• JUnit 4.13.2 (EPL 1.0)\n"
-                        + "• Gemini Developer API (Google API terms apply)")
-                .setPositiveButton("Close", null)
-                .show()));
+        // Compact legal & signature footer (no large attribution card on About)
+        TextView legalLink = ui.text("Legal & third-party open-source notices ›", 12, t.textSecondary);
+        legalLink.setGravity(Gravity.CENTER);
+        legalLink.setPadding(dp(10), dp(8), dp(10), dp(8));
+        legalLink.setMinimumHeight(dp(44));
+        legalLink.setClickable(true);
+        legalLink.setFocusable(true);
+        legalLink.setOnClickListener(v -> open(LEGAL));
+        root.addView(legalLink, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView sig = ui.text("Made with passion by Mohammad Akil Akhtar", 11.5f, t.textMuted);
+        sig.setGravity(Gravity.CENTER);
+        root.addView(sig, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    // ---- 10. LEGAL & OPEN-SOURCE NOTICES (SEPARATE LOCATION) ----
+    private void renderLegal() {
+        subHeader("Legal & Notices");
+        ThemeTokens t = ui.theme;
+        LinearLayout own = card("Ownership & Rights", "AQEEL AI — Owner & Developer: Mohammad Akil Akhtar");
+        own.addView(ui.text("App ownership applies to AQEEL AI branding and original contributions only and does not transfer third-party rights or imply vendor endorsement.", 12.5f, t.textSecondary));
+        ui.gap(own, 8);
+        own.addView(ui.text("Privacy: API keys are encrypted locally with Android Keystore. Personal biography details are stored only for About and local identity answers and are never sent to external cloud APIs.", 12.5f, t.textSecondary));
+
+        LinearLayout oss = card("Open-Source Attributions", "Upstream notices preserved as required by their licenses.");
+        oss.addView(ui.text("• Functional baseline: MYRA Android Assistant Builder Skill (Copyright © 2026 Cyber Titanium Army, MIT / Apache-2.0)\n"
+                + "• Vosk Android 0.3.75 & vosk-model-small-en-us-0.15 (Apache 2.0)\n"
+                + "• OkHttp 4.12.0 & Okio (Apache 2.0)\n"
+                + "• JNA 5.18.1 (Apache 2.0 / LGPL 2.1)\n"
+                + "• JUnit 4.13.2 (EPL 1.0)\n"
+                + "• Gemini Developer API (Google API terms apply)", 12.5f, t.textSecondary));
     }
 
     // ---- 9. ADVANCED DIAGNOSTICS ----

@@ -1097,6 +1097,17 @@ public final class MainActivity extends Activity {
         if (currentTab == TAB_HOME) showTab(TAB_CHAT, true);
         else renderChatMessages();
 
+        // -1) Explicit local developer identity intent (never forwarded to cloud services)
+        String identityReply = IdentityResponder.match(text);
+        if (identityReply != null) {
+            ChatStore.add(this, false, identityReply, "Akil AI");
+            renderChatMessages();
+            if (prefs.flag("sound_enabled") && !TriggerEngine.isNightQuietNow(this)) {
+                VoiceStudio.speak(this, identityReply, null);
+            }
+            return;
+        }
+
         // 0) Check custom triggers first
         CustomTriggerStore.Rule customRule = CustomTriggerStore.match(this, text);
         if (customRule != null) {

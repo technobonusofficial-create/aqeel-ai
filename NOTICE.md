@@ -1,10 +1,10 @@
 # Attribution & third-party notices
 
 **AQEEL AI**
-Developed and owned by **Akil Akhtar**
+Owner & Developer: **Mohammad Akil Akhtar**
 - YouTube: https://www.youtube.com/@Techno_Bonus
 - Facebook: https://www.facebook.com/akilbhaiofficial
-- Instagram: https://www.instagram.com/akilbhaiofficial
+- Instagram: https://www.instagram.com/akilbhaiofficial/
 - WhatsApp: https://wa.me/917561012501
 
 App ownership does not transfer third-party rights.

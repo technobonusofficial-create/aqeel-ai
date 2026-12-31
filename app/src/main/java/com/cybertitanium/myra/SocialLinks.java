@@ -21,7 +21,7 @@ final class SocialLinks {
     static final Item[] ALL = {
             new Item("YouTube", "@Techno_Bonus", "https://www.youtube.com/@Techno_Bonus", R.drawable.ic_brand_youtube),
             new Item("Facebook", "akilbhaiofficial", "https://www.facebook.com/akilbhaiofficial", R.drawable.ic_brand_facebook),
-            new Item("Instagram", "akilbhaiofficial", "https://www.instagram.com/akilbhaiofficial", R.drawable.ic_brand_instagram),
+            new Item("Instagram", "akilbhaiofficial", "https://www.instagram.com/akilbhaiofficial/", R.drawable.ic_brand_instagram),
             new Item("WhatsApp", "+91 75610 12501", "https://wa.me/917561012501", R.drawable.ic_brand_whatsapp)
     };
 

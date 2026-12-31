@@ -51,9 +51,29 @@ final class VoiceStudio {
     private static volatile TextToSpeech activeTts;
     private static volatile int epoch;
     private static volatile float currentEnergy;
+    private static volatile long speakStartedAt;
 
     static boolean isSpeaking() { return activeTts != null; }
-    static float ttsEnergy() { return currentEnergy; }
+
+    static float ttsEnergy() {
+        if (currentEnergy <= 0f) return 0f;
+        float t = (android.os.SystemClock.elapsedRealtime() - speakStartedAt) / 1000f;
+        return 0.45f + 0.35f * (float) Math.abs(Math.sin(t * 7.5f));
+    }
+
+    /** Strip emojis and variation selectors so TTS never reads emoji names aloud. */
+    static String cleanForSpeech(String raw) {
+        if (raw == null) return "";
+        StringBuilder out = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); ) {
+            int cp = raw.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D) continue;
+            if ((cp >= 0x1F000 && cp <= 0x1FAFF) || (cp >= 0x2600 && cp <= 0x27BF)) continue;
+            out.appendCodePoint(cp);
+        }
+        return out.toString().replaceAll(" {2,}", " ").trim();
+    }
 
     static float speed(Prefs p) { return clamp(parseFloat(p.get("tts_speed", "1.0"), 1.0f), 0.5f, 2.0f); }
     static float pitch(Prefs p) { return clamp(parseFloat(p.get("tts_pitch", "1.0"), 1.0f), 0.6f, 1.5f); }
@@ -162,7 +182,14 @@ final class VoiceStudio {
         final float pit = pitch(p);
         final float vol = volume(p);
         final String savedVoice = p.get("tts_voice", "");
-        final String lang = p.get("language", "en");
+        final String textLang = IdentityResponder.speechLocaleHint(text);
+        final String lang = (!isPreview && ("bn".equals(textLang) || "hi".equals(textLang)))
+                ? textLang : p.get("language", "en");
+        final String spokenText = cleanForSpeech(text);
+        if (spokenText.isEmpty()) {
+            if (finished != null) ControlLane.ui.post(finished);
+            return;
+        }
 
         activeTts = new TextToSpeech(c.getApplicationContext(), status -> ControlLane.ui.post(() -> {
             if (token != epoch || activeTts == null) return;
@@ -192,7 +219,7 @@ final class VoiceStudio {
             activeTts.setSpeechRate(rate);
             activeTts.setPitch(pit);
             activeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override public void onStart(String id) { currentEnergy = 0.72f; }
+                @Override public void onStart(String id) { speakStartedAt = android.os.SystemClock.elapsedRealtime(); currentEnergy = 0.72f; }
                 @Override public void onDone(String id) { complete(); }
                 @Override public void onError(String id) { complete(); }
                 void complete() {
@@ -207,7 +234,7 @@ final class VoiceStudio {
             });
             Bundle params = new Bundle();
             params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol);
-            if (activeTts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "aqeel-tts") == TextToSpeech.ERROR) {
+            if (activeTts.speak(spokenText, TextToSpeech.QUEUE_FLUSH, params, "aqeel-tts") == TextToSpeech.ERROR) {
                 stop();
                 if (finished != null) finished.run();
             }
@@ -224,12 +251,16 @@ final class VoiceStudio {
         try {
             Set<Voice> voices = tts.getVoices();
             if (voices == null) return null;
+            String prefix = normalizeLangPrefix(lang);
             if (!savedId.isEmpty()) {
                 for (Voice v : voices) {
-                    if (v != null && savedId.equals(v.getName())) return v;
+                    if (v != null && savedId.equals(v.getName())) {
+                        if (prefix.isEmpty() || v.getLocale() == null || v.getLocale().getLanguage().equalsIgnoreCase(prefix)) {
+                            return v;
+                        }
+                    }
                 }
             }
-            String prefix = normalizeLangPrefix(lang);
             Voice fallback = null;
             for (Voice v : voices) {
                 if (v == null || v.getLocale() == null) continue;
@@ -237,7 +268,13 @@ final class VoiceStudio {
                 if (isLikelyFemaleVoice(v) && !v.isNetworkConnectionRequired()) return v;
                 if (fallback == null && !v.isNetworkConnectionRequired()) fallback = v;
             }
-            return fallback;
+            if (fallback != null) return fallback;
+            for (Voice v : voices) {
+                if (v != null && v.getLocale() != null && (prefix.isEmpty() || v.getLocale().getLanguage().equalsIgnoreCase(prefix))) {
+                    return v;
+                }
+            }
+            return null;
         } catch (Exception ignored) {
             return null;
         }
