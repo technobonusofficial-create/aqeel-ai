@@ -59,6 +59,8 @@ final class SettingsPanels {
 
     // Live references updated on refresh tick
     private OrbView previewOrb;
+    private android.app.Dialog profileModalDialog;
+    private FrameLayout modalAvatarSlot;
     private TextView apiResultTv, wakeStatusTv, wakeBtnTv, wakeTestTv, shakeStatusTv,
             controlTv, assistTv, busyTv, ttsLabelTv, diagTv;
     private ProgressBar wakeBar;
@@ -215,6 +217,9 @@ final class SettingsPanels {
         ttsLabelTv = null;
         diagTv = null;
 
+        if (profileModalDialog != null && profileModalDialog.isShowing() && modalAvatarSlot != null) {
+            refreshModalAvatarView();
+        }
         switch (currentSubpage) {
             case PROFILE: renderProfile(); break;
             case VOICE: renderVoice(); break;
@@ -249,7 +254,7 @@ final class SettingsPanels {
         Ui.attachPressEffect(profileCard, prefs.flag("motion_enabled"));
         profileCard.setClickable(true);
         profileCard.setFocusable(true);
-        profileCard.setOnClickListener(v -> open(PROFILE));
+        profileCard.setOnClickListener(v -> showProfileSetupModal());
 
         FrameLayout avatarWrap = new FrameLayout(activity);
         GradientDrawable ringBg = new GradientDrawable();
@@ -295,7 +300,7 @@ final class SettingsPanels {
         editProfileBtn.setBackground(ui.waterDropCard(18));
         Ui.clearShadow(editProfileBtn);
         Ui.attachPressEffect(editProfileBtn, prefs.flag("motion_enabled"));
-        editProfileBtn.setOnClickListener(v -> open(PROFILE));
+        editProfileBtn.setOnClickListener(v -> showProfileSetupModal());
         profileCard.addView(editProfileBtn);
 
         root.addView(profileCard, new LinearLayout.LayoutParams(-1, -2));
@@ -433,13 +438,17 @@ final class SettingsPanels {
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             return iv;
         }
-        TextView initTv = ui.text(ProfileStore.initials(activity), sizeDp > 56 ? 24 : 16, 0xFFFFFFFF);
-        initTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextView initTv = ui.text(ProfileStore.initials(activity), sizeDp > 56 ? 26 : 16, 0xFFFFFFFF);
+        initTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         initTv.setGravity(Gravity.CENTER);
-        GradientDrawable avBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{ui.theme.saveGradStart, ui.theme.saveGradEnd});
+        ThemeTokens t = ui.theme;
+        int deep = ThemeTokens.blend(t.primaryAccent, 0xFF0F172A, 0.38f);
+        GradientDrawable avBg = new GradientDrawable();
         avBg.setShape(GradientDrawable.OVAL);
-        avBg.setStroke(dp(1), 0x88FFFFFF);
+        avBg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        avBg.setGradientRadius(dp(sizeDp * 0.72f));
+        avBg.setGradientCenter(0.32f, 0.28f);
+        avBg.setColors(new int[]{0xFF38BDF8, t.primaryAccent, deep});
         initTv.setBackground(avBg);
         return initTv;
     }
@@ -566,55 +575,212 @@ final class SettingsPanels {
         return card;
     }
 
-    // ---- 11. PREMIUM PROFILE SETUP PAGE ----
-    private void renderProfile() {
-        subHeader("Profile Setup");
-        ThemeTokens t = ui.theme;
+    // ---- 11. V5 ULTRA CENTERED LIQUID GLASS PROFILE SETUP MODAL ----
+    private void refreshModalAvatarView() {
+        if (modalAvatarSlot == null) return;
+        modalAvatarSlot.removeAllViews();
+        modalAvatarSlot.addView(buildAvatarView(90), new FrameLayout.LayoutParams(-1, -1));
+    }
 
-        LinearLayout pCard = card("Your Profile", "Used locally by AQEEL AI to address you and answer “আমার নাম কী?” without restarting.", 1);
+    private FrameLayout buildProfileAvatarAnchor(ThemeTokens t) {
+        FrameLayout outer = new FrameLayout(activity);
+        outer.setClipChildren(false);
+        outer.setClipToPadding(false);
 
-        // Centered large 104dp circular Avatar + 32dp Camera Badge anchored at bottom-right (zero bulky photo button!)
-        FrameLayout avatarAnchor = new FrameLayout(activity);
+        // Soft accent glow halo behind 96dp circular avatar
+        View glow = new View(activity);
+        GradientDrawable glowBg = new GradientDrawable();
+        glowBg.setShape(GradientDrawable.OVAL);
+        glowBg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        glowBg.setGradientRadius(dp(58));
+        glowBg.setColors(new int[]{ThemeTokens.withAlpha(t.primaryAccent, 0x42), 0x00000000});
+        glow.setBackground(glowBg);
+        outer.addView(glow, new FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER));
+
         FrameLayout avatarFrame = new FrameLayout(activity);
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setShape(GradientDrawable.OVAL);
         ringBg.setColor(t.tint);
-        ringBg.setStroke(dp(2.5f), ThemeTokens.withAlpha(t.primaryAccent, 0xCC));
+        ringBg.setStroke(dp(3), 0xFFFFFFFF);
         avatarFrame.setBackground(ringBg);
-        avatarFrame.setPadding(dp(4), dp(4), dp(4), dp(4));
-        avatarFrame.addView(buildAvatarView(96), new FrameLayout.LayoutParams(-1, -1));
-        avatarAnchor.addView(avatarFrame, new FrameLayout.LayoutParams(dp(104), dp(104)));
+        avatarFrame.setPadding(dp(3), dp(3), dp(3), dp(3));
 
+        modalAvatarSlot = new FrameLayout(activity);
+        refreshModalAvatarView();
+        avatarFrame.addView(modalAvatarSlot, new FrameLayout.LayoutParams(-1, -1));
+        outer.addView(avatarFrame, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+
+        // 32dp circular Camera Badge pinned to bottom-right with 2.5dp white border
         FrameLayout camBadge = new FrameLayout(activity);
         GradientDrawable badgeBg = new GradientDrawable();
         badgeBg.setShape(GradientDrawable.OVAL);
         badgeBg.setColor(t.primaryAccent);
-        badgeBg.setStroke(dp(2), t.light ? 0xFFFFFFFF : 0xFF0F172A);
+        badgeBg.setStroke(dp(2.5f), 0xFFFFFFFF);
         camBadge.setBackground(badgeBg);
-        camBadge.addView(new Ui.Icon(activity, "cam_badge", 0xFFFFFFFF), new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+        camBadge.addView(new Ui.Icon(activity, "cam_badge", 0xFFFFFFFF),
+                new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER));
         FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM | Gravity.END);
-        avatarAnchor.addView(camBadge, badgeLp);
+        badgeLp.rightMargin = dp(8);
+        badgeLp.bottomMargin = dp(8);
+        outer.addView(camBadge, badgeLp);
 
-        avatarAnchor.setClickable(true);
-        avatarAnchor.setFocusable(true);
-        avatarAnchor.setContentDescription("Tap to change profile photo");
-        avatarAnchor.setOnClickListener(v -> showProfilePhotoMenu());
-        Ui.attachPressEffect(avatarAnchor, prefs.flag("motion_enabled"));
+        outer.setClickable(true);
+        outer.setFocusable(true);
+        outer.setContentDescription("Tap avatar to change photo");
+        outer.setOnClickListener(v -> showProfilePhotoMenu());
+        Ui.attachPressEffect(outer, prefs.flag("motion_enabled"));
+        return outer;
+    }
 
+    private void showProfileSetupModal() {
+        if (profileModalDialog != null && profileModalDialog.isShowing()) {
+            profileModalDialog.dismiss();
+        }
+        ThemeTokens t = ui.theme;
+        android.app.Dialog dlg = new android.app.Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCanceledOnTouchOutside(true);
+
+        // Translucent dimmed overlay that closes modal on tap outside
+        FrameLayout overlay = new FrameLayout(activity);
+        overlay.setBackgroundColor(t.light ? 0x470F172A : 0x66060910);
+        overlay.setOnClickListener(v -> dlg.dismiss());
+
+        int screenW = activity.getResources().getDisplayMetrics().widthPixels;
+        int modalW = Math.min(screenW - dp(40), dp(360));
+
+        LinearLayout modal = ui.vertical();
+        GradientDrawable modalBg = new GradientDrawable();
+        modalBg.setColor(t.light ? 0xE6FFFFFF : 0xE8181C24);
+        modalBg.setCornerRadius(dp(28));
+        modalBg.setStroke(Math.max(1, dp(1)), t.light ? 0x99FFFFFF : 0x38FFFFFF);
+        modal.setBackground(modalBg);
+        modal.setElevation(dp(12));
+        modal.setPadding(dp(22), dp(22), dp(22), dp(26));
+        modal.setClickable(true); // prevent backdrop click-through
+
+        // Header Row: Bold "Profile Setup" (18sp) + 34dp circular "x" close button
+        LinearLayout hdr = ui.row();
+        TextView hdrTitle = ui.text("Profile Setup", 18, t.textPrimary);
+        hdrTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        hdr.addView(hdrTitle, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        FrameLayout closeBtn = new FrameLayout(activity);
+        closeBtn.setBackground(ui.waterDropDrawable(
+                ui.shape(t.light ? 0x140F172A : 0x1FFFFFFF, 17, 0), 17));
+        Ui.clearShadow(closeBtn);
+        closeBtn.setClickable(true);
+        closeBtn.setFocusable(true);
+        closeBtn.setContentDescription("Close Profile Setup");
+        Ui.attachPressEffect(closeBtn, prefs.flag("motion_enabled"));
+        closeBtn.addView(new Ui.Icon(activity, "close", t.textPrimary),
+                new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER));
+        closeBtn.setOnClickListener(v -> dlg.dismiss());
+        hdr.addView(closeBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        modal.addView(hdr, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(modal, 14);
+
+        // Centered 96dp Avatar + 32dp Camera Badge + subtle hint
         LinearLayout centerWrap = ui.vertical();
         centerWrap.setGravity(Gravity.CENTER_HORIZONTAL);
-        centerWrap.addView(avatarAnchor, new LinearLayout.LayoutParams(dp(104), dp(104)));
+        centerWrap.setClipChildren(false);
+        centerWrap.setClipToPadding(false);
+        centerWrap.addView(buildProfileAvatarAnchor(t), new LinearLayout.LayoutParams(dp(116), dp(116)));
         ui.gap(centerWrap, 6);
-        TextView tapHint = ui.text("Tap photo to update avatar", 11.5f, t.textMuted);
-        centerWrap.addView(tapHint);
-        pCard.addView(centerWrap, new LinearLayout.LayoutParams(-1, -2));
-        ui.gap(pCard, 14);
+        centerWrap.addView(ui.text("Tap avatar to change photo", 12.5f, t.textSecondary));
+        modal.addView(centerWrap, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(modal, 18);
 
         final String[] savedFullRef = {ProfileStore.rawDisplayName(activity)};
         final String[] savedNickRef = {prefs.get("profile_nickname", "").trim()};
 
-        EditText nameEt = singleLayerField(pCard, "FULL NAME", savedFullRef[0], "Enter your name (e.g. Akil)");
-        EditText nickEt = singleLayerField(pCard, "NICKNAME / CALL ME", savedNickRef[0], "Optional preferred name (e.g. Boss, Akil)");
+        EditText nameEt = singleLayerField(modal, "Full Name", savedFullRef[0], "Enter your full name");
+        EditText nickEt = singleLayerField(modal, "Call me / Nickname", savedNickRef[0], "Optional preferred name");
+
+        TextView statusTv = ui.text("", 12, t.error);
+        statusTv.setVisibility(View.GONE);
+        modal.addView(statusTv);
+
+        ui.gap(modal, 6);
+        TextView savePill = ui.text("Save Profile", 15, t.light ? 0xFFFFFFFF : t.saveText);
+        savePill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        savePill.setGravity(Gravity.CENTER);
+        savePill.setClickable(true);
+        savePill.setFocusable(true);
+        GradientDrawable pillBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{t.saveGradStart, t.saveGradEnd});
+        pillBg.setCornerRadius(dp(999));
+        savePill.setBackground(ui.waterDropDrawable(pillBg, 999));
+        savePill.setElevation(dp(6));
+        Ui.attachPressEffect(savePill, prefs.flag("motion_enabled"));
+        savePill.setOnClickListener(v -> {
+            String cleanFull = ProfileStore.sanitizeName(nameEt.getText().toString(), 40);
+            String cleanNick = ProfileStore.sanitizeName(nickEt.getText().toString(), 24);
+            if (cleanFull.isEmpty()) {
+                statusTv.setText("Please enter your Full Name.");
+                statusTv.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (ProfileStore.saveDisplayName(activity, cleanFull)
+                    && prefs.setCommit("profile_nickname", cleanNick)) {
+                host.onProfileChanged();
+                render();
+                host.onToast("Profile saved.");
+                dlg.dismiss();
+            } else {
+                statusTv.setText("Could not save profile. Please try again.");
+                statusTv.setVisibility(View.VISIBLE);
+            }
+        });
+        modal.addView(savePill, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(modalW, -2, Gravity.CENTER);
+        overlay.addView(modal, cardLp);
+        dlg.setContentView(overlay);
+
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            w.setDimAmount(0f);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            if (Build.VERSION.SDK_INT >= 31) {
+                try {
+                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                    w.setBlurBehindRadius(22);
+                } catch (Throwable ignored) {}
+            }
+        }
+        dlg.setOnDismissListener(d -> {
+            if (profileModalDialog == dlg) {
+                profileModalDialog = null;
+                modalAvatarSlot = null;
+            }
+        });
+        profileModalDialog = dlg;
+        dlg.show();
+    }
+
+    private void renderProfile() {
+        subHeader("Profile Setup");
+        ThemeTokens t = ui.theme;
+
+        LinearLayout pCard = card("Profile Setup", null, 1);
+
+        LinearLayout centerWrap = ui.vertical();
+        centerWrap.setGravity(Gravity.CENTER_HORIZONTAL);
+        centerWrap.setClipChildren(false);
+        centerWrap.setClipToPadding(false);
+        centerWrap.addView(buildProfileAvatarAnchor(t), new LinearLayout.LayoutParams(dp(116), dp(116)));
+        ui.gap(centerWrap, 6);
+        centerWrap.addView(ui.text("Tap avatar to change photo", 12.5f, t.textSecondary));
+        pCard.addView(centerWrap, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(pCard, 18);
+
+        final String[] savedFullRef = {ProfileStore.rawDisplayName(activity)};
+        final String[] savedNickRef = {prefs.get("profile_nickname", "").trim()};
+
+        EditText nameEt = singleLayerField(pCard, "Full Name", savedFullRef[0], "Enter your full name");
+        EditText nickEt = singleLayerField(pCard, "Call me / Nickname", savedNickRef[0], "Optional preferred name");
 
         TextView statusTv = ui.text(savedFullRef[0].isEmpty()
                 ? "Enter your Full Name and tap Save Profile."
@@ -623,7 +789,6 @@ final class SettingsPanels {
         pCard.addView(statusTv);
         ui.gap(pCard, 14);
 
-        // Full-width primary-accent Save Profile pill button (50dp height, 25dp radius)
         final boolean[] saving = {false};
         final TextView[] savePill = new TextView[1];
         Runnable syncState = () -> {
@@ -688,7 +853,7 @@ final class SettingsPanels {
         dirtyProbes.add(() -> !ProfileStore.sanitizeName(nameEt.getText().toString(), 40).equals(savedFullRef[0])
                 || !ProfileStore.sanitizeName(nickEt.getText().toString(), 24).equals(savedNickRef[0]));
 
-        pCard.addView(savePill[0], new LinearLayout.LayoutParams(-1, dp(50)));
+        pCard.addView(savePill[0], new LinearLayout.LayoutParams(-1, dp(48)));
 
         if (!savedFullRef[0].isEmpty()) {
             ui.gap(pCard, 10);
@@ -706,22 +871,22 @@ final class SettingsPanels {
 
     private EditText singleLayerField(LinearLayout parent, String label, String val, String hint) {
         ThemeTokens t = ui.theme;
-        TextView lbl = ui.text(label, 10.5f, t.textMuted);
-        lbl.setLetterSpacing(0.08f);
+        TextView lbl = ui.text(label, 12.5f, t.textSecondary);
+        lbl.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         parent.addView(lbl);
-        ui.gap(parent, 5);
+        ui.gap(parent, 6);
         EditText e = new EditText(activity);
         e.setSingleLine(true);
         e.setTextSize(14.5f);
         e.setTextColor(t.textPrimary);
         e.setHintTextColor(t.textMuted);
         e.setHint(hint);
-        e.setMinimumHeight(dp(48));
-        e.setPadding(dp(14), dp(12), dp(14), dp(12));
-        e.setBackground(ui.shape(t.light ? 0x66FFFFFF : 0x24FFFFFF, 16, 0));
+        e.setMinimumHeight(dp(46));
+        e.setPadding(dp(14), dp(10), dp(14), dp(10));
+        e.setBackground(ui.shape(t.light ? 0x66F1F5F9 : 0x24FFFFFF, 14, t.light ? 0x220F172A : 0x2EFFFFFF));
         e.setText(val);
-        parent.addView(e, new LinearLayout.LayoutParams(-1, -2));
-        ui.gap(parent, 12);
+        parent.addView(e, new LinearLayout.LayoutParams(-1, dp(46)));
+        ui.gap(parent, 14);
         return e;
     }
 

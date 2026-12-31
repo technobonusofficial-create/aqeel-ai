@@ -358,11 +358,11 @@ public final class MainActivity extends Activity {
         View topSpacer = new View(this);
         container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 1.0f));
 
-        // Unclipped 1:1 orb container balanced inside locked non-scrolling Home
+        // Unclipped 188dp AI orb container balanced inside locked non-scrolling Home
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int maxFit = Math.round(screenH * 0.23f);
-        int orbBox = Math.max(dp(164), Math.min(dp(196), Math.min(Math.round(screenW * 0.46f), Math.max(dp(164), maxFit))));
+        int maxFit = Math.round(screenH * 0.25f);
+        int orbBox = Math.max(dp(168), Math.min(dp(188), Math.min(Math.round(screenW * 0.48f), Math.max(dp(168), maxFit))));
         homeOrb = new OrbView(this);
         applyOrbPreferences(homeOrb);
         homeOrb.setOnClickListener(v -> startListeningFlow());
