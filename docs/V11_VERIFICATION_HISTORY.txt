@@ -1,0 +1,4 @@
+MYRA 11.0.0. Based on exact V10 source recovered from Library, SHA-256 0321e027195edc9630c1e1b57e4126bada3c3e499f10e40a427ee0e2d9e33a7b.
+SDK 35 / minSdk 26. Java compilation, aapt2 linking, D8 dex, Vosk/JNA four ABIs, zipalign and APK v2/v3 signature verified. 171 core host-side checks; 40 JUnit tests. DirectCommand and label resolution tests are not real Android device UI tests.
+No handset/emulator available. No personal Gemini key or third-party logged-in app available. Messaging/posting, Android permission flow and project generation need live validation.
+New development signing key because prior private key was not recoverable. Key stored separately, excluded from source.

@@ -1,0 +1,4 @@
+MYRA V10.0.0
+SDK 35 / minSdk 26. Native Java ECJ compilation, aapt2 link, D8 dex packaging, Vosk/JNA for four ABIs, zipalign, APK v2/v3 signature verified. Same certificate as V9.
+149 host-side core checks, 40 JUnit tests. These do not establish cross-app device UI behavior.
+No Android handset/emulator or user Gemini key available. Live voice, OS permissions, ChatGPT prompt submission/response monitoring and JobScheduler/API execution require device validation.

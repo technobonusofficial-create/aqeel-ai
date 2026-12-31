@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Android Debug, O=CYBER TITANIUM ARMY, C=BD
+Signer #1 certificate SHA-256 digest: 07dd1aaaebb95aacbcbadeaf93eb90302774d19d97262b9fec0b7f995e93027e
+Signer #1 certificate SHA-1 digest: 421d9ca8b0c048c2c9029b8979531610ff2b7aa1
+Signer #1 certificate MD5 digest: 29d4bf6a92e1a40e4befe38b8212e707
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: d4a6b641b399bb34155dfb209972cebec7293ae81d738a22fa72917ccb8d500b
+Signer #1 public key SHA-1 digest: 67db17a33eca45351a8bd3a3d27af38caae4e2b3
+Signer #1 public key MD5 digest: fcd68838c062beeb51d26053f55fec20

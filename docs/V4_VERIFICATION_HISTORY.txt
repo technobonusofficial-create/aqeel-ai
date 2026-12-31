@@ -1,0 +1,10 @@
+MYRA 4.0.1 build-fix verification
+- Root cause: obsolete sdkmanager "tools" request in previous android-actions/setup-android@v3.
+- SDK helper script syntax and preinstalled/missing-package branches: PASS (mock SDK manager).
+- SDK platform 35 / build-tools 35.0.0 check against downloaded official SDK: PASS.
+- Standalone Java core tests: PASS (35 checks).
+- Actual AAPT2 resource compilation and linking against official SDK 35: PASS.
+- Actual Java source compilation (Java 17 source/target) against Android 35 android.jar and downloaded real Maven dependencies: PASS.
+- Actual D8 dex generation, zipalign, APK signing and apksigner verify: PASS.
+- Debug APK package: com.cybertitanium.myra, version 4.0.1 (5), min 26, target 35, APK signatures v2/v3.
+- Full GitHub Actions / Gradle pipeline on the user's repo was not run. No physical device or emulator runtime test. Separately packaged APK is a debug build, independently signed; offline wake model is not embedded (one-time download in app).

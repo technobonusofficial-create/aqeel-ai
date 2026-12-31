@@ -1,0 +1,8 @@
+MYRA 6.0.0
+- 89 standalone Java checks PASS (including search boundary extraction, app labels, media commands, playback-end tracker, wake pre-roll/tail and earlier core checks).
+- Android SDK 35 official platform + build tools: AAPT2 resource linking and all Java classes compile PASS.
+- D8, aligned APK, v2/v3 debug signature verify PASS.
+- Original bundled Vosk model preserved. APK has application ID com.cybertitanium.myra, version 6.0.0 (7), min SDK 26, target SDK 35.
+- Real device and Live API not tested here. Control check on device is required. Third-party app controls, notifications/media metadata, wake quality, prompt submission and generation are not guaranteed.
+- Build used official SDK tools directly; full remote Gradle/GitHub pipeline not executed.
+- Independent debug signing key; may require uninstall before install.

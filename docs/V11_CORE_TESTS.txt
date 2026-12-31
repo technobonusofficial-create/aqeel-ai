@@ -1,0 +1,172 @@
+PASS মাইরা স্ক্রল ডাউন করে দাও
+PASS স্কুল ডাউন করে দাও
+PASS উপরে স্ক্রল করো
+PASS পুরো নিচে স্ক্রল করে দাও
+PASS ফুল স্ক্রল ডাউন করো
+PASS সার্চ বারে বাংলা গান লিখে সার্চ করো
+PASS সার্চ বক্সে প্রযুক্তি সার্চ করে দাও
+PASS ইউটিউবে বাংলা গান সার্চ করো
+PASS সার্চ করো বাংলা গান
+PASS বাংলা গান সার্চ করে দাও
+PASS টেলিগ্রামে coding brother সার্চ করো
+PASS ইউটিউব ওপেন করো
+PASS open Telegram
+PASS এখানে লিখো Hello
+PASS Hello world লিখে দাও
+PASS গুগলে বাংলা গান সার্চ করো
+PASS রবিকে কল দাও
+PASS hello myra send message
+PASS টেলিগ্রাম @codingbrother1: হ্যালো
+PASS বিজি মোড চালু করো
+PASS ৬০ মিনিটের জন্য বিজি মোড চালু করো
+PASS বিজি মোড বন্ধ করো
+PASS বিজি মোড স্ট্যাটাস
+PASS swipe left
+PASS question does not execute
+PASS unsupported command rejected
+PASS মাইরা, একটু স্ক্রোল ডাউন করে দেও তো
+PASS এই স্ক্রিনটা নিচের দিকে স্ক্রল করো
+PASS আরও স্ক্রল আপ করে দাও
+PASS নিচের দিকে যাও
+PASS স্ক্রিনটা উপরে উঠাও
+PASS ইউটিউবে গিয়ে বাংলা গান লিখে সার্চ দাও
+PASS এই অ্যাপের মধ্যে প্রযুক্তি সার্চ করে দাও
+PASS সার্চ অপশনে গিয়ে AI tools লিখে সার্চ করো
+PASS Spotify অ্যাপে jazz লিখে সার্চ দাও
+PASS হোয়াটসঅ্যাপে রবিকে মেসেজ পাঠাও: আমি আসছি
+PASS এসএমএস রবি: আমি আসছি
+PASS এই চ্যাটে আমি আসছি লিখে পাঠাও
+PASS সার্চ বার খুলে দাও
+PASS negative doesn't execute
+PASS discussion doesn't execute
+PASS transcript-validated colloquial scroll
+PASS opposite model action rejected
+PASS exact query verified
+PASS invented query rejected
+PASS streamed transcription fragments
+PASS cumulative transcription
+PASS মাইরা, তুমি ইউটিউবে গিয়ে বাংলা গান লিখে সার্চ করো, ঠিক আছে
+PASS আচ্ছা তুমি এই অ্যাপে আমার জন্য AI tools লিখে সার্চ করো
+PASS সার্চ বক্সে “আমার জন্য গান” লিখে সার্চ করো
+PASS ক্যাপকাট ওপেন করে দাও
+PASS চ্যাট জিপিটি খুলে দাও
+PASS প্রথম ভিডিওটা প্লে করো
+PASS দ্বিতীয় ভিডিওতে ক্লিক করো
+PASS ভিডিওটা প্লে করো
+PASS ভিডিও পজ করো
+PASS ভিডিও শেষ হলে পরের ভিডিও চালাও
+PASS একটা করে একটা করে ভিডিও স্ক্রল ডাউন করো
+PASS প্রতি ৩০ সেকেন্ডে পরের ভিডিও চালাও
+PASS অটো স্ক্রল বন্ধ করো
+PASS ক্যাপকাট ওপেন করে New project চাপো
+PASS ChatGPT-তে ছবি বানাও: একটি নীল রোবট
+PASS Robotics ভিডিওটা চালাও
+PASS query boundary cleanup
+PASS quoted query preserved exactly
+PASS multi-clause ambiguous query rejected
+PASS CapCut speech alias
+PASS ChatGPT speech alias
+PASS conservative near app label
+PASS bare app requires exact key
+PASS wake name alone not app launch
+PASS মাইরা, সার্চ আইকনে ক্লিক করো
+PASS ষাট আইকনে ক্লিক করো
+PASS সার্চ অপশনে ক্লিক করে বাংলা গান লিখে সার্চ করে দাও
+PASS মাইরা, স্ক্রল করে নিচে যাও
+PASS স্ক্রলটা উপরে করো
+PASS মাইরা, ভিডিওটা প্লে করে দাও
+PASS Robot tutorial নামের ভিডিওতে ক্লিক করো
+PASS ZIP To APK BUILD ওপেন করে দিবে
+PASS MT Manager ওপেন করো
+PASS মাইরা টেলিবট ক্রিয়েটর ওপেন করে দাও
+PASS সার্চ বক্সে ৬০ লিখে সার্চ করো
+PASS user installed ZIP to APK label
+PASS user installed Telebot creator label
+PASS Bongora Admin distinct
+PASS Bongora TV not Admin
+PASS Facebook Lite
+PASS wake name in live utterance
+PASS wake name mid-sentence not trigger
+PASS space-free transcript fallback
+PASS mid playback no advance
+PASS manual early pause no advance
+PASS near end waits for completion
+PASS end state triggers next
+PASS same video loop boundary triggers next
+PASS new media already started, do not skip
+PASS bounded wake pre-roll
+PASS wake clip finishes after quiet tail
+PASS post-wake command audio retained
+PASS mesh dimensions
+PASS mouth mesh alters geometry
+PASS eyelid closing geometry
+PASS hair strand movement
+PASS finite rig vertices
+PASS silence keeps mouth closed
+PASS actual PCM drives mouth
+PASS after audio ends mouth closes
+PASS interrupt resets mouth timeline
+PASS রবিকে মেসেজ পাঠাও: আমি আসছি
+PASS রবিকে মেসেজ পাঠাও আমি আসছি
+PASS হোয়াটসঅ্যাপে রবিকে মেসেজ পাঠাও: আজ কথা হবে
+PASS টেলিগ্রামে @codingbrother1 কে মেসেজ পাঠাও: হ্যালো
+PASS কল রিসিভ করো
+PASS উপরের ভিডিওতে ক্লিক করো
+PASS এডিট অপশনে ক্লিক করে ওপেন করো
+PASS literal message content retained
+PASS recipient separate from message
+PASS quota failure not retried
+PASS permission failure not retried
+PASS schema/model issue eligible for fallback
+PASS API secret redaction
+PASS মাইরা টেলিগ্রাম অ্যাপটিতে ক্লিক করো
+PASS মাইরা CapCut অ্যাপ আইকনে ট্যাপ করো
+PASS মাইরা ক্যাপকাট ওপেন করে টেমপ্লেট লিখে সার্চ করো
+PASS ক্যাপকাট ওপেন করে স্ক্রল ডাউন করো
+PASS স্ক্রিনের মাঝখানে ট্যাপ করো
+PASS tap top left
+PASS যেকোনো ভিডিও প্লে করো
+PASS explicit relative tap coordinates
+PASS no guessed position
+PASS complete stable app command
+PASS stable explicit search with final verb
+PASS incomplete query needs final input
+PASS call never from partial transcript
+PASS send never from partial transcript
+PASS actual target foreground required
+PASS stuck in MYRA gets one retry
+PASS no repeated launch retries
+PASS do not relaunch over different app
+PASS bounded launch timeout
+PASS মাইরা গুরুত্বপূর্ণ মেইলগুলো শোনাও
+PASS আমার ইমেইলের গুরুত্বপূর্ণ মেইলগুলো পড়ে শোনাও
+PASS ChatGPT অ্যাপে এখন কী চলছে
+PASS ChatGPT দিয়ে একটা গেম প্রজেক্ট তৈরি করো
+PASS Gemini API দিয়ে ব্যাকগ্রাউন্ডে ক্যালকুলেটর অ্যাপ তৈরি করো
+PASS project status
+PASS Gmail route remains private
+PASS project requires final transcript
+PASS mail requires final transcript
+PASS মেসেঞ্জারে রহিমকে মেসেজ পাঠাও: হ্যালো, কেমন আছো?
+PASS exact Messenger punctuation
+PASS টেলিগ্রামের আমার খবর চ্যানেলে পোস্ট করো: নতুন আপডেট!
+PASS exact Telegram post punctuation
+PASS এই চ্যানেলে পোস্ট করো: Welcome!
+PASS মেসেঞ্জারে রহিমকে মেসেজ পাঠাও না
+PASS Messenger খুলে Chats এ ট্যাপ করো তারপর Search এ ট্যাপ করো
+PASS Messenger খুলে Chats এ ট্যাপ করো তারপর কল দাও 123
+PASS সব অ্যাপের আপডেট বলো
+PASS Bangla Settings alias
+PASS new chat button alias
+PASS repeated suffix normalized
+PASS selected state label match
+PASS button resource token
+PASS icon resource
+PASS no substring-only label
+PASS no wrong substring
+PASS new post navigation exception
+PASS publish not navigation exemption
+PASS external send requires final input
+PASS Gemini দিয়ে একটা গেম প্রজেক্ট তৈরি করো
+PASS ব্যাকগ্রাউন্ডে ChatGPT দিয়ে একটা গেম প্রজেক্ট তৈরি করো
+PASS 171 checks

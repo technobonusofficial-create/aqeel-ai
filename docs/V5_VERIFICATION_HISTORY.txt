@@ -1,0 +1,10 @@
+MYRA 5.0.0 control update
+- Standalone Java regression checks: 56 PASS.
+- Full Android resource compilation/linking using official API 35 android.jar and AAPT2: PASS.
+- All Java classes compile against API 35 and actual Maven dependencies: PASS.
+- D8 dex generation, APK zip alignment and debug signature verification v2/v3: PASS.
+- APK application ID com.cybertitanium.myra, version 5.0.0 (6), min SDK 26, target SDK 35.
+- Official Vosk offline wake model ZIP verified and included in the source and APK.
+- Control check measures actual scrolling and search submission on the user's own device; only compiled here.
+- No physical phone, Android emulator, Gemini API key, or user repository build run in this environment. App-specific UI, wake reliability and network voice behavior remain unverified on device.
+- Independently signed debug APK. An old APK signed with another key must be uninstalled before installing this one.

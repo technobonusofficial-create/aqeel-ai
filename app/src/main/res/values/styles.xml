@@ -1,0 +1,12 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#10192D</item>
+        <item name="android:navigationBarColor">#192338</item>
+        <item name="android:windowBackground">#10192D</item>
+        <item name="android:colorAccent">#FF3B30</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <string name="accessibility_description">Optional, explicit spoken or typed commands for Back, Home, scrolling, writing in non-sensitive editable fields and safe taps in supported apps. Optional Send in supported chats only after a separate spoken request. Explicit in-app search on recognized search fields. No autonomous actions, password access, or collection of screen content.</string>
+</resources>
