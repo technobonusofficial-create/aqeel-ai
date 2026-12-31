@@ -7,6 +7,10 @@ import android.speech.tts.TextToSpeech;
 final class PrivateSpeech {
     static TextToSpeech speech;
 
+    static boolean isSpeaking() {
+        return VoiceStudio.isSpeaking();
+    }
+
     static void speak(Context c, String text, Runnable finished) {
         VoiceStudio.speak(c, text, finished);
     }
