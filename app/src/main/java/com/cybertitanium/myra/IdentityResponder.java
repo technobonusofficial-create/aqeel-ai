@@ -50,44 +50,44 @@ final class IdentityResponder {
                     + "Made with passion by Mohammad Akil Akhtar.";
 
     private static final Pattern BN_IDENTITY = Pattern.compile(
-            "(?is).*(?:তোমাকে|তুমারে|আপনাকে|আকিল(?:কে)?|এআই(?:কে)?).*(?:কে বানিয়েছে|কে বানিয়েছে|কে বানালো|কে বানাইছে|কে তৈরি করেছে|কে তৈরি করলো|কে ডেভেলপ করেছে|কার তৈরি)"
-                    + "|.*(?:কে তোমাকে|কে তুমারে).*(?:বানিয়েছে|বানিয়েছে|বানালো|তৈরি করেছে|ডেভেলপ করেছে)"
-                    + "|.*(?:তোমার|আপনার|aqeel ai(?:'?র| এর)?|akil ai(?:'?র| এর)?).*(?:ডেভেলপার কে|মালিক কে|নির্মাতা কে|প্রতিষ্ঠাতা কে|ওনার কে|বানিয়েছে কে|তৈরি করেছে কে)"
+            "(?is)(?:তোমাকে|তুমারে|আপনাকে|আকিল(?:কে)?|এআই(?:কে)?).*?(?:কে বানিয়েছে|কে বানিয়েছে|কে বানালো|কে বানাইছে|কে তৈরি করেছে|কে তৈরি করলো|কে ডেভেলপ করেছে|কার তৈরি)"
+                    + "|(?:কে তোমাকে|কে তুমারে).*?(?:বানিয়েছে|বানিয়েছে|বানালো|তৈরি করেছে|ডেভেলপ করেছে)"
+                    + "|(?:তোমার|আপনার|aqeel ai(?:'?র| এর)?|akil ai(?:'?র| এর)?).*?(?:ডেভেলপার কে|মালিক কে|নির্মাতা কে|প্রতিষ্ঠাতা কে|ওনার কে|বানিয়েছে কে|তৈরি করেছে কে)"
                     + "|^(?:ডেভেলপার কে|তোমার ডেভেলপার কে|কে তোমাকে বানিয়েছে|কে তৈরি করেছে)[?।! ]*$");
 
     private static final Pattern EN_IDENTITY = Pattern.compile(
-            "(?is).*(?:who (?:made|created|built|developed|invented|designed|owns) (?:you|aqeel|aqeel ai|akil|akil ai|this app)"
+            "(?is)(?:who (?:made|created|built|developed|invented|designed|owns) (?:you|aqeel|aqeel ai|akil|akil ai|this app)"
                     + "|who is (?:your|aqeel(?:'?s)?|akil(?:'?s)?) (?:developer|creator|maker|owner|founder|author)"
-                    + "|tell me about (?:your|the) (?:developer|creator|owner)).*");
+                    + "|tell me about (?:your|the) (?:developer|creator|owner))");
 
     private static final Pattern HI_IDENTITY = Pattern.compile(
-            "(?is).*(?:तुम्हें|आपको|इसे).*(?:किसने बनाया|किसने तैयार किया|किसने डेवलप किया)"
-                    + "|.*(?:तुम्हारा|आपका).*(?:डेवलपर कौन|मालिक कौन|निर्माता कौन).*");
+            "(?is)(?:तुम्हें|आपको|इसे).*?(?:किसने बनाया|किसने तैयार किया|किसने डेवलप किया)"
+                    + "|(?:तुम्हारा|आपका).*?(?:डेवलपर कौन|मालिक कौन|निर्माता कौन)");
 
     private static final Pattern HINGLISH_IDENTITY = Pattern.compile(
-            "(?is).*(?:tumhe|tujhe|aapko|aqeel ko|akil ko).*(?:kisne banaya|kisne create kiya|kisne develop kiya)"
-                    + "|.*(?:tumhara|tera|aapka).*(?:developer kaun|owner kaun|creator kaun|malik kaun).*");
+            "(?is)(?:tumhe|tujhe|aapko|aqeel ko|akil ko).*?(?:kisne banaya|kisne create kiya|kisne develop kiya)"
+                    + "|(?:tumhara|tera|aapka).*?(?:developer kaun|owner kaun|creator kaun|malik kaun)");
 
     static boolean isIdentityQuestion(String raw) {
         if (raw == null) return false;
         String s = raw.trim();
         if (s.isEmpty() || s.length() > 220) return false;
-        return BN_IDENTITY.matcher(s).matches()
-                || EN_IDENTITY.matcher(s).matches()
-                || HI_IDENTITY.matcher(s).matches()
-                || HINGLISH_IDENTITY.matcher(s).matches();
+        return BN_IDENTITY.matcher(s).find()
+                || EN_IDENTITY.matcher(s).find()
+                || HI_IDENTITY.matcher(s).find()
+                || HINGLISH_IDENTITY.matcher(s).find();
     }
 
     static String match(String raw) {
         if (!isIdentityQuestion(raw)) return null;
         String s = raw.trim();
-        if (BN_IDENTITY.matcher(s).matches() || s.matches(".*[\\u0980-\\u09FF].*")) {
+        if (BN_IDENTITY.matcher(s).find() || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
             return BENGALI_RESPONSE;
         }
-        if (HI_IDENTITY.matcher(s).matches() || s.matches(".*[\\u0900-\\u097F].*")) {
+        if (HI_IDENTITY.matcher(s).find() || s.matches("(?s).*[\\u0900-\\u097F].*")) {
             return HINDI_RESPONSE;
         }
-        if (HINGLISH_IDENTITY.matcher(s).matches()) {
+        if (HINGLISH_IDENTITY.matcher(s).find()) {
             return HINGLISH_RESPONSE;
         }
         return ENGLISH_RESPONSE;
