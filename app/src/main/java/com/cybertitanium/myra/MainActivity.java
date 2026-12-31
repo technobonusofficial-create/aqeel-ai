@@ -937,7 +937,7 @@ public final class MainActivity extends Activity {
         row.setMinimumHeight(dp(64));
         row.setClickable(true);
         row.setFocusable(true);
-        row.setOnClickListener(v -> sw.toggle());
+        row.setOnClickListener(v -> sw.setChecked(!sw.isChecked(), true));
 
         LinearLayout words = ui.vertical();
         TextView tvTitle = ui.text(title, 15.5f, t.textPrimary);
