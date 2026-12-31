@@ -5,20 +5,22 @@ import java.util.*;
 import static org.junit.Assert.*;
 
 public class ThemeCatalogTest {
-    @Test public void catalogHasExactTwentyDistinctThemes() {
-        assertEquals(20, ThemeTokens.ALL.length);
-        assertEquals("Arctic Blue", ThemeTokens.DEFAULT_THEME);
+    @Test public void catalogHasStrictlyFiveOfficialLiquidGlassThemes() {
+        assertEquals(5, ThemeTokens.ALL.length);
+        assertEquals("Dusk", ThemeTokens.DEFAULT_THEME);
 
+        List<String> expected = Arrays.asList("Dusk", "Pearl", "Crimson", "Aurora", "Obsidian");
         Set<String> names = new LinkedHashSet<>();
         Set<String> paletteKeys = new LinkedHashSet<>();
         for (ThemeTokens t : ThemeTokens.ALL) {
             assertTrue("Duplicate name: " + t.name, names.add(t.name));
-            String key = t.background + ":" + t.surface + ":" + t.primaryAccent + ":" + t.secondaryAccent;
+            String key = t.meshC1 + ":" + t.meshC2 + ":" + t.meshC3 + ":" + t.background + ":" + t.primaryAccent;
             assertTrue("Duplicate palette: " + t.name, paletteKeys.add(key));
         }
+        assertEquals(expected, new ArrayList<>(names));
     }
 
-    @Test public void allTwentyThemesMeetReadableContrastAndNoPink() {
+    @Test public void allFiveThemesMeetReadableContrast() {
         for (ThemeTokens t : ThemeTokens.ALL) {
             double cPrimary = ThemeTokens.contrastRatio(t.textPrimary, t.surface);
             double cSecondary = ThemeTokens.contrastRatio(t.textSecondary, t.surface);
@@ -32,14 +34,15 @@ public class ThemeCatalogTest {
         }
     }
 
-    @Test public void resolveNameAndLegacyMigration() {
-        assertEquals("Arctic Blue", ThemeTokens.resolveName(null));
-        assertEquals("Arctic Blue", ThemeTokens.resolveName(""));
-        assertEquals("Arctic Blue", ThemeTokens.resolveName("UnknownTheme"));
-        assertEquals("Midnight Blue", ThemeTokens.resolveName("Dusk"));
-        assertEquals("Pearl White", ThemeTokens.resolveName("Pearl"));
-        assertEquals("Obsidian Black", ThemeTokens.resolveName("Crimson"));
-        assertEquals("Emerald Glass", ThemeTokens.resolveName("emerald glass"));
-        assertEquals("Forest Jade", ThemeTokens.byName("Forest Jade").name);
+    @Test public void resolveNameAndDefaultsToDusk() {
+        assertEquals("Dusk", ThemeTokens.resolveName(null));
+        assertEquals("Dusk", ThemeTokens.resolveName(""));
+        assertEquals("Dusk", ThemeTokens.resolveName("UnknownTheme"));
+        assertEquals("Dusk", ThemeTokens.resolveName("dusk"));
+        assertEquals("Pearl", ThemeTokens.resolveName("pearl"));
+        assertEquals("Crimson", ThemeTokens.resolveName("crimson"));
+        assertEquals("Aurora", ThemeTokens.resolveName("aurora"));
+        assertEquals("Obsidian", ThemeTokens.resolveName("obsidian"));
+        assertEquals("Pearl", ThemeTokens.resolveName("Pearl White"));
     }
 }

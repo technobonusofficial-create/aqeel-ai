@@ -68,45 +68,28 @@ final class Ui {
         return d;
     }
 
-    /** Layered translucent liquid-glass drawable with top specular refraction highlight and hairline border. */
-    private android.graphics.drawable.Drawable liquidSurface(int topColor, int bottomColor, int radiusDp, int strokeColor) {
-        float r = dp(radiusDp);
-        GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{topColor, bottomColor});
-        base.setCornerRadius(r);
-        base.setStroke(Math.max(1, dp(1)), strokeColor);
+    static void clearShadow(View view) {
+        if (view == null) return;
+        view.setElevation(0f);
+        view.setOutlineProvider(null);
+    }
 
-        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{theme.highlight, theme.light ? 0x22FFFFFF : 0x0CFFFFFF, 0x00000000});
-        sheen.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-
-        android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
-                new android.graphics.drawable.Drawable[]{base, sheen});
-        int pad = Math.max(1, dp(1));
-        layers.setLayerInset(1, pad, pad, pad, dp(Math.max(8, radiusDp)));
-        return layers;
+    /** Clean frosted Liquid Glass card: flat fill, 22dp radius, uniform 1dp border, zero dark bottom border/shadow. */
+    private GradientDrawable liquidSurface(int fillColor, int bottomColor, int radiusDp, int strokeColor) {
+        GradientDrawable d = new GradientDrawable(
+                fillColor == bottomColor ? GradientDrawable.Orientation.TOP_BOTTOM : GradientDrawable.Orientation.TOP_BOTTOM,
+                fillColor == bottomColor ? new int[]{fillColor, fillColor} : new int[]{fillColor, bottomColor});
+        d.setCornerRadius(dp(radiusDp));
+        d.setStroke(Math.max(1, dp(1)), strokeColor);
+        return d;
     }
 
     android.graphics.drawable.Drawable glassCard(int radius) {
-        return liquidSurface(theme.glassTop, theme.glassBottom, radius, theme.glassBorderTop);
+        return liquidSurface(theme.glassFill, theme.glassFill, radius, theme.border);
     }
 
     android.graphics.drawable.Drawable colorfulGlassCard(int radius, int variant) {
-        int c1, c2;
-        switch (Math.abs(variant) % 3) {
-            case 1:
-                c1 = theme.cardTintB1;
-                c2 = theme.cardTintB2;
-                break;
-            case 2:
-                c1 = theme.cardTintC1;
-                c2 = theme.cardTintC2;
-                break;
-            default:
-                c1 = theme.cardTintA1;
-                c2 = theme.cardTintA2;
-                break;
-        }
-        return liquidSurface(c1, c2, radius, theme.border);
+        return liquidSurface(theme.glassFill, theme.glassFill, radius, theme.border);
     }
 
     android.graphics.drawable.Drawable glassDetailRow(int radius) {
@@ -265,6 +248,7 @@ final class Ui {
         t.setPadding(dp(14), dp(12), dp(14), dp(12));
         t.setMinimumHeight(dp(48));
         t.setBackground(glassDetailRow(14));
+        clearShadow(t);
         t.setClickable(true);
         t.setFocusable(true);
         t.setOnClickListener(v -> action.run());
@@ -297,6 +281,11 @@ final class Ui {
         BackdropView(Context c, ThemeTokens tokens) {
             super(c);
             this.tokens = tokens;
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                try {
+                    setRenderEffect(RenderEffect.createBlurEffect(22f, 22f, Shader.TileMode.CLAMP));
+                } catch (Throwable ignored) {}
+            }
         }
 
         void setTheme(ThemeTokens tokens) {
@@ -327,22 +316,25 @@ final class Ui {
             float target = listening ? 1f : 0f;
             glowWeight += (target - glowWeight) * Math.min(1f, dt * 5f);
 
-            // Base atmospheric diagonal gradient
-            p.setShader(new LinearGradient(0, 0, w, h,
-                    new int[]{tokens.background, tokens.bgMid, tokens.bgBottom},
-                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            // 5-theme Liquid Glass Mesh Canvas: base canvas + C1 (top-left), C2 (mid-right), C3 (bottom)
+            canvas.drawColor(tokens.background);
+
+            // Mesh C1 top-left radial orb
+            p.setShader(new RadialGradient(w * 0.12f, h * 0.14f, Math.max(w, h) * 0.68f,
+                    new int[]{tokens.meshC1, ThemeTokens.withAlpha(tokens.meshC1, 0x66), 0x00000000},
+                    new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, p);
 
-            // Soft left/bottom-left slate cloud
-            p.setShader(new RadialGradient(w * 0.14f, h * 0.68f, Math.max(w, h) * 0.58f,
-                    new int[]{tokens.glowLeft, tokens.glowLeft & 0x44FFFFFF, 0x00000000},
-                    new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
+            // Mesh C2 mid-right radial orb
+            p.setShader(new RadialGradient(w * 0.90f, h * 0.52f, Math.max(w, h) * 0.68f,
+                    new int[]{tokens.meshC2, ThemeTokens.withAlpha(tokens.meshC2, 0x55), 0x00000000},
+                    new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, p);
 
-            // Soft right/bottom-right warm golden-amber ambient glow matching the video
-            p.setShader(new RadialGradient(w * 0.92f, h * 0.72f, Math.max(w, h) * 0.66f,
-                    new int[]{tokens.glowRight, tokens.glowRightSoft, 0x00000000},
-                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+            // Mesh C3 bottom radial orb
+            p.setShader(new RadialGradient(w * 0.45f, h * 0.92f, Math.max(w, h) * 0.65f,
+                    new int[]{tokens.meshC3, ThemeTokens.withAlpha(tokens.meshC3, 0x55), 0x00000000},
+                    new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, p);
             p.setShader(null);
 
@@ -368,11 +360,10 @@ final class Ui {
         }
     }
 
-    /** Compact liquid-glass AQEEL header title + coordinated crest + stylish optional user badge. */
+    /** Premium AQEEL [AI] horizontal header logo with NO red dot. */
     static final class AqeelBrandView extends View {
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint crestPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private ThemeTokens theme;
         private String userBadge = "";
 
@@ -402,66 +393,64 @@ final class Ui {
             float cy = h * 0.5f;
             float d = getResources().getDisplayMetrics().density;
 
-            // Frosted liquid-glass crest badge synced to active theme palette (no pink/neon)
-            float r = 13f * d;
-            float cx = r + 2 * d;
-            crestPaint.setStyle(Paint.Style.FILL);
-            crestPaint.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r,
-                    new int[]{theme.primaryAccent, theme.secondaryAccent}, null, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, r, crestPaint);
-            crestPaint.setShader(null);
-
-            crestPaint.setStyle(Paint.Style.STROKE);
-            crestPaint.setStrokeWidth(1.2f * d);
-            crestPaint.setColor(theme.highlight);
-            canvas.drawCircle(cx, cy, r - 0.6f * d, crestPaint);
-
-            // Stylized white 'A' monogram inside crest
-            accentPaint.setStyle(Paint.Style.STROKE);
-            accentPaint.setStrokeWidth(2.0f * d);
-            accentPaint.setStrokeCap(Paint.Cap.ROUND);
-            accentPaint.setStrokeJoin(Paint.Join.ROUND);
-            accentPaint.setColor(0xFFFFFFFF);
-            Path aMark = new Path();
-            aMark.moveTo(cx - 5.0f * d, cy + 4.8f * d);
-            aMark.lineTo(cx, cy - 5.6f * d);
-            aMark.lineTo(cx + 5.0f * d, cy + 4.8f * d);
-            canvas.drawPath(aMark, accentPaint);
-            canvas.drawLine(cx - 3.0f * d, cy + 1.8f * d, cx + 3.0f * d, cy + 1.8f * d, accentPaint);
-
-            // Clean AQEEL wordmark (no redundant promotional labels)
-            float textStart = cx + r + 9 * d;
+            // Bold uppercase AQEEL wordmark (22sp, letterSpacing 0.08f, NO red dot)
+            float textStart = 4 * d;
             textPaint.setColor(theme.textPrimary);
-            textPaint.setTextSize(17.5f * d);
-            textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            textPaint.setLetterSpacing(0.11f);
+            textPaint.setTextSize(22f * d);
+            textPaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            textPaint.setLetterSpacing(0.08f);
             Paint.FontMetrics fm = textPaint.getFontMetrics();
             float textY = cy - (fm.ascent + fm.descent) * 0.5f;
             canvas.drawText("AQEEL", textStart, textY, textPaint);
 
-            if (!userBadge.isEmpty() && getWidth() > textStart + 130 * d) {
-                float aqeelWidth = textPaint.measureText("AQEEL");
-                float pillX = textStart + aqeelWidth + 9 * d;
-                textPaint.setTextSize(11.5f * d);
+            float aqeelW = textPaint.measureText("AQEEL");
+            float badgeX = textStart + aqeelW + 8 * d;
+
+            // Frosted pill-shaped "AI" badge (11sp, bold, letterSpacing 0.14f, 8dp hPad / 3dp vPad, 999dp radius)
+            Paint aiPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            aiPaint.setTextSize(11f * d);
+            aiPaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            aiPaint.setLetterSpacing(0.14f);
+            float aiTextW = aiPaint.measureText("AI");
+            Paint.FontMetrics afm = aiPaint.getFontMetrics();
+            float pillW = aiTextW + 16 * d;
+            float pillH = (afm.descent - afm.ascent) + 6 * d;
+            RectF aiRect = new RectF(badgeX, cy - pillH * 0.5f, badgeX + pillW, cy + pillH * 0.5f);
+
+            pillPaint.setStyle(Paint.Style.FILL);
+            pillPaint.setColor(theme.light ? 0x20101828 : 0x29FFFFFF);
+            canvas.drawRoundRect(aiRect, 999 * d, 999 * d, pillPaint);
+
+            pillPaint.setStyle(Paint.Style.STROKE);
+            pillPaint.setStrokeWidth(1f * d);
+            pillPaint.setColor(theme.light ? 0x38101828 : 0x4DFFFFFF);
+            canvas.drawRoundRect(aiRect, 999 * d, 999 * d, pillPaint);
+
+            aiPaint.setColor(theme.textPrimary);
+            float aiTextY = cy - (afm.ascent + afm.descent) * 0.5f;
+            canvas.drawText("AI", badgeX + 8 * d, aiTextY, aiPaint);
+
+            if (!userBadge.isEmpty()) {
+                float userX = badgeX + pillW + 8 * d;
+                textPaint.setTextSize(11f * d);
                 textPaint.setLetterSpacing(0.02f);
                 textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-                String trimmed = userBadge.length() > 14 ? userBadge.substring(0, 13) + "…" : userBadge;
+                String trimmed = userBadge.length() > 12 ? userBadge.substring(0, 11) + "…" : userBadge;
                 float uW = textPaint.measureText(trimmed);
-                float maxAvail = getWidth() - pillX - 18 * d;
+                float maxAvail = getWidth() - userX - 18 * d;
                 if (uW <= maxAvail && maxAvail > 24 * d) {
-                    float pillW = uW + 14 * d;
-                    float pillH = 20 * d;
-                    accentPaint.setStyle(Paint.Style.FILL);
-                    accentPaint.setColor(theme.tint);
-                    RectF rf = new RectF(pillX, cy - pillH * 0.5f, pillX + pillW, cy + pillH * 0.5f);
-                    canvas.drawRoundRect(rf, 10 * d, 10 * d, accentPaint);
-                    accentPaint.setStyle(Paint.Style.STROKE);
-                    accentPaint.setStrokeWidth(1f * d);
-                    accentPaint.setColor(theme.border);
-                    canvas.drawRoundRect(rf, 10 * d, 10 * d, accentPaint);
+                    float uPillW = uW + 12 * d;
+                    float uPillH = 19 * d;
+                    RectF rf = new RectF(userX, cy - uPillH * 0.5f, userX + uPillW, cy + uPillH * 0.5f);
+                    pillPaint.setStyle(Paint.Style.FILL);
+                    pillPaint.setColor(theme.glassFill);
+                    canvas.drawRoundRect(rf, 999 * d, 999 * d, pillPaint);
+                    pillPaint.setStyle(Paint.Style.STROKE);
+                    pillPaint.setColor(theme.border);
+                    canvas.drawRoundRect(rf, 999 * d, 999 * d, pillPaint);
                     textPaint.setColor(theme.textSecondary);
                     Paint.FontMetrics fm2 = textPaint.getFontMetrics();
-                    canvas.drawText(trimmed, pillX + 7 * d, cy - (fm2.ascent + fm2.descent) * 0.5f, textPaint);
+                    canvas.drawText(trimmed, userX + 6 * d, cy - (fm2.ascent + fm2.descent) * 0.5f, textPaint);
                 }
             }
         }

@@ -207,8 +207,8 @@ public final class MainActivity extends Activity {
         rootFrame.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
         rootPage = ui.vertical();
-        rootPage.setClipChildren(true);
-        rootPage.setClipToPadding(true);
+        rootPage.setClipChildren(false);
+        rootPage.setClipToPadding(false);
         rootPage.setPadding(dp(16), dp(10), dp(16), dp(10));
         rootFrame.addView(rootPage, new FrameLayout.LayoutParams(-1, -1));
         setContentView(rootFrame);
@@ -227,10 +227,10 @@ public final class MainActivity extends Activity {
         headerBar = buildHeader();
         rootPage.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(56)));
 
-        // Clip scrolling children strictly to stageHost viewport so scrolled content never bleeds into bottom nav
+        // Clip vertical scroll viewport cleanly above the floating dock while keeping top orb aura unclipped
         stageHost = new FrameLayout(this);
-        stageHost.setClipChildren(true);
-        stageHost.setClipToPadding(true);
+        stageHost.setClipChildren(false);
+        stageHost.setClipToPadding(false);
         rootPage.addView(stageHost, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         homeView = buildHomeView();
@@ -262,6 +262,7 @@ public final class MainActivity extends Activity {
         ThemeTokens t = ui.theme;
         LinearLayout top = ui.row();
         top.setBackground(ui.glassNav(22));
+        Ui.clearShadow(top);
         top.setPadding(dp(10), dp(4), dp(6), dp(4));
 
         brandView = new Ui.AqeelBrandView(this, t);
@@ -269,7 +270,8 @@ public final class MainActivity extends Activity {
         top.addView(brandView, new LinearLayout.LayoutParams(0, dp(40), 1f));
 
         bellBtn = new FrameLayout(this);
-        bellBtn.setBackground(ui.glassDetailRow(18));
+        bellBtn.setBackground(ui.glassCard(18));
+        Ui.clearShadow(bellBtn);
         bellBtn.setClickable(true);
         bellBtn.setFocusable(true);
         bellBtn.setContentDescription("Notifications and Control Center");
@@ -292,7 +294,8 @@ public final class MainActivity extends Activity {
         top.addView(hdrGap, new LinearLayout.LayoutParams(dp(6), 1));
 
         settingsHdrBtn = new FrameLayout(this);
-        settingsHdrBtn.setBackground(ui.glassDetailRow(18));
+        settingsHdrBtn.setBackground(ui.glassCard(18));
+        Ui.clearShadow(settingsHdrBtn);
         settingsHdrBtn.setClickable(true);
         settingsHdrBtn.setFocusable(true);
         settingsHdrBtn.setContentDescription("Open Settings");
@@ -322,23 +325,26 @@ public final class MainActivity extends Activity {
         sv.setVerticalFadingEdgeEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setFillViewport(true);
+        sv.setClipChildren(false);
         sv.setClipToPadding(false);
-        sv.setPadding(0, dp(4), 0, dp(14));
+        sv.setPadding(0, dp(8), 0, dp(16));
 
         LinearLayout inner = ui.vertical();
+        inner.setClipChildren(false);
+        inner.setClipToPadding(false);
         inner.setGravity(Gravity.CENTER_HORIZONTAL);
         sv.addView(inner, new ScrollView.LayoutParams(-1, -2));
         container.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        // 1:1 square orb container with generous margin for circular glow (no square edge!)
+        // Unclipped 1:1 orb container with >= 24dp internal margin inside OrbView
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int orbBox = Math.max(dp(136), Math.min(Math.round(screenW * 0.46f), Math.round(screenH * 0.23f)));
+        int orbBox = Math.max(dp(176), Math.min(Math.round(screenW * 0.52f), Math.round(screenH * 0.27f)));
         homeOrb = new OrbView(this);
         applyOrbPreferences(homeOrb);
         homeOrb.setOnClickListener(v -> startListeningFlow());
         LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(orbBox, orbBox);
-        orbLp.topMargin = dp(2);
+        orbLp.topMargin = dp(6);
         inner.addView(homeOrb, orbLp);
 
         homeGreeting = ui.text(ProfileStore.hasDisplayName(this) ? "Hello, " + ProfileStore.displayName(this) + "!" : "Hello!", 26, t.textPrimary);
@@ -416,6 +422,7 @@ public final class MainActivity extends Activity {
         LinearLayout card = ui.vertical();
         card.setPadding(dp(15), dp(14), dp(14), dp(14));
         card.setBackground(ui.glassCard(22));
+        Ui.clearShadow(card);
         card.setMinimumHeight(dp(92));
         card.setClickable(true);
         card.setFocusable(true);
@@ -1014,9 +1021,10 @@ public final class MainActivity extends Activity {
     private LinearLayout buildBottomNav() {
         ThemeTokens t = ui.theme;
         LinearLayout dock = ui.row();
-        dock.setBackground(ui.glassNav(32));
+        dock.setBackground(ui.glassNav(36));
+        Ui.clearShadow(dock);
         dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setPadding(dp(6), dp(6), dp(6), dp(6));
+        dock.setPadding(dp(8), dp(6), dp(8), dp(6));
         dock.setMinimumHeight(dp(64));
         dock.setClipChildren(false);
         dock.setClipToPadding(false);
@@ -1035,17 +1043,18 @@ public final class MainActivity extends Activity {
                 haloBg.setShape(GradientDrawable.OVAL);
                 haloBg.setColor(t.accentRedGlow);
                 micHalo.setBackground(haloBg);
-                micHalo.setAlpha(0.30f);
-                fabWrap.addView(micHalo, new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER));
+                micHalo.setAlpha(0.38f);
+                fabWrap.addView(micHalo, new FrameLayout.LayoutParams(dp(70), dp(70), Gravity.CENTER));
 
                 micFab = new FrameLayout(this);
                 GradientDrawable micGrad = new GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{ThemeTokens.blend(t.accentRed, 0xFFFFFFFF, 0.14f), t.accentRed, ThemeTokens.blend(t.accentRed, 0xFF000000, 0.22f)}
+                        new int[]{ThemeTokens.blend(t.primaryAccent, 0xFFFFFFFF, 0.16f), t.primaryAccent, ThemeTokens.blend(t.primaryAccent, 0xFF000000, 0.22f)}
                 );
                 micGrad.setShape(GradientDrawable.OVAL);
-                micGrad.setStroke(dp(1), t.highlight);
+                micGrad.setStroke(dp(1), 0x4DFFFFFF);
                 micFab.setBackground(micGrad);
+                Ui.clearShadow(micFab);
                 Ui.attachPressEffect(micFab, prefs.flag("motion_enabled"));
                 micFab.setClickable(true);
                 micFab.setFocusable(true);
@@ -1056,10 +1065,12 @@ public final class MainActivity extends Activity {
                 });
 
                 micFabIcon = new Ui.Icon(this, "mic", 0xFFFFFFFF);
-                micFab.addView(micFabIcon, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
-                fabWrap.addView(micFab, new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER));
+                micFab.addView(micFabIcon, new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
+                fabWrap.addView(micFab, new FrameLayout.LayoutParams(dp(62), dp(62), Gravity.CENTER));
 
-                dock.addView(fabWrap, new LinearLayout.LayoutParams(dp(64), dp(56)));
+                LinearLayout.LayoutParams fabLp = new LinearLayout.LayoutParams(dp(74), dp(64));
+                fabLp.topMargin = -dp(18);
+                dock.addView(fabWrap, fabLp);
             }
 
             final int idx = i;
@@ -1547,6 +1558,7 @@ public final class MainActivity extends Activity {
 
     private void applyOrbPreferences(OrbView orb) {
         if (orb == null) return;
+        orb.setTheme(ui.theme);
         orb.setStyle(prefs.get("orb_style", "Aura"));
         orb.setSizeScale(getOrbScale());
         orb.setMotionEnabled(prefs.flag("motion_enabled"));

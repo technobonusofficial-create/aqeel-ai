@@ -139,6 +139,7 @@ final class SettingsPanels {
     void refreshLive() {
         ThemeTokens t = ui.theme;
         if (previewOrb != null) {
+            previewOrb.setTheme(t);
             previewOrb.setStyle(prefs.get("orb_style", "Aura"));
             previewOrb.setSizeScale(orbScale());
             previewOrb.setMotionEnabled(prefs.flag("motion_enabled"));
@@ -540,10 +541,10 @@ final class SettingsPanels {
         root.addView(previewBox, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 8);
 
-        LinearLayout themesCard = card("Liquid Glass Themes (20)", "Active theme: " + t.name + " · Tap below to preview and choose from 20 palettes.", 1);
+        LinearLayout themesCard = card("Liquid Glass Themes (5)", "Active theme: " + t.name + " · Choose Dusk, Pearl, Crimson, Aurora, or Obsidian.", 1);
         themesCard.addView(buildThemePreviewTile(t, true, () -> open(THEMES)));
         ui.gap(themesCard, 8);
-        rowAction(themesCard, "Browse All 20 Themes ›", () -> open(THEMES));
+        rowAction(themesCard, "Choose Theme (Dusk · Pearl · Crimson · Aurora · Obsidian) ›", () -> open(THEMES));
         if (!ThemeTokens.DEFAULT_THEME.equals(t.name)) {
             rowAction(themesCard, "Reset to Default (" + ThemeTokens.DEFAULT_THEME + ")", () -> {
                 prefs.setCommit("ui_theme", ThemeTokens.DEFAULT_THEME);
@@ -1655,8 +1656,9 @@ final class SettingsPanels {
     private LinearLayout card(String title, String sub, int variant) {
         ThemeTokens t = ui.theme;
         LinearLayout c = ui.vertical();
-        c.setPadding(dp(12), dp(12), dp(12), dp(12));
-        c.setBackground(ui.colorfulGlassCard(20, variant));
+        c.setPadding(dp(14), dp(14), dp(14), dp(14));
+        c.setBackground(ui.glassCard(22));
+        Ui.clearShadow(c);
         root.addView(c, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 10);
 
@@ -1674,14 +1676,16 @@ final class SettingsPanels {
     private LinearLayout detailRowBox() {
         LinearLayout box = ui.row();
         box.setPadding(dp(12), dp(10), dp(12), dp(10));
-        box.setBackground(ui.glassDetailRow(14));
+        box.setBackground(ui.glassDetailRow(16));
+        Ui.clearShadow(box);
         return box;
     }
 
     private LinearLayout detailColumnBox() {
         LinearLayout box = ui.vertical();
         box.setPadding(dp(12), dp(10), dp(12), dp(10));
-        box.setBackground(ui.glassDetailRow(14));
+        box.setBackground(ui.glassDetailRow(16));
+        Ui.clearShadow(box);
         return box;
     }
 
@@ -1774,54 +1778,43 @@ final class SettingsPanels {
         ui.gap(p, 8);
     }
 
-    // ---- 12. DEDICATED THEMES CATALOG (20 LIQUID GLASS PALETTES) ----
+    // ---- 12. DEDICATED THEMES CATALOG (5 OFFICIAL LIQUID GLASS PRESETS) ----
     private void renderThemes() {
         subHeader("Themes");
         ThemeTokens t = ui.theme;
 
-        LinearLayout headerCard = card("Liquid Glass Palette (" + ThemeTokens.ALL.length + ")",
-                "Active: " + t.name + " (" + (t.light ? "Light" : "Dark") + "). Selections apply across every screen and persist after restart.", 1);
+        LinearLayout headerCard = card("Liquid Glass Themes (" + ThemeTokens.ALL.length + ")",
+                "Active: " + t.name + " (" + (t.light ? "Light" : "Dark") + "). Dusk, Pearl, Crimson, Aurora, and Obsidian apply immediately and persist across restarts.", 1);
         if (!ThemeTokens.DEFAULT_THEME.equals(t.name)) {
             rowAction(headerCard, "Reset to Default Theme (" + ThemeTokens.DEFAULT_THEME + ")", () -> showThemedConfirm(
                     "Reset theme to default?",
-                    "Restores the default light-first " + ThemeTokens.DEFAULT_THEME + " liquid-glass palette.",
+                    "Restores the default " + ThemeTokens.DEFAULT_THEME + " liquid-glass palette.",
                     "Reset Theme", "Cancel", () -> {
                         prefs.setCommit("ui_theme", ThemeTokens.DEFAULT_THEME);
                         host.onThemeChanged();
                     }));
         }
 
-        float dpWidth = activity.getResources().getDisplayMetrics().widthPixels / activity.getResources().getDisplayMetrics().density;
-        int cols = dpWidth < 300 ? 1 : 2;
-        for (int i = 0; i < ThemeTokens.ALL.length; i += cols) {
-            LinearLayout row = ui.row();
-            for (int c = 0; c < cols && (i + c) < ThemeTokens.ALL.length; c++) {
-                final ThemeTokens item = ThemeTokens.ALL[i + c];
-                boolean isSel = item.name.equals(t.name);
-                View tile = buildThemePreviewTile(item, isSel, () -> {
-                    prefs.setCommit("ui_theme", item.name);
-                    host.onThemeChanged();
-                });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                if (c > 0) lp.leftMargin = dp(8);
-                row.addView(tile, lp);
-            }
-            if (cols == 2 && i + 1 >= ThemeTokens.ALL.length) {
-                row.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1f));
-            }
-            root.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            ui.gap(root, 8);
+        for (ThemeTokens item : ThemeTokens.ALL) {
+            boolean isSel = item.name.equals(t.name);
+            View tile = buildThemePreviewTile(item, isSel, () -> {
+                prefs.setCommit("ui_theme", item.name);
+                host.onThemeChanged();
+            });
+            root.addView(tile, new LinearLayout.LayoutParams(-1, -2));
+            ui.gap(root, 10);
         }
     }
 
     private LinearLayout buildThemePreviewTile(ThemeTokens item, boolean active, Runnable onPick) {
         LinearLayout tile = ui.vertical();
-        tile.setPadding(dp(10), dp(10), dp(10), dp(10));
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{item.background, item.bgMid, item.bgBottom});
-        bg.setCornerRadius(dp(18));
-        bg.setStroke(dp(active ? 2 : 1), active ? item.primaryAccent : item.border);
+        tile.setPadding(dp(12), dp(12), dp(12), dp(12));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{item.meshC1, item.background, item.meshC2});
+        bg.setCornerRadius(dp(22));
+        bg.setStroke(dp(active ? 2 : 1), active ? item.primaryAccent : 0x4DFFFFFF);
         tile.setBackground(bg);
+        Ui.clearShadow(tile);
         tile.setClickable(true);
         tile.setFocusable(true);
         tile.setContentDescription(item.name + " theme" + (active ? " selected" : ""));
@@ -1829,44 +1822,46 @@ final class SettingsPanels {
         Ui.attachPressEffect(tile, prefs.flag("motion_enabled"));
 
         LinearLayout miniCard = ui.vertical();
-        miniCard.setPadding(dp(8), dp(7), dp(8), dp(7));
-        GradientDrawable cardBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{item.glassTop, item.glassBottom});
-        cardBg.setCornerRadius(dp(12));
-        cardBg.setStroke(Math.max(1, dp(1)), item.glassBorderTop);
+        miniCard.setPadding(dp(10), dp(9), dp(10), dp(9));
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(item.glassFill);
+        cardBg.setCornerRadius(dp(16));
+        cardBg.setStroke(Math.max(1, dp(1)), 0x4DFFFFFF);
         miniCard.setBackground(cardBg);
 
-        TextView nameTv = ui.text(item.name, 13, item.textPrimary);
+        TextView nameTv = ui.text(item.name, 15, item.textPrimary);
         nameTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        nameTv.setMaxLines(1);
-        nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         miniCard.addView(nameTv);
-        ui.gap(miniCard, 4);
+        ui.gap(miniCard, 6);
 
         LinearLayout swatches = ui.row();
-        TextView btnSwatch = ui.text(active ? "Active" : (item.light ? "Light" : "Dark"), 10, item.saveText);
-        btnSwatch.setPadding(dp(8), dp(3), dp(8), dp(3));
+        TextView btnSwatch = ui.text(active ? "Active" : (item.light ? "Light" : "Dark"), 11, item.saveText);
+        btnSwatch.setPadding(dp(10), dp(4), dp(10), dp(4));
         GradientDrawable btnBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{item.saveGradStart, item.saveGradEnd});
-        btnBg.setCornerRadius(dp(8));
+        btnBg.setCornerRadius(dp(10));
         btnSwatch.setBackground(btnBg);
         swatches.addView(btnSwatch);
 
         View sp = new View(activity);
-        swatches.addView(sp, new LinearLayout.LayoutParams(dp(6), 1));
+        swatches.addView(sp, new LinearLayout.LayoutParams(dp(8), 1));
 
-        View dot = new View(activity);
-        GradientDrawable dotBg = new GradientDrawable();
-        dotBg.setShape(GradientDrawable.OVAL);
-        dotBg.setColor(item.secondaryAccent);
-        dotBg.setStroke(Math.max(1, dp(1)), item.highlight);
-        dot.setBackground(dotBg);
-        swatches.addView(dot, new LinearLayout.LayoutParams(dp(14), dp(14)));
+        for (int swatchColor : new int[]{item.meshC1, item.meshC2, item.meshC3, item.primaryAccent}) {
+            View dot = new View(activity);
+            GradientDrawable dotBg = new GradientDrawable();
+            dotBg.setShape(GradientDrawable.OVAL);
+            dotBg.setColor(swatchColor);
+            dotBg.setStroke(Math.max(1, dp(1)), 0x66FFFFFF);
+            dot.setBackground(dotBg);
+            swatches.addView(dot, new LinearLayout.LayoutParams(dp(14), dp(14)));
+            View dg = new View(activity);
+            swatches.addView(dg, new LinearLayout.LayoutParams(dp(4), 1));
+        }
 
         View sp2 = new View(activity);
         swatches.addView(sp2, new LinearLayout.LayoutParams(0, 1, 1f));
 
-        TextView aaTv = ui.text("Aa", 11.5f, item.textSecondary);
+        TextView aaTv = ui.text("Aa", 12, item.textSecondary);
         aaTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         swatches.addView(aaTv);
 

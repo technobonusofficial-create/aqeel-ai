@@ -38,13 +38,22 @@ final class OrbView extends View {
     private long lastTick = SystemClock.elapsedRealtime();
 
     private volatile float ttsEnergy = 0f;
+    private ThemeTokens theme;
 
     OrbView(Context context) {
         super(context);
+        this.theme = ThemeTokens.of(new Prefs(context));
         setContentDescription("AQEEL AI animated orb");
         setBackgroundColor(Color.TRANSPARENT);
         setWillNotDraw(false);
         addPaint.setXfermode(addMode);
+    }
+
+    void setTheme(ThemeTokens theme) {
+        if (theme != null && this.theme != theme) {
+            this.theme = theme;
+            invalidate();
+        }
     }
 
     void setStyle(String orbStyle) {
@@ -132,17 +141,20 @@ final class OrbView extends View {
                 : 0.0f;
         phase += dt * speed;
 
-        // Centered 1:1 circular drawing region with generous room for circular glow inside bounds
+        // Centered 1:1 circular region with >= 24dp margin so blurred neon glow & aura never clip at edges
+        float d = getResources().getDisplayMetrics().density;
+        float safePad = 24f * d;
         float cx = w * 0.5f;
         float cy = h * 0.5f;
-        float halfMin = Math.min(w, h) * 0.495f;
-        float baseRadius = halfMin * 0.68f;
+        float availRadius = Math.max(24f * d, (Math.min(w, h) * 0.5f) - safePad * 0.5f);
+        float baseRadius = availRadius * 0.72f;
         float stateBoost = 1.0f + listenWeight * 0.06f + speakWeight * (0.04f + smoothLevel * 0.06f);
         float breath = animate ? (float) Math.sin(phase * 1.5f) * 0.015f : 0f;
-        float radius = Math.min(halfMin * 0.78f, baseRadius * sizeScale * (stateBoost + breath));
+        float radius = Math.min(availRadius * 0.82f, baseRadius * sizeScale * (stateBoost + breath));
+        float glowLimit = Math.min(w, h) * 0.5f + safePad * 0.45f;
 
-        // 1) Strictly circular outer glow and concentric ripple rings (zero rectangular clipping)
-        drawOuterGlowAndRings(canvas, cx, cy, radius, halfMin);
+        // 1) Unclipped rotating SweepGradient neon aura + pulsing RadialGradient outer glow
+        drawOuterGlowAndRings(canvas, cx, cy, radius, glowLimit, d);
 
         // 2) Strict circular clip for sphere core, layered ribbons, and specular highlights
         canvas.save();
@@ -187,11 +199,14 @@ final class OrbView extends View {
 
         canvas.restore();
 
-        // 3) Crisp circular translucent outer rim
+        // 3) Crisp rotating neon SweepGradient outer rim (Dusk default & theme-matched)
         ringPaint.setStyle(Paint.Style.STROKE);
-        ringPaint.setStrokeWidth(Math.max(1.5f, radius * 0.024f));
-        ringPaint.setShader(new LinearGradient(cx - radius, cy - radius, cx + radius, cy + radius,
-                new int[]{0xB8FFFFFF, 0x3BA8D8FF, 0x7AFF88D0, 0x99FFFFFF}, null, Shader.TileMode.CLAMP));
+        ringPaint.setStrokeWidth(Math.max(1.8f, radius * 0.028f));
+        Matrix rimRot = new Matrix();
+        rimRot.setRotate(phase * 48f, cx, cy);
+        SweepGradient rimSweep = new SweepGradient(cx, cy, orbRimColors(), null);
+        rimSweep.setLocalMatrix(rimRot);
+        ringPaint.setShader(rimSweep);
         canvas.drawCircle(cx, cy, radius, ringPaint);
         ringPaint.setShader(null);
 
@@ -201,32 +216,70 @@ final class OrbView extends View {
         }
     }
 
-    private void drawOuterGlowAndRings(Canvas canvas, float cx, float cy, float radius, float halfMin) {
+    private int[] orbRimColors() {
+        if (theme != null && ThemeTokens.CRIMSON.equals(theme.name)) {
+            return new int[]{0xFFFF2E4C, 0xFFFF7A00, 0xFF7000FF, 0xFF00F0FF, 0xFFFF2E4C};
+        }
+        if (theme != null && ThemeTokens.AURORA.equals(theme.name)) {
+            return new int[]{0xFF00F5D4, 0xFF00B4FF, 0xFF7000FF, 0xFF38BDF8, 0xFF00F5D4};
+        }
+        if (theme != null && ThemeTokens.PEARL.equals(theme.name)) {
+            return new int[]{0xFF007AFF, 0xFF00D4FF, 0xFFA855F7, 0xFFFF7A00, 0xFF007AFF};
+        }
+        if (theme != null && ThemeTokens.OBSIDIAN.equals(theme.name)) {
+            return new int[]{0xFF38BDF8, 0xFF818CF8, 0xFF00F0FF, 0xFF94A3B8, 0xFF38BDF8};
+        }
+        // Dusk default neon palette: #00F0FF, #FF00E5, #7000FF, #FF7A00
+        return new int[]{0xFF00F0FF, 0xFFFF00E5, 0xFF7000FF, 0xFFFF7A00, 0xFF00F0FF};
+    }
+
+    private void drawOuterGlowAndRings(Canvas canvas, float cx, float cy, float radius, float glowLimit, float d) {
         float active = Math.max(listenWeight, Math.max(thinkWeight * 0.85f, speakWeight));
-        float glowRadius = Math.min(halfMin * 0.99f, radius * (1.28f + active * 0.10f));
+        float pulseScale = 1.32f + active * 0.16f + smoothLevel * 0.08f;
+        float glowRadius = Math.min(glowLimit, radius * pulseScale);
         if (glowRadius > radius) {
             paint.setStyle(Paint.Style.FILL);
-            int haloAlpha = Math.round(44 + active * 64 + smoothLevel * 38);
-            int c1 = Color.argb(Math.min(180, haloAlpha), 108, 118, 255);
-            int c2 = Color.argb(Math.min(120, haloAlpha / 2), 0, 212, 255);
+            int haloAlpha = Math.round(64 + active * 74 + smoothLevel * 42);
+            int[] cols = orbRimColors();
+            int c1 = ThemeTokens.withAlpha(cols[0], Math.min(185, haloAlpha));
+            int c2 = ThemeTokens.withAlpha(cols[2], Math.min(130, haloAlpha / 2));
             paint.setShader(new RadialGradient(cx, cy, glowRadius,
                     new int[]{c1, c2, 0x00000000},
-                    new float[]{Math.min(0.65f, radius / glowRadius), 0.84f, 1.0f},
+                    new float[]{Math.min(0.62f, radius / glowRadius), 0.82f, 1.0f},
                     Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, cy, glowRadius, paint);
             paint.setShader(null);
+
+            if (active > 0.02f) {
+                ringPaint.setStyle(Paint.Style.STROKE);
+                ringPaint.setStrokeWidth(Math.max(4f * d, radius * 0.08f));
+                Matrix m = new Matrix();
+                m.setRotate(phase * 64f, cx, cy);
+                SweepGradient aura = new SweepGradient(cx, cy, new int[]{
+                        ThemeTokens.withAlpha(cols[0], Math.round(135 * active)),
+                        ThemeTokens.withAlpha(cols[1], Math.round(135 * active)),
+                        ThemeTokens.withAlpha(cols[2], Math.round(135 * active)),
+                        ThemeTokens.withAlpha(cols[3], Math.round(135 * active)),
+                        ThemeTokens.withAlpha(cols[0], Math.round(135 * active))
+                }, null);
+                aura.setLocalMatrix(m);
+                ringPaint.setShader(aura);
+                ringPaint.setMaskFilter(new BlurMaskFilter(Math.max(6f, 8f * d), BlurMaskFilter.Blur.NORMAL));
+                canvas.drawCircle(cx, cy, radius * 1.08f, ringPaint);
+                ringPaint.setMaskFilter(null);
+                ringPaint.setShader(null);
+            }
         }
 
         if (active > 0.02f) {
             ringPaint.setStyle(Paint.Style.STROKE);
             ringPaint.setShader(null);
-            float maxRingR = halfMin * 0.96f;
-            float span = Math.max(4f, maxRingR - radius * 1.03f);
+            float span = Math.max(8f * d, glowLimit - radius * 1.05f);
             for (int i = 0; i < 3; i++) {
                 float p = (phase * 0.45f + i / 3f) % 1f;
-                float ringR = radius * 1.03f + p * span * (0.78f + smoothLevel * 0.22f);
-                if (ringR >= maxRingR) continue;
-                int alpha = Math.round((1f - p) * active * (92 + smoothLevel * 65));
+                float ringR = radius * 1.04f + p * span * (0.78f + smoothLevel * 0.22f);
+                if (ringR >= glowLimit) continue;
+                int alpha = Math.round((1f - p) * active * (96 + smoothLevel * 64));
                 ringPaint.setStrokeWidth(Math.max(1.2f, radius * 0.018f));
                 ringPaint.setColor(Color.argb(Math.max(0, Math.min(255, alpha)), 220, 238, 255));
                 canvas.drawCircle(cx, cy, ringR, ringPaint);
