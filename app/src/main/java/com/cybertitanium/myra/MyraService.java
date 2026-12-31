@@ -25,7 +25,7 @@ public final class MyraService extends Service {
     final Runnable heartbeat=new Runnable(){@Override public void run(){
         if(stopping)return;long now=SystemClock.elapsedRealtime();
         if(live!=null&&live.ready()&&armed&&now-lastActivity>35_000){endConversation();}
-        if(armed&&wake!=null&&!locked&&!callPaused&&prefs.p.getBoolean("checkin",true)&&!TriggerEngine.isNightQuietNow(this)&&now>=nextCheckIn&&live==null){
+        if(armed&&wake!=null&&!locked&&!callPaused&&prefs.p.getBoolean("checkin",true)&&!TriggerEngine.isNightQuietNow(MyraService.this)&&now>=nextCheckIn&&live==null){
             nextCheckIn=now+checkInMillis();startLive("Greet briefly and ask naturally how work is going. Mention pending tasks only if the local list actually contains them. Do not propose any phone action.");
         }
         main.postDelayed(this,15_000);
@@ -36,7 +36,7 @@ public final class MyraService extends Service {
                 locked=true;PrivateSpeech.stop();caption="";ControlLane.cancel();stopFallback();stopScreen();endLive();stopWake();if(TouchService.instance!=null)TouchService.instance.invalidatePending();state=armed?"Wake paused while locked":"Stopped";notifyStatus();
                 if(!armed)stopSelf();
             }else if(Intent.ACTION_USER_PRESENT.equals(i.getAction())&&armed){locked=false;
-                if(prefs.flag("greet_unlock")&&!TriggerEngine.isNightQuietNow(this))startLive("Greet the user warmly and ask how you can help.");else startWake();
+                if(prefs.flag("greet_unlock")&&!TriggerEngine.isNightQuietNow(MyraService.this))startLive("Greet the user warmly and ask how you can help.");else startWake();
             }
         }
     };

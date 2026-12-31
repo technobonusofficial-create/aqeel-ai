@@ -117,10 +117,11 @@ final class VoiceStudio {
                     msg = "Could not query device TTS voices.";
                 }
             }
+            final String finalMsg = msg;
             if (holder[0] != null) {
                 try { holder[0].shutdown(); } catch (Exception ignored) {}
             }
-            ControlLane.ui.post(() -> listener.onVoices(list, msg));
+            ControlLane.ui.post(() -> listener.onVoices(list, finalMsg));
         });
     }
 
