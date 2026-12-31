@@ -329,7 +329,7 @@ final class Ui {
 
             // Base atmospheric diagonal gradient
             p.setShader(new LinearGradient(0, 0, w, h,
-                    new int[]{tokens.bgTop, tokens.bgMid, tokens.bgBottom},
+                    new int[]{tokens.background, tokens.bgMid, tokens.bgBottom},
                     new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, p);
 
