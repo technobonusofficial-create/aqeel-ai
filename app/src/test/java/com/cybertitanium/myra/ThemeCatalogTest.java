@@ -44,4 +44,16 @@ public class ThemeCatalogTest {
         assertEquals("Obsidian", ThemeTokens.resolveName("obsidian"));
         assertEquals("Pearl", ThemeTokens.resolveName("Pearl White"));
     }
+
+    @Test public void orbStyleCatalogHasSixRealisticStylesWithAuroraDefault() {
+        assertEquals(6, OrbView.STYLES.length);
+        assertEquals("aurora_core", OrbView.DEFAULT_STYLE);
+        assertEquals("aurora_core", OrbView.resolveStyle(null));
+        assertEquals("aurora_core", OrbView.resolveStyle("Aura"));
+        assertEquals("plasma_ring", OrbView.resolveStyle("plasma_ring"));
+        assertEquals("solar_pulse", OrbView.resolveStyle("solar_pulse"));
+        assertEquals("emerald_mist", OrbView.resolveStyle("emerald_mist"));
+        assertEquals("neon_prism", OrbView.resolveStyle("neon_prism"));
+        assertEquals("obsidian_halo", OrbView.resolveStyle("obsidian_halo"));
+    }
 }

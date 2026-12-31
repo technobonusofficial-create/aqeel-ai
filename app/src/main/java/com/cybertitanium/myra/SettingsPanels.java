@@ -140,7 +140,7 @@ final class SettingsPanels {
         ThemeTokens t = ui.theme;
         if (previewOrb != null) {
             previewOrb.setTheme(t);
-            previewOrb.setStyle(prefs.get("orb_style", "Aura"));
+            previewOrb.setStyle(prefs.orbStyle());
             previewOrb.setSizeScale(orbScale());
             previewOrb.setMotionEnabled(prefs.flag("motion_enabled"));
             previewOrb.update(OrbView.State.IDLE, 0f, null);
@@ -300,68 +300,104 @@ final class SettingsPanels {
         root.addView(profileCard, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 12);
 
-        // 2. Inline Appearance & Themes directly BELOW Profile Card (one-tap 5 swatches + Orb Size & Glass Blur sliders)
-        LinearLayout inlineAppearance = card("Appearance & Themes", "One-tap Liquid Glass theme (" + t.name + ") · Live sliders below.", 0);
+        // 2. Inline Appearance & Themes directly BELOW Profile Card:
+        //    5 circular 44dp theme swatches + 6 AI Orb style pills + borderless Orb Size & Glass Blur sliders
+        LinearLayout inlineAppearance = card("Appearance & Themes", "Active: " + t.name + " · " + OrbView.labelForStyle(prefs.orbStyle()), 0);
         LinearLayout swatchRow = ui.row();
         for (int i = 0; i < ThemeTokens.ALL.length; i++) {
             final ThemeTokens item = ThemeTokens.ALL[i];
             boolean sel = item.name.equals(t.name);
-            LinearLayout sw = ui.vertical();
-            sw.setGravity(Gravity.CENTER_HORIZONTAL);
-            sw.setPadding(dp(4), dp(8), dp(4), dp(8));
-            sw.setMinimumHeight(dp(64));
-            GradientDrawable swBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[]{item.meshC1, item.background, item.meshC2});
-            swBg.setCornerRadius(dp(16));
-            swBg.setStroke(dp(sel ? 2 : 1), sel ? t.primaryAccent : (t.light ? 0x44101828 : 0x4DFFFFFF));
-            sw.setBackground(swBg);
-            Ui.clearShadow(sw);
-            Ui.attachPressEffect(sw, prefs.flag("motion_enabled"));
-            sw.setClickable(true);
-            sw.setFocusable(true);
-            sw.setContentDescription(item.name + " theme");
-            sw.setOnClickListener(v -> {
+            LinearLayout itemCol = ui.vertical();
+            itemCol.setGravity(Gravity.CENTER_HORIZONTAL);
+            itemCol.setClickable(true);
+            itemCol.setFocusable(true);
+            itemCol.setContentDescription(item.name + " theme");
+            itemCol.setOnClickListener(v -> {
                 prefs.setCommit("ui_theme", item.name);
                 host.onThemeChanged();
             });
+            Ui.attachPressEffect(itemCol, prefs.flag("motion_enabled"));
 
-            View dot = new View(activity);
-            GradientDrawable dotBg = new GradientDrawable();
-            dotBg.setShape(GradientDrawable.OVAL);
-            dotBg.setColor(item.primaryAccent);
-            dotBg.setStroke(dp(1), 0xAAFFFFFF);
-            dot.setBackground(dotBg);
-            sw.addView(dot, new LinearLayout.LayoutParams(dp(18), dp(18)));
-            ui.gap(sw, 5);
+            FrameLayout ringWrap = new FrameLayout(activity);
+            if (sel) {
+                GradientDrawable glowRing = new GradientDrawable();
+                glowRing.setShape(GradientDrawable.OVAL);
+                glowRing.setColor(ThemeTokens.withAlpha(t.primaryAccent, 0x26));
+                glowRing.setStroke(dp(2.5f), t.primaryAccent);
+                ringWrap.setBackground(glowRing);
+                ringWrap.setPadding(dp(4), dp(4), dp(4), dp(4));
+            }
+            View swatchCircle = new View(activity);
+            GradientDrawable circBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{item.meshC1, item.background, item.meshC2});
+            circBg.setShape(GradientDrawable.OVAL);
+            circBg.setStroke(dp(1), t.light ? 0x44101828 : 0x55FFFFFF);
+            swatchCircle.setBackground(circBg);
+            ringWrap.addView(swatchCircle, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
+            itemCol.addView(ringWrap, new LinearLayout.LayoutParams(-2, dp(52)));
 
-            TextView lbl = ui.text(item.name, 10.5f, item.textPrimary);
+            ui.gap(itemCol, 4);
+            TextView lbl = ui.text(item.name, 10.5f, sel ? t.textPrimary : t.textSecondary);
             lbl.setTypeface(Typeface.create(sel ? "sans-serif" : "sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
             lbl.setMaxLines(1);
             lbl.setSingleLine(true);
-            lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            sw.addView(lbl);
+            itemCol.addView(lbl);
 
-            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(0, -2, 1f);
-            if (i > 0) sLp.leftMargin = dp(6);
-            swatchRow.addView(sw, sLp);
+            swatchRow.addView(itemCol, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         inlineAppearance.addView(swatchRow, new LinearLayout.LayoutParams(-1, -2));
-        ui.gap(inlineAppearance, 10);
+        ui.gap(inlineAppearance, 12);
 
+        // Horizontal 6 realistic AI Orb style pills
+        TextView orbHdr = ui.text("AI ORB STYLE", 10.5f, t.textMuted);
+        orbHdr.setLetterSpacing(0.08f);
+        inlineAppearance.addView(orbHdr);
+        ui.gap(inlineAppearance, 6);
+        String activeOrbId = OrbView.resolveStyle(prefs.orbStyle());
+        for (int r = 0; r < 2; r++) {
+            LinearLayout orbRow = ui.row();
+            for (int c = 0; c < 3; c++) {
+                int idx = r * 3 + c;
+                final String orbId = OrbView.STYLES[idx];
+                boolean sel = orbId.equals(activeOrbId);
+                TextView pill = ui.text(OrbView.STYLE_LABELS[idx], 11.5f, sel ? t.chipSelectedText : t.textPrimary);
+                pill.setGravity(Gravity.CENTER);
+                pill.setMinimumHeight(dp(40));
+                pill.setMaxLines(1);
+                pill.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                pill.setPadding(dp(6), dp(8), dp(6), dp(8));
+                pill.setBackground(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 20, sel ? 0 : t.border));
+                pill.setClickable(true);
+                pill.setFocusable(true);
+                pill.setOnClickListener(v -> {
+                    prefs.setCommit("orb_style", orbId);
+                    host.onOrbChanged();
+                    render();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (c > 0) lp.leftMargin = dp(6);
+                orbRow.addView(pill, lp);
+            }
+            inlineAppearance.addView(orbRow, new LinearLayout.LayoutParams(-1, -2));
+            ui.gap(inlineAppearance, 6);
+        }
+        ui.gap(inlineAppearance, 4);
+
+        // Borderless aligned Orb Size & Glass Blur sliders directly inside outer glass card
         addSlider(inlineAppearance, "Orb Size", 65, 135, Math.round(orbScale() * 100f),
                 v -> String.format(Locale.US, "%.2fx", v / 100f),
                 v -> {
                     prefs.set("orb_size", String.format(Locale.US, "%.2f", v / 100f));
                     host.onOrbChanged();
                     refreshLive();
-                });
+                }, false);
 
         addSlider(inlineAppearance, "Glass Blur", 0, 40, Math.round(blurRadius(prefs)),
                 v -> v + "dp",
                 v -> {
                     prefs.set("glass_blur", String.valueOf(v));
                     host.onOrbChanged();
-                });
+                }, false);
 
         String apiSub = prefs.secret("gemini").isEmpty() ? "No API key · offline commands active" : prefs.get("model", "gemini-live-1") + " · key saved";
         WakeWords.Config wCfg = WakeWords.buildConfig(activity);
@@ -376,7 +412,7 @@ final class SettingsPanels {
         hubRow(root, "shield", "Phone Control", phoneSub, PHONE, false);
         hubRow(root, "bolt", "Automation", autoSub, AUTO, false);
         hubRow(root, "lock", "Privacy & Memory", "Memory, identity bio & data controls", PRIVACY, false);
-        hubRow(root, "palette", "Orb Style & Motion", prefs.get("orb_style", "Aura") + " · effects & theme cards", APPEAR, false);
+        hubRow(root, "palette", "Orb Preview & Effects", OrbView.labelForStyle(prefs.orbStyle()) + " · Sound & Motion toggles", APPEAR, false);
         hubRow(root, "cpu", "Advanced", "Diagnostics, live state & control check", ADVANCED, false);
         hubRow(root, "info", "About", "Mohammad Akil Akhtar · AQEEL AI", ABOUT, true);
 
@@ -447,113 +483,184 @@ final class SettingsPanels {
         dlg.show();
     }
 
-    // ---- 11. PROFILE EDIT SUBPAGE (V7 + V8) ----
+    // ---- 11. PREMIUM PROFILE SETUP PAGE ----
     private void renderProfile() {
-        subHeader("Profile");
+        subHeader("Profile Setup");
         ThemeTokens t = ui.theme;
 
         LinearLayout pCard = card("Your Profile", "Used locally by AQEEL AI to address you and answer “আমার নাম কী?” without restarting.", 1);
 
-        // Circular editable photo row
-        LinearLayout photoRow = detailRowBox();
-        photoRow.addView(buildAvatarView(64), new LinearLayout.LayoutParams(dp(64), dp(64)));
-        LinearLayout photoBtns = ui.vertical();
-        photoBtns.setPadding(dp(12), 0, 0, 0);
-        photoBtns.addView(ui.pill("Choose / Replace Photo", host::onPickProfilePhoto));
-        if (ProfileStore.hasAvatar(activity)) {
-            ui.gap(photoBtns, 6);
-            photoBtns.addView(ui.pill("Remove Photo", () -> {
-                ProfileStore.removeAvatar(activity);
-                render();
-                host.onToast("Profile photo removed.");
-            }));
-        }
-        photoRow.addView(photoBtns, new LinearLayout.LayoutParams(0, -2, 1f));
-        pCard.addView(photoRow);
-        ui.gap(pCard, 10);
+        // Centered large 104dp circular Avatar + 32dp Camera Badge anchored at bottom-right (zero bulky photo button!)
+        FrameLayout avatarAnchor = new FrameLayout(activity);
+        FrameLayout avatarFrame = new FrameLayout(activity);
+        GradientDrawable ringBg = new GradientDrawable();
+        ringBg.setShape(GradientDrawable.OVAL);
+        ringBg.setColor(t.tint);
+        ringBg.setStroke(dp(2.5f), ThemeTokens.withAlpha(t.primaryAccent, 0xCC));
+        avatarFrame.setBackground(ringBg);
+        avatarFrame.setPadding(dp(4), dp(4), dp(4), dp(4));
+        avatarFrame.addView(buildAvatarView(96), new FrameLayout.LayoutParams(-1, -1));
+        avatarAnchor.addView(avatarFrame, new FrameLayout.LayoutParams(dp(104), dp(104)));
 
-        final String[] savedRef = {ProfileStore.rawDisplayName(activity)};
-        EditText nameEt = field(pCard, "YOUR NAME (PROFILE)", savedRef[0], "Enter your name (e.g. Akil)", false);
-        TextView statusTv = statusLine(savedRef[0].isEmpty()
-                ? "Profile name not set yet. Enter your name and tap Save Profile."
-                : "Saved profile name: " + savedRef[0], t.accentBlue);
+        FrameLayout camBadge = new FrameLayout(activity);
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setShape(GradientDrawable.OVAL);
+        badgeBg.setColor(t.primaryAccent);
+        badgeBg.setStroke(dp(2), t.light ? 0xFFFFFFFF : 0xFF0F172A);
+        camBadge.setBackground(badgeBg);
+        camBadge.addView(new Ui.Icon(activity, "cam_badge", 0xFFFFFFFF), new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+        FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM | Gravity.END);
+        avatarAnchor.addView(camBadge, badgeLp);
+
+        avatarAnchor.setClickable(true);
+        avatarAnchor.setFocusable(true);
+        avatarAnchor.setContentDescription("Tap to change profile photo");
+        avatarAnchor.setOnClickListener(v -> {
+            if (ProfileStore.hasAvatar(activity)) showProfilePhotoMenu();
+            else host.onPickProfilePhoto();
+        });
+        Ui.attachPressEffect(avatarAnchor, prefs.flag("motion_enabled"));
+
+        LinearLayout centerWrap = ui.vertical();
+        centerWrap.setGravity(Gravity.CENTER_HORIZONTAL);
+        centerWrap.addView(avatarAnchor, new LinearLayout.LayoutParams(dp(104), dp(104)));
+        ui.gap(centerWrap, 6);
+        TextView tapHint = ui.text("Tap photo to update avatar", 11.5f, t.textMuted);
+        centerWrap.addView(tapHint);
+        pCard.addView(centerWrap, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(pCard, 14);
+
+        final String[] savedFullRef = {ProfileStore.rawDisplayName(activity)};
+        final String[] savedNickRef = {prefs.get("profile_nickname", "").trim()};
+
+        EditText nameEt = singleLayerField(pCard, "FULL NAME", savedFullRef[0], "Enter your name (e.g. Akil)");
+        EditText nickEt = singleLayerField(pCard, "NICKNAME / CALL ME", savedNickRef[0], "Optional preferred name (e.g. Boss, Akil)");
+
+        TextView statusTv = ui.text(savedFullRef[0].isEmpty()
+                ? "Enter your Full Name and tap Save Profile."
+                : "Active profile: " + savedFullRef[0] + (savedNickRef[0].isEmpty() ? "" : " (“" + savedNickRef[0] + "”)"),
+                12, t.accentBlue);
         pCard.addView(statusTv);
-        ui.gap(pCard, 8);
+        ui.gap(pCard, 14);
 
+        // Full-width primary-accent Save Profile pill button (50dp height, 25dp radius)
         final boolean[] saving = {false};
-        final Ui.SaveButton[] saveBtn = new Ui.SaveButton[1];
+        final TextView[] savePill = new TextView[1];
         Runnable syncState = () -> {
-            if (saving[0] || saveBtn[0] == null) return;
-            String cur = ProfileStore.sanitizeName(nameEt.getText().toString(), 40);
-            boolean unchanged = cur.equals(savedRef[0]);
-            if (cur.isEmpty()) {
-                statusTv.setText("Enter at least 1 character to save your profile name.");
+            if (saving[0] || savePill[0] == null) return;
+            String curFull = ProfileStore.sanitizeName(nameEt.getText().toString(), 40);
+            String curNick = ProfileStore.sanitizeName(nickEt.getText().toString(), 24);
+            boolean unchanged = curFull.equals(savedFullRef[0]) && curNick.equals(savedNickRef[0]);
+            if (curFull.isEmpty()) {
+                statusTv.setText("Enter at least 1 character for Full Name.");
                 statusTv.setTextColor(t.textSecondary);
-                saveBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
+                styleFullSavePill(savePill[0], false, "Save Profile");
             } else if (unchanged) {
-                saveBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
+                styleFullSavePill(savePill[0], false, "Save Profile");
             } else {
-                statusTv.setText("Unsaved change — tap Save Profile to apply immediately.");
+                statusTv.setText("Unsaved changes — tap Save Profile to apply immediately.");
                 statusTv.setTextColor(t.accentBlue);
-                saveBtn[0].setVisualState(Ui.SaveButton.VisualState.READY, null);
+                styleFullSavePill(savePill[0], true, "Save Profile");
             }
         };
 
-        LinearLayout actionRow = ui.row();
-        saveBtn[0] = new Ui.SaveButton(ui, "Save Profile", () -> {
+        savePill[0] = ui.text("Save Profile", 15, t.saveText);
+        savePill[0].setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        savePill[0].setGravity(Gravity.CENTER);
+        savePill[0].setClickable(true);
+        savePill[0].setFocusable(true);
+        savePill[0].setOnClickListener(v -> {
             if (saving[0]) return;
-            String clean = ProfileStore.sanitizeName(nameEt.getText().toString(), 40);
-            if (clean.isEmpty()) {
-                statusTv.setText("Enter a valid name before saving.");
+            String cleanFull = ProfileStore.sanitizeName(nameEt.getText().toString(), 40);
+            String cleanNick = ProfileStore.sanitizeName(nickEt.getText().toString(), 24);
+            if (cleanFull.isEmpty()) {
+                statusTv.setText("Enter a valid Full Name before saving.");
                 statusTv.setTextColor(t.error);
                 return;
             }
+            if (cleanFull.equals(savedFullRef[0]) && cleanNick.equals(savedNickRef[0])) return;
             saving[0] = true;
-            saveBtn[0].setVisualState(Ui.SaveButton.VisualState.SAVING, "Saving…");
-            boolean ok = ProfileStore.saveDisplayName(activity, clean);
+            styleFullSavePill(savePill[0], false, "Saving…");
+            boolean ok1 = ProfileStore.saveDisplayName(activity, cleanFull);
+            boolean ok2 = prefs.setCommit("profile_nickname", cleanNick);
             saving[0] = false;
-            if (ok) {
-                savedRef[0] = clean;
-                nameEt.setText(clean);
-                nameEt.setSelection(clean.length());
-                statusTv.setText("✓ Saved: " + clean + " (applies immediately)");
+            if (ok1 && ok2) {
+                savedFullRef[0] = cleanFull;
+                savedNickRef[0] = cleanNick;
+                nameEt.setText(cleanFull);
+                nameEt.setSelection(cleanFull.length());
+                nickEt.setText(cleanNick);
+                nickEt.setSelection(cleanNick.length());
+                statusTv.setText("✓ Saved: " + cleanFull + (cleanNick.isEmpty() ? "" : " (“" + cleanNick + "”)"));
                 statusTv.setTextColor(t.accentGreen);
-                saveBtn[0].setVisualState(Ui.SaveButton.VisualState.SAVED, "Saved");
+                styleFullSavePill(savePill[0], false, "✓ Profile Saved");
                 host.onProfileChanged();
                 handler.postDelayed(syncState, 1600);
             } else {
-                statusTv.setText("Could not save profile to storage. Tap Retry.");
+                statusTv.setText("Could not save profile. Tap Save Profile to retry.");
                 statusTv.setTextColor(t.error);
-                saveBtn[0].setVisualState(Ui.SaveButton.VisualState.ERROR, "Retry Save Profile");
+                styleFullSavePill(savePill[0], true, "Retry Save Profile");
             }
         });
+        styleFullSavePill(savePill[0], false, "Save Profile");
         watchText(nameEt, syncState);
-        dirtyProbes.add(() -> {
-            String cur = ProfileStore.sanitizeName(nameEt.getText().toString(), 40);
-            return !cur.equals(savedRef[0]);
-        });
+        watchText(nickEt, syncState);
+        dirtyProbes.add(() -> !ProfileStore.sanitizeName(nameEt.getText().toString(), 40).equals(savedFullRef[0])
+                || !ProfileStore.sanitizeName(nickEt.getText().toString(), 24).equals(savedNickRef[0]));
 
-        TextView cancelBtn = ui.pill("Cancel", () -> confirmLeaveIfDirty(() -> open(HUB)));
-        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(0, -2, 1.3f); sLp.rightMargin = dp(6);
-        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, -2, 0.7f); cLp.leftMargin = dp(6);
-        actionRow.addView(saveBtn[0], sLp);
-        actionRow.addView(cancelBtn, cLp);
-        pCard.addView(actionRow);
+        pCard.addView(savePill[0], new LinearLayout.LayoutParams(-1, dp(50)));
 
-        if (!savedRef[0].isEmpty()) {
+        if (!savedFullRef[0].isEmpty()) {
             ui.gap(pCard, 10);
-            LinearLayout clearBox = detailRowBox();
-            TextView clearInfo = ui.text("Clear saved profile name", 13, t.textSecondary);
-            clearBox.addView(clearInfo, new LinearLayout.LayoutParams(0, -2, 1f));
-            clearBox.addView(ui.pill("Clear", () -> showThemedConfirm(
+            rowAction(pCard, "Clear Saved Name", () -> showThemedConfirm(
                     "Clear profile name?",
                     "AQEEL AI will ask for your name again if asked.",
                     "Clear Name", "Cancel", () -> {
                         ProfileStore.saveDisplayName(activity, "");
+                        prefs.setCommit("profile_nickname", "");
                         host.onProfileChanged();
                         render();
-                    })));
-            pCard.addView(clearBox);
+                    }));
+        }
+    }
+
+    private EditText singleLayerField(LinearLayout parent, String label, String val, String hint) {
+        ThemeTokens t = ui.theme;
+        TextView lbl = ui.text(label, 10.5f, t.textMuted);
+        lbl.setLetterSpacing(0.08f);
+        parent.addView(lbl);
+        ui.gap(parent, 5);
+        EditText e = new EditText(activity);
+        e.setSingleLine(true);
+        e.setTextSize(14.5f);
+        e.setTextColor(t.textPrimary);
+        e.setHintTextColor(t.textMuted);
+        e.setHint(hint);
+        e.setMinimumHeight(dp(48));
+        e.setPadding(dp(14), dp(12), dp(14), dp(12));
+        e.setBackground(ui.shape(t.light ? 0x66FFFFFF : 0x24FFFFFF, 16, 0));
+        e.setText(val);
+        parent.addView(e, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(parent, 12);
+        return e;
+    }
+
+    private void styleFullSavePill(TextView pill, boolean enabled, String text) {
+        ThemeTokens t = ui.theme;
+        pill.setText(text);
+        pill.setEnabled(enabled);
+        pill.setClickable(enabled);
+        if (enabled) {
+            GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{t.saveGradStart, t.saveGradEnd});
+            bg.setCornerRadius(dp(25));
+            pill.setBackground(bg);
+            pill.setTextColor(t.saveText);
+            pill.setAlpha(1f);
+        } else {
+            pill.setBackground(ui.shape(t.saveDisabledBg, 25, 0));
+            pill.setTextColor(t.saveDisabledText);
+            pill.setAlpha(0.85f);
         }
     }
 
@@ -634,20 +741,23 @@ final class SettingsPanels {
         }
 
         LinearLayout orbCard = card("Orb Style & Size", "Style and size update live.", 0);
-        String activeOrb = prefs.get("orb_style", "Aura");
+        String activeOrb = OrbView.resolveStyle(prefs.orbStyle());
         LinearLayout styleGroup = detailColumnBox();
         for (int r = 0; r < 2; r++) {
             LinearLayout orbRow = ui.row();
             for (int c = 0; c < 3; c++) {
-                final String styleName = OrbView.STYLES[r * 3 + c];
-                boolean sel = styleName.equalsIgnoreCase(activeOrb);
-                TextView chip = ui.text(styleName, 13.5f, sel ? t.chipSelectedText : t.textPrimary);
+                int idx = r * 3 + c;
+                final String orbId = OrbView.STYLES[idx];
+                boolean sel = orbId.equals(activeOrb);
+                TextView chip = ui.text(OrbView.STYLE_LABELS[idx], 12.5f, sel ? t.chipSelectedText : t.textPrimary);
                 chip.setGravity(Gravity.CENTER);
                 chip.setMinimumHeight(dp(42));
-                chip.setPadding(dp(8), dp(10), dp(8), dp(10));
+                chip.setMaxLines(1);
+                chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                chip.setPadding(dp(6), dp(10), dp(6), dp(10));
                 chip.setBackground(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 14, sel ? 0 : t.glassBorderBottom));
                 chip.setOnClickListener(v -> {
-                    prefs.set("orb_style", styleName);
+                    prefs.setCommit("orb_style", orbId);
                     host.onOrbChanged();
                     render();
                 });
@@ -1836,9 +1946,14 @@ final class SettingsPanels {
     interface IntSave { void save(int v); }
 
     private void addSlider(LinearLayout p, String label, int min, int max, int cur, IntFmt fmt, IntSave save) {
+        addSlider(p, label, min, max, cur, fmt, save, true);
+    }
+
+    private void addSlider(LinearLayout p, String label, int min, int max, int cur, IntFmt fmt, IntSave save, boolean boxed) {
         ThemeTokens t = ui.theme;
-        LinearLayout r = detailRowBox();
-        r.addView(ui.text(label, 13, t.textPrimary), new LinearLayout.LayoutParams(dp(64), -2));
+        LinearLayout r = boxed ? detailRowBox() : ui.row();
+        if (!boxed) r.setPadding(dp(2), dp(6), dp(2), dp(6));
+        r.addView(ui.text(label, 13, t.textPrimary), new LinearLayout.LayoutParams(dp(72), -2));
         SeekBar sb = slider(0, max - min, Math.max(0, Math.min(max - min, cur - min)));
         TextView val = ui.text(fmt.fmt(cur), 12, t.textSecondary);
         val.setGravity(Gravity.END);
@@ -1855,7 +1970,7 @@ final class SettingsPanels {
         r.addView(sb, new LinearLayout.LayoutParams(0, -2, 1f));
         r.addView(val, new LinearLayout.LayoutParams(dp(46), -2));
         p.addView(r, new LinearLayout.LayoutParams(-1, -2));
-        ui.gap(p, 8);
+        ui.gap(p, boxed ? 8 : 4);
     }
 
     // ---- 12. DEDICATED THEMES CATALOG (5 OFFICIAL LIQUID GLASS PRESETS) ----

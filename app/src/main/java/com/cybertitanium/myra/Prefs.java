@@ -12,6 +12,7 @@ final class Prefs {
     Prefs(Context c){p=c.getSharedPreferences("myra",Context.MODE_PRIVATE);}
     String get(String key,String d){return p.getString(key,d);}
     String themeId(){return get("ui_theme","pearl");}
+    String orbStyle(){return get("orb_style","aurora_core");}
     boolean flag(String key){return p.getBoolean(key,false);}
     void set(String key,String value){p.edit().putString(key,value).apply();}
     void set(String key,boolean value){p.edit().putBoolean(key,value).apply();}

@@ -333,10 +333,11 @@ public final class MainActivity extends Activity {
         View topSpacer = new View(this);
         container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 0.35f));
 
-        // Unclipped 1:1 orb container with >= 28dp internal safe margin inside OrbView
+        // Unclipped 1:1 orb container sized cleanly at 180dp..200dp inside locked non-scrolling Home
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int orbBox = Math.max(dp(146), Math.min(Math.round(screenW * 0.46f), Math.round(screenH * 0.23f)));
+        int maxFit = Math.round(screenH * 0.25f);
+        int orbBox = Math.max(dp(180), Math.min(dp(200), Math.min(Math.round(screenW * 0.48f), Math.max(dp(180), maxFit))));
         homeOrb = new OrbView(this);
         applyOrbPreferences(homeOrb);
         homeOrb.setOnClickListener(v -> startListeningFlow());
@@ -914,7 +915,7 @@ public final class MainActivity extends Activity {
 
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int bigSize = Math.max(dp(200), Math.min(Math.round(screenW * 0.68f), Math.round(screenH * 0.36f)));
+        int bigSize = Math.max(dp(210), Math.min(dp(240), Math.min(Math.round(screenW * 0.64f), Math.round(screenH * 0.36f))));
         listenOrb = new OrbView(this);
         applyOrbPreferences(listenOrb);
         LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(bigSize, bigSize);
@@ -1096,9 +1097,9 @@ public final class MainActivity extends Activity {
 
             Ui.Icon ic = new Ui.Icon(this, icons[i], t.textPrimary);
             item.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
-            ui.gap(item, 3);
+            ui.gap(item, 4);
 
-            TextView lbl = ui.text(names[i], 10.5f, t.textPrimary);
+            TextView lbl = ui.text(names[i], 11.5f, t.textPrimary);
             lbl.setGravity(Gravity.CENTER);
             lbl.setMaxLines(1);
             lbl.setSingleLine(true);
@@ -1561,18 +1562,20 @@ public final class MainActivity extends Activity {
     }
 
     private void updateGreeting() {
+        String nick = prefs.get("profile_nickname", "").trim();
+        String callName = !nick.isEmpty() ? nick : (ProfileStore.hasDisplayName(this) ? ProfileStore.displayName(this) : "");
         if (homeGreeting != null) {
-            homeGreeting.setText(ProfileStore.hasDisplayName(this) ? "Hello, " + ProfileStore.displayName(this) + "!" : "Hello!");
+            homeGreeting.setText(!callName.isEmpty() ? "Hello, " + callName + "!" : "Hello!");
         }
         if (brandView != null) {
-            brandView.setUserName(ProfileStore.rawDisplayName(this));
+            brandView.setUserName(callName);
         }
     }
 
     private void applyOrbPreferences(OrbView orb) {
         if (orb == null) return;
         orb.setTheme(ui.theme);
-        orb.setStyle(prefs.get("orb_style", "Aura"));
+        orb.setStyle(prefs.orbStyle());
         orb.setSizeScale(getOrbScale());
         orb.setMotionEnabled(prefs.flag("motion_enabled"));
     }

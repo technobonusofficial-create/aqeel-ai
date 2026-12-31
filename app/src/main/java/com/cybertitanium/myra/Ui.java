@@ -201,7 +201,7 @@ final class Ui {
 
     android.graphics.drawable.Drawable glassActivePill(int radius) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(theme.light ? 0xA8FFFFFF : 0x2EFFFFFF);
+        d.setColor(theme.light ? 0x18111827 : 0x2EFFFFFF);
         d.setCornerRadius(dp(radius));
         return d;
     }
@@ -607,10 +607,11 @@ final class Ui {
         @Override
         protected void onDraw(Canvas c) {
             super.onDraw(c);
+            float d = getResources().getDisplayMetrics().density;
             float s = Math.min(getWidth(), getHeight()) * 0.46f;
             float x = getWidth() / 2f, y = getHeight() / 2f;
             p.setColor(color);
-            p.setStrokeWidth(Math.max(2f, s * 0.11f));
+            p.setStrokeWidth(Math.max(2.0f * d, s * 0.13f));
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStyle(Paint.Style.STROKE);
@@ -828,6 +829,13 @@ final class Ui {
                 case "search":
                     c.drawCircle(x - s * 0.10f, y - s * 0.10f, s * 0.28f, p);
                     c.drawLine(x + s * 0.10f, y + s * 0.10f, x + s * 0.38f, y + s * 0.38f, p);
+                    break;
+                case "cam_badge":
+                    c.drawRoundRect(new RectF(x - s * 0.44f, y - s * 0.28f, x + s * 0.44f, y + s * 0.34f), s * 0.12f, s * 0.12f, p);
+                    c.drawLine(x - s * 0.18f, y - s * 0.28f, x - s * 0.10f, y - s * 0.42f, p);
+                    c.drawLine(x - s * 0.10f, y - s * 0.42f, x + s * 0.10f, y - s * 0.42f, p);
+                    c.drawLine(x + s * 0.10f, y - s * 0.42f, x + s * 0.18f, y - s * 0.28f, p);
+                    c.drawCircle(x, y + s * 0.04f, s * 0.17f, p);
                     break;
                 case "settings":
                     c.drawCircle(x, y, s * 0.28f, p);
