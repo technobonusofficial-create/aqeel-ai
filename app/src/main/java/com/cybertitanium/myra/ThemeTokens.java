@@ -13,7 +13,7 @@ final class ThemeTokens {
     final int textPrimary, textSecondary, textMuted;
     final int accentRed, accentRedGlow, accentBlue, accentGreen;
     final int switchOff, chipFill, chipSelectedFill, chipSelectedText;
-    final int statusBar, navBar, sendCircleBg, sendCircleIcon;
+    final int sendCircleBg, sendCircleIcon;
 
     private ThemeTokens(
             String name, boolean light,
@@ -24,7 +24,7 @@ final class ThemeTokens {
             int textPrimary, int textSecondary, int textMuted,
             int accentRed, int accentRedGlow, int accentBlue, int accentGreen,
             int switchOff, int chipFill, int chipSelectedFill, int chipSelectedText,
-            int statusBar, int navBar, int sendCircleBg, int sendCircleIcon) {
+            int sendCircleBg, int sendCircleIcon) {
         this.name = name;
         this.light = light;
         this.bgTop = bgTop;
@@ -53,8 +53,6 @@ final class ThemeTokens {
         this.chipFill = chipFill;
         this.chipSelectedFill = chipSelectedFill;
         this.chipSelectedText = chipSelectedText;
-        this.statusBar = statusBar;
-        this.navBar = navBar;
         this.sendCircleBg = sendCircleBg;
         this.sendCircleIcon = sendCircleIcon;
     }
@@ -70,35 +68,35 @@ final class ThemeTokens {
             DUSK, false,
             0xFF10192D, 0xFF1C2942, 0xFF28354D,
             0xAA3A5173, 0xCCE5AE7E, 0x669E6E59,
-            0x36FFFFFF, 0x16FFFFFF, 0x68FFFFFF, 0x26FFFFFF, 0x42FFFFFF,
-            0x3CFFFFFF, 0x1EFFFFFF, 0x3DFFFFFF, 0x1CFFFFFF,
+            0x36FFFFFF, 0x16FFFFFF, 0x62FFFFFF, 0x26FFFFFF, 0x44FFFFFF,
+            0xA824324B, 0x941A263C, 0xC8202E47, 0xB4162136,
             0xFFFFFFFF, 0xFFD9E3F0, 0xFFAAB8CC,
-            0xFFFF3B30, 0x99FF2D20, 0xFF7AD7FF, 0xFF8BE6C1,
+            0xFFFF3B30, 0x88FF2D20, 0xFF7AD7FF, 0xFF8BE6C1,
             0x44FFFFFF, 0x2EFFFFFF, 0xFFF7FAFF, 0xFF151C2B,
-            0xFF10192D, 0xFF192338, 0xFFF6F8FC, 0xFF192030
+            0xFFF6F8FC, 0xFF192030
     );
 
     static final ThemeTokens PEARL_THEME = new ThemeTokens(
             PEARL, true,
             0xFFD9E3F0, 0xFFE6ECF5, 0xFFF1E6DC,
             0x99B6C7E0, 0xBBF4D7BF, 0x55E2C3B2,
-            0xA8FFFFFF, 0x6EFFFFFF, 0xEEFFFFFF, 0x80FFFFFF, 0xD4FFFFFF,
-            0xB4FFFFFF, 0x7AFFFFFF, 0xB8FFFFFF, 0x80FFFFFF,
+            0xA8FFFFFF, 0x6EFFFFFF, 0xEEFFFFFF, 0x88FFFFFF, 0xD8FFFFFF,
+            0xDDF7FAFE, 0xCCEAF0F8, 0xE8FFFFFF, 0xD6EEF4FB,
             0xFF131B2A, 0xFF394862, 0xFF61718D,
-            0xFFFF3B30, 0x88FF3B30, 0xFF227CE8, 0xFF139A67,
+            0xFFFF3B30, 0x77FF3B30, 0xFF227CE8, 0xFF139A67,
             0x331B2840, 0x241B2840, 0xFF1B273D, 0xFFFFFFFF,
-            0xFFD9E3F0, 0xFFE5DFDA, 0xFF1A253A, 0xFFFFFFFF
+            0xFF1A253A, 0xFFFFFFFF
     );
 
     static final ThemeTokens CRIMSON_THEME = new ThemeTokens(
             CRIMSON, false,
             0xFF13060B, 0xFF290A16, 0xFF3B101E,
             0xAA5A1429, 0xCCCF483C, 0x668A202F,
-            0x36FFD4DC, 0x16FFFFFF, 0x62FFD0DA, 0x24FFFFFF, 0x44FFCBD4,
-            0x3CFFCCD6, 0x1EFFFFFF, 0x3FFFD2DC, 0x1CFFFFFF,
+            0x36FFD4DC, 0x16FFFFFF, 0x5CFFD0DA, 0x24FFFFFF, 0x44FFCBD4,
+            0xAE38111F, 0x94240914, 0xCC330F1D, 0xB4200811,
             0xFFFFF6F8, 0xFFEDD2D8, 0xFFC297A1,
-            0xFFFF3B30, 0xB0FF2A1F, 0xFFFF98A6, 0xFF8BE6C1,
+            0xFFFF3B30, 0x9EFF2A1F, 0xFFFF98A6, 0xFF8BE6C1,
             0x44FFFFFF, 0x2EFFFFFF, 0xFFFFF5F6, 0xFF2B0A16,
-            0xFF13060B, 0xFF270B15, 0xFFFFF5F6, 0xFF280B15
+            0xFFFFF5F6, 0xFF280B15
     );
 }

@@ -108,7 +108,7 @@ public final class MyraService extends Service {
         final int generation=++wakeGeneration;
         state="Loading offline wake word";notifyStatus();
         wake=new WakeEngine(this,new WakeEngine.Listener(){
-            public void ready(){main.post(()->{if(generation==wakeGeneration&&!stopping){wakeRetries=0;state="Say “Aqeel” or “Myra”";notifyStatus();}});}
+            public void ready(){main.post(()->{if(generation==wakeGeneration&&!stopping){wakeRetries=0;state="Say “Aqeel” or “Hey Aqeel”";notifyStatus();}});}
             public void capturing(){main.post(()->{if(generation==wakeGeneration&&!stopping){state="Wake detected · capturing command";notifyStatus();}});}
             public void triggered(byte[] audio){main.post(()->{if(generation==wakeGeneration&&armed&&!stopping&&!locked){wake=null;startLive(null,audio);}});}
             public void failed(){main.post(()->{if(generation!=wakeGeneration||stopping)return;wake=null;state="Microphone unavailable · retrying";notifyStatus();long delay=Math.min(30000,2000L*(++wakeRetries));main.postDelayed(()->{if(generation==wakeGeneration&&armed&&!locked&&live==null)startWake();},delay);});}

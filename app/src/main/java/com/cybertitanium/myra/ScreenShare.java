@@ -40,7 +40,7 @@ final class ScreenShare implements AutoCloseable{
                     if(!closed)listener.frame(out.toByteArray());
                 }catch(Exception ignored){}
             },handler);
-            display=projection.createVirtualDisplay("MYRA visible screen",w,h,dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
+            display=projection.createVirtualDisplay("AQEEL AI visible screen",w,h,dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
             handler.postDelayed(this::close,5*60*1000);
         }catch(Exception e){close();throw e;}
     }

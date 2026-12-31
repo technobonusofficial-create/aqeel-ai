@@ -58,7 +58,7 @@ public final class SettingsActivity extends Activity {
 
         LinearLayout wakeCard=section(content,"Always available","Wake word & personal check-ins");
         autoStart=switcher(wakeCard,"Speak when AQEEL opens","Starts a voice session after permission setup.","auto_start",true);
-        autoWake=switcher(wakeCard,"Listen for “Aqeel” / “Myra”","Returns to local wake detection; preserves a command spoken with the wake name.","auto_wake",true);
+        autoWake=switcher(wakeCard,"Listen for “Aqeel” / “Hey Aqeel”","Returns to local wake detection; preserves a command spoken with the wake name.","auto_wake",true);
         switcher(wakeCard,"Re-arm after phone restart","Optional. Android 8–10: tries auto-arm; newer Android: tap activation notification.","boot_wake",false);
         wakeFile=ui.text(WakeModel.status(this),13,Ui.BLUE);wakeCard.addView(wakeFile);ui.gap(wakeCard,8);
         wakeProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);wakeProgress.setMax(100);wakeProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.BLUE));wakeCard.addView(wakeProgress,new LinearLayout.LayoutParams(-1,dp(8)));ui.gap(wakeCard,10);
@@ -78,7 +78,7 @@ public final class SettingsActivity extends Activity {
         direct=switcher(device,"Direct screen commands","Explicit voice/typed scroll, navigation, safe text fields.","direct_touch",true);
         device.addView(ui.pill("Installed apps & voice aliases",this::showInstalledApps));
         ui.gap(device,10);
-        device.addView(ui.pill("Enable Android Accessibility",()->new AlertDialog.Builder(this).setTitle("Direct voice control").setMessage("MYRA uses Accessibility only for the exact action you request in supported apps. It cannot unlock the phone, read passwords or grant permissions. You can turn this off in Android settings.").setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).setNegativeButton("Cancel",null).show()));
+        device.addView(ui.pill("Enable Android Accessibility",()->new AlertDialog.Builder(this).setTitle("Direct voice control").setMessage("AQEEL uses Accessibility only for the exact action you request in supported apps. It cannot unlock the phone, read passwords or grant permissions. You can turn this off in Android settings.").setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).setNegativeButton("Cancel",null).show()));
         ui.gap(device,10);call=switcher(device,"Direct phone calls","Explicit contact or phone number; no ambiguous matches.","direct_call",false);
         send=switcher(device,"Explicit chat voice send","Direct SMS to a unique number with permission; verified Send in supported visible chats.","voice_send",false);
         device.addView(ui.pill("Grant contacts, calls & SMS permission",()->requestPermissions(new String[]{Manifest.permission.READ_CONTACTS,Manifest.permission.CALL_PHONE,Manifest.permission.READ_PHONE_STATE,Manifest.permission.ANSWER_PHONE_CALLS,Manifest.permission.SEND_SMS},CONTACT_CALL)));
@@ -87,11 +87,11 @@ public final class SettingsActivity extends Activity {
         media.addView(ui.pill("Media playback access",()->new AlertDialog.Builder(this).setTitle("Media playback access").setMessage("Android grants notification access for media sessions. Notification previews are processed locally only for apps you individually opt in to under Background access. Some apps do not publish playback timing. You can revoke access anytime.").setPositiveButton("Open Android settings",(d,w)->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).setNegativeButton("Cancel",null).show()));
         media.addView(ui.text("Say: প্রথম ভিডিও প্লে করো · ভিডিও শেষ হলে পরের ভিডিও চালাও · প্রতি ৩০ সেকেন্ডে পরের ভিডিও চালাও · Auto scroll বন্ধ করো.",12,Ui.MUTED));
         LinearLayout keyboard=section(content,"Search & typing","Optional keyboard engine for Android 10 and newer.");
-        keyboard.addView(ui.pill("Enable MYRA Voice Keyboard",()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))));
+        keyboard.addView(ui.pill("Enable AQEEL Voice Keyboard",()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))));
         keyboard.addView(ui.pill("Select keyboard",()->getSystemService(InputMethodManager.class).showInputMethodPicker()));
-        ui.gap(keyboard,8);keyboard.addView(ui.text("Use your usual keyboard if you prefer. MYRA Voice Keyboard uses Android's InputConnection for explicit Search and Type commands; it does not read or store typed content.",12,Ui.MUTED));
+        ui.gap(keyboard,8);keyboard.addView(ui.text("Use your usual keyboard if you prefer. AQEEL Voice Keyboard uses Android's InputConnection for explicit Search and Type commands; it does not read or store typed content.",12,Ui.MUTED));
 
-        LinearLayout calls=section(content,"Call Assistant","Say কল রিসিভ করো to answer a ringing SIM call with permission. Android does not permit MYRA to speak into SIM calls. Busy Mode can silence a call.");
+        LinearLayout calls=section(content,"Call Assistant","Say কল রিসিভ করো to answer a ringing SIM call with permission. Android does not permit AQEEL to speak into SIM calls. Busy Mode can silence a call.");
         busyStatus=ui.text(BusyMode.summary(this),13,Ui.BLUE);calls.addView(busyStatus);ui.gap(calls,8);
         calls.addView(ui.pill("Choose AQEEL as call screening app",this::chooseCallRole));ui.gap(calls,8);
         busyReply=field(calls,"BUSY SMS DRAFT",prefs.get("busy_reply",BusyMode.DEFAULT_REPLY),"Your reply",false);
@@ -125,7 +125,7 @@ public final class SettingsActivity extends Activity {
         if(Build.VERSION.SDK_INT<29){toast("Call screening role needs Android 10 or newer.");return;}
         RoleManager r=getSystemService(RoleManager.class);
         if(r==null||!r.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)){toast("Call screening is unavailable on this phone.");return;}
-        if(r.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)){toast("MYRA is already selected.");return;}
+        if(r.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)){toast("AQEEL AI is already selected.");return;}
         try{startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),23);}catch(Exception e){toast("Android could not open the role prompt.");}
     }
     void saveBusy(){if(busyReply!=null){String r=busyReply.getText().toString().trim();prefs.set("busy_reply",r.isEmpty()?BusyMode.DEFAULT_REPLY:r.substring(0,Math.min(500,r.length())));prefs.set("busy_allow",busyAllow.getText().toString().trim());}}
@@ -140,7 +140,7 @@ public final class SettingsActivity extends Activity {
         final LiveClient[] probe=new LiveClient[1];
         probe[0]=new LiveClient(new LiveClient.Listener(){
             boolean active(){return apiProbe==probe[0]&&!isFinishing();}
-            public void onReady(){if(active()){apiResult.setText("Connected · testing Bengali audio…");probe[0].text("আসসালামু আলাইকুম। শুধু বলুন: মাইরা প্রস্তুত।");}}
+            public void onReady(){if(active()){apiResult.setText("Connected · testing Bengali audio…");probe[0].text("আসসালামু আলাইকুম। শুধু বলুন: আকিল প্রস্তুত।");}}
             public void onState(String state){if(!active())return; if(state.equals("Audio verified")){
                 String result="✓ Gemini returned native audio · "+probe[0].effectiveModel();
                 apiResult.setText(result);prefs.set("last_api_error","");prefs.set("last_api_test",result);
@@ -162,7 +162,7 @@ public final class SettingsActivity extends Activity {
         prefs.set("online_search",online.isChecked());prefs.set("auto_start",autoStart.isChecked());prefs.set("auto_wake",autoWake.isChecked());prefs.set("greet_unlock",greeting.isChecked());prefs.set("checkin",checkin.isChecked());prefs.set("greet_on_arm",greetArm.isChecked());try{prefs.set("checkin_minutes",String.valueOf(Math.max(5,Math.min(60,Integer.parseInt(checkinMinutes.getText().toString())))));}catch(Exception ignored){prefs.set("checkin_minutes","5");}prefs.set("phone_actions",phone.isChecked());prefs.set("direct_touch",direct.isChecked());prefs.set("direct_call",call.isChecked());prefs.set("voice_send",send.isChecked());prefs.set("proactive",false);prefs.set("manual_pause",false);
         saveBusy();toast("AQEEL AI settings saved.");finish();
     }
-    @Override protected void onResume(){super.onResume();refreshHandler.removeCallbacks(refreshWake);refreshHandler.post(refreshWake);if(controlStatus!=null){controlStatus.setText(AutomationState.status(this));controlStatus.setTextColor(AutomationState.ready(this)?0xFF8BE6C1:Ui.BLUE);}if(busyStatus!=null)busyStatus.setText(BusyMode.summary(this));if(assistStatus!=null){boolean active=VoiceInteractionService.isActiveService(this,new ComponentName(this,AssistantService.class));assistStatus.setText(active?"● MYRA is your default assistant":"○ Select MYRA in Android default assistant settings");}}
+    @Override protected void onResume(){super.onResume();refreshHandler.removeCallbacks(refreshWake);refreshHandler.post(refreshWake);if(controlStatus!=null){controlStatus.setText(AutomationState.status(this));controlStatus.setTextColor(AutomationState.ready(this)?0xFF8BE6C1:Ui.BLUE);}if(busyStatus!=null)busyStatus.setText(BusyMode.summary(this));if(assistStatus!=null){boolean active=VoiceInteractionService.isActiveService(this,new ComponentName(this,AssistantService.class));assistStatus.setText(active?"● AQEEL AI is your default assistant":"○ Select AQEEL AI in Android default assistant settings");}}
     @Override protected void onPause(){refreshHandler.removeCallbacks(refreshWake);super.onPause();}
     @Override protected void onDestroy(){refreshHandler.removeCallbacksAndMessages(null);if(apiProbe!=null)apiProbe.close();super.onDestroy();}
     void refreshModel(){
@@ -175,7 +175,7 @@ public final class SettingsActivity extends Activity {
         wakeProgress.setProgress(n);
     }
     void downloadWake(){
-        if(WakeModel.ready(this)){toast("Offline wake model is installed and verified. Save & activate MYRA.");refreshModel();return;}
+        if(WakeModel.ready(this)){toast("Offline wake model is installed and verified. Save & activate AQEEL AI.");refreshModel();return;}
         if(WakeModel.installing()){toast(WakeModel.status(this));return;}
         WakeModel.begin(this);refreshModel();
     }

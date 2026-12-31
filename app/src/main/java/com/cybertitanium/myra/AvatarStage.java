@@ -15,7 +15,7 @@ final class AvatarStage extends View {
     float level, shown;
     boolean live,armed;
     String mode="OFFLINE";
-    AvatarStage(Context c){super(c);avatar=BitmapFactory.decodeResource(getResources(),R.drawable.myra_avatar);setContentDescription("MYRA avatar and status diagram");}
+    AvatarStage(Context c){super(c);avatar=BitmapFactory.decodeResource(getResources(),R.drawable.myra_avatar);setContentDescription("AQEEL avatar and status diagram");}
     void update(float value,boolean active,boolean wake,String state,LiveClient client){voice=client;level=Math.max(0,Math.min(1,value));live=active;armed=wake;
         String n=state.toLowerCase(java.util.Locale.ROOT);mode=n.contains("connect")?"LINKING":n.contains("speaking")?"SPEAKING":active?"LIVE":wake?"WAKE":"STANDBY";invalidate();}
     @Override protected void onDraw(Canvas c){
@@ -53,7 +53,7 @@ final class AvatarStage extends View {
         p.setStrokeWidth(1.4f);p.setStrokeCap(Paint.Cap.ROUND);
         for(int i=0;i<13;i++){float x=246+i*3.7f;float a=live?(2+shown*14*(.35f+.65f*(float)Math.abs(Math.sin(t*7+i*.7)))):1.8f;p.setColor(live?0xDDA7E7FF:0x665B91BD);c.drawLine(x,178-a,x,178+a,p);}
         p.setStyle(Paint.Style.FILL);p.setTextSize(7.8f);p.setColor(0xA4BED8EF);c.drawText(live?"VOICE LINK":armed?"WAKE ENGINE":"VOICE LINK",cx,198,p);
-        p.setTextAlign(Paint.Align.LEFT);p.setTextSize(9);p.setColor(0xC8C0DEFA);c.drawText("MYRA",29,253,p);
+        p.setTextAlign(Paint.Align.LEFT);p.setTextSize(9);p.setColor(0xC8C0DEFA);c.drawText("AQEEL",29,253,p);
         p.setTextSize(7);p.setColor(0x829CC6E9);c.drawText("PERSONAL ASSISTANT",29,264,p);
         c.restore();if(isShown())postInvalidateDelayed(33);
     }

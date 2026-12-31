@@ -181,7 +181,7 @@ public final class TouchService extends AccessibilityService {
         }
         try{
             String pkg=String.valueOf(root.getPackageName());
-            if(!safeActive(root,pkg))return pkg.equals(getPackageName())?"বস, যে অ্যাপে স্ক্রল বা সার্চ করতে চান সেটা খুলে MYRA-কে ডাকুন। Control check-এ টেস্টও করতে পারেন।":"এই সুরক্ষিত স্ক্রিনে MYRA কাজ করবে না।";
+            if(!safeActive(root,pkg))return pkg.equals(getPackageName())?"বস, যে অ্যাপে স্ক্রল বা সার্চ করতে চান সেটা খুলে AQEEL-কে ডাকুন। Control check-এ টেস্টও করতে পারেন।":"এই সুরক্ষিত স্ক্রিনে AQEEL AI কাজ করবে না।";
             if(cmd.action.equals("search")){
                 if(pkg.equals("com.google.android.youtube"))return PhoneActions.run(this,Json.obj("action","youtube_search","value",cmd.label));
                 int token=++searchGeneration;
@@ -212,7 +212,7 @@ public final class TouchService extends AccessibilityService {
                         }}finally{while(!q.isEmpty())q.removeFirst().recycle();}
                         if(multiple)return "একাধিক লেখার ঘর আছে, কোনটা বলুন বা ট্যাপ করুন।";
                     }
-                    if(field==null){MyraKeyboard kb=MyraKeyboard.instance;return kb!=null&&kb.type(pkg,cmd.label,false)?"MYRA keyboard দিয়ে লিখেছি।":"লেখার জন্য খোলা উপযুক্ত ফিল্ড পাইনি। আগে সার্চ বা মেসেজ বক্স খুলুন।";}
+                    if(field==null){MyraKeyboard kb=MyraKeyboard.instance;return kb!=null&&kb.type(pkg,cmd.label,false)?"AQEEL keyboard দিয়ে লিখেছি।":"লেখার জন্য খোলা উপযুক্ত ফিল্ড পাইনি। আগে সার্চ বা মেসেজ বক্স খুলুন।";}
                     Bundle args=new Bundle();args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,cmd.label);
                     field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
                     boolean ok=field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args);
@@ -478,7 +478,7 @@ public final class TouchService extends AccessibilityService {
         }
         if(field==null&&kb!=null&&kb.searchFocused(pkg)){
             if(!kb.type(pkg,query,true))return false;
-            searchSubmitted=kb.submitSearch(pkg);searchResult=searchSubmitted?"MYRA keyboard দিয়ে সার্চের লেখা ও Search action পাঠিয়েছি।":"সার্চ লেখা বসিয়েছি।";return true;
+            searchSubmitted=kb.submitSearch(pkg);searchResult=searchSubmitted?"AQEEL keyboard দিয়ে সার্চের লেখা ও Search action পাঠিয়েছি।":"সার্চ লেখা বসিয়েছি।";return true;
         }
         if(field==null)return false;
         try{
@@ -517,7 +517,7 @@ public final class TouchService extends AccessibilityService {
         }finally{root.recycle();}
         if(attempt<4)handler.postDelayed(()->finishSubmit(pkg,query,token,attempt+1),400);
         else if(pkg.equals("com.google.android.youtube"))report(PhoneActions.run(this,Json.obj("action","youtube_search","value",query)));
-        else report("সার্চ লেখা বসিয়েছি; অ্যাপের Search বাটন নিশ্চিত করতে পারিনি। প্রয়োজনে Settings → MYRA Voice Keyboard নির্বাচন করুন।");
+        else report("সার্চ লেখা বসিয়েছি; অ্যাপের Search বাটন নিশ্চিত করতে পারিনি। প্রয়োজনে Settings → AQEEL Voice Keyboard নির্বাচন করুন।");
     }
     // Android 8–10: where the installed keyboard exposes its visible Search action, invoke it.
     // Never inject arbitrary keys or inspect unrelated keyboard fields.

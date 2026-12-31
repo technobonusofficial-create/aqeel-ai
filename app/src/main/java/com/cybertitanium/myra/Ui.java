@@ -21,6 +21,34 @@ final class Ui {
         this.theme = ThemeTokens.of(new Prefs(c));
     }
 
+    /** Configure edge-to-edge transparent system bars with zero dark rectangular scrim behind nav. */
+    static void applyEdgeToEdge(android.app.Activity activity, ThemeTokens t) {
+        android.view.Window w = activity.getWindow();
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false);
+        } else {
+            int layoutFlags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+            w.getDecorView().setSystemUiVisibility(w.getDecorView().getSystemUiVisibility() | layoutFlags);
+        }
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            w.setStatusBarContrastEnforced(false);
+            w.setNavigationBarContrastEnforced(false);
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            int vis = w.getDecorView().getSystemUiVisibility();
+            if (t.light) {
+                vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            } else {
+                vis &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            }
+            w.getDecorView().setSystemUiVisibility(vis);
+        }
+    }
+
     int dp(float n) {
         return Math.round(n * c.getResources().getDisplayMetrics().density);
     }

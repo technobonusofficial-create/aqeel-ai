@@ -24,7 +24,7 @@ final class CommandRunner {
         }
         if(c.action.equals("api_job"))return ProjectJobs.schedule(context,c.label);
         if(t!=null)t.cancelPending();
-        if(!p.flag("phone_actions"))return "বস, Phone control বন্ধ। MYRA-র হোম থেকে চালু করুন।";
+        if(!p.flag("phone_actions"))return "বস, Phone control বন্ধ। AQEEL AI-এর হোম থেকে চালু করুন।";
         try{
             if(c.action.equals("unsupported_explicit"))return "বস, সঠিক অ্যাপ, প্রাপক এবং স্পষ্ট ধাপ বলুন। অনুমান করে কিছু পাঠাব না।";
             if(Arrays.asList("app_flow","messenger_send","telegram_post","current_channel_post").contains(c.action)){

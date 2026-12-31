@@ -65,11 +65,11 @@ final class SettingsPanels {
     View buildView() {
         container = new ScrollView(activity);
         container.setVerticalScrollBarEnabled(false);
-        container.setClipChildren(false);
+        container.setVerticalFadingEdgeEnabled(false);
+        container.setOverScrollMode(View.OVER_SCROLL_NEVER);
         container.setClipToPadding(false);
+        container.setPadding(0, dp(4), 0, dp(16));
         root = ui.vertical();
-        root.setClipChildren(false);
-        root.setClipToPadding(false);
         container.addView(root, new ScrollView.LayoutParams(-1, -2));
         render();
         return container;
@@ -544,7 +544,7 @@ final class SettingsPanels {
         ThemeTokens t = ui.theme;
 
         LinearLayout wakeCard = card("Hands-free Wake Detection", "Offline Vosk English wake model (~40 MB). Foreground notification stays visible while armed.");
-        toggleRow(wakeCard, "Listen for “Aqeel” / “Myra”", "Opt-in local wake word detection", "auto_wake", true, null);
+        toggleRow(wakeCard, "Listen for “Aqeel” / “Hey Aqeel”", "Opt-in local wake word detection", "auto_wake", true, null);
         toggleRow(wakeCard, "Speak when AQEEL opens", "Auto-start session when visible & permitted", "auto_start", true, null);
         toggleRow(wakeCard, "Greet when unlocked", "Respects Night silence hours", "greet_unlock", true, null);
         toggleRow(wakeCard, "Speak first when armed", "Greets when wake mode starts", "greet_on_arm", true, null);
@@ -724,38 +724,43 @@ final class SettingsPanels {
         LinearLayout ownerCard = card("AQEEL AI", "Developed and owned by Akil Akhtar");
         ownerCard.addView(ui.text("Version " + ver, 13, t.textPrimary));
         ui.gap(ownerCard, 6);
-        ownerCard.addView(ui.text("App ownership does not transfer third-party rights. Built on the MYRA V11 Apache-2.0 / MIT reference architecture with Vosk, OkHttp, JNA, and user-provided Gemini API access.", 12, t.textSecondary));
-        ui.gap(ownerCard, 8);
-        ownerCard.addView(ui.text("Privacy: API keys are encrypted via Android Keystore. No embedded keys, no hidden recording, and no background cloud uploads without explicit user action.", 12, t.textSecondary));
+        ownerCard.addView(ui.text("Akil Akhtar is the developer and owner of AQEEL AI, a voice assistant project focused on voice commands and everyday mobile assistance.", 12.5f, t.textPrimary));
+        ui.gap(ownerCard, 6);
+        ownerCard.addView(ui.text("App ownership does not transfer third-party rights. Privacy: API keys are encrypted via Android Keystore with no embedded secrets and no background cloud uploads without explicit user action.", 12, t.textSecondary));
 
         LinearLayout contactCard = card("Contact Akil Akhtar", "Official social channels");
-        LinearLayout socialRow = ui.row();
-        for (int i = 0; i < SocialLinks.ALL.length; i++) {
-            final SocialLinks.Item item = SocialLinks.ALL[i];
-            LinearLayout cell = ui.vertical();
-            cell.setGravity(Gravity.CENTER);
-            cell.setPadding(dp(6), dp(10), dp(6), dp(10));
-            cell.setMinimumHeight(dp(64));
-            cell.setBackground(ui.glassCard(18));
-            cell.setClickable(true);
-            cell.setFocusable(true);
-            cell.setContentDescription(item.label + " " + item.handle);
-            cell.setOnClickListener(v -> SocialLinks.open(activity, item));
+        float dpWidth = activity.getResources().getDisplayMetrics().widthPixels / activity.getResources().getDisplayMetrics().density;
+        int cols = dpWidth < 400 ? 2 : 4;
+        for (int r = 0; r < SocialLinks.ALL.length; r += cols) {
+            LinearLayout socialRow = ui.row();
+            for (int c = 0; c < cols && (r + c) < SocialLinks.ALL.length; c++) {
+                final SocialLinks.Item item = SocialLinks.ALL[r + c];
+                LinearLayout cell = ui.vertical();
+                cell.setGravity(Gravity.CENTER);
+                cell.setPadding(dp(8), dp(12), dp(8), dp(12));
+                cell.setMinimumHeight(dp(68));
+                cell.setBackground(ui.glassCard(18));
+                cell.setClickable(true);
+                cell.setFocusable(true);
+                cell.setContentDescription(item.label + " " + item.handle);
+                cell.setOnClickListener(v -> SocialLinks.open(activity, item));
 
-            ImageView img = new ImageView(activity);
-            img.setImageResource(item.iconRes);
-            img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            cell.addView(img, new LinearLayout.LayoutParams(dp(26), dp(26)));
-            ui.gap(cell, 5);
-            TextView lbl = ui.text(item.label, 11, t.textPrimary);
-            lbl.setMaxLines(1);
-            cell.addView(lbl);
+                ImageView img = new ImageView(activity);
+                img.setImageResource(item.iconRes);
+                img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                cell.addView(img, new LinearLayout.LayoutParams(dp(26), dp(26)));
+                ui.gap(cell, 6);
+                TextView lbl = ui.text(item.label, 11.5f, t.textPrimary);
+                lbl.setMaxLines(1);
+                cell.addView(lbl);
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            if (i > 0) lp.leftMargin = dp(6);
-            socialRow.addView(cell, lp);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (c > 0) lp.leftMargin = dp(8);
+                socialRow.addView(cell, lp);
+            }
+            contactCard.addView(socialRow);
+            if (r + cols < SocialLinks.ALL.length) ui.gap(contactCard, 8);
         }
-        contactCard.addView(socialRow);
 
         LinearLayout licCard = card("Open-Source Attributions", "Third-party notices retained from upstream distribution.");
         licCard.addView(ui.pill("View Licenses & Third-Party Notices", () -> new AlertDialog.Builder(activity)

@@ -40,10 +40,10 @@ final class ProjectJobs {
     static void notify(Context c,Job j){
         try{
             NotificationManager n=c.getSystemService(NotificationManager.class);
-            n.createNotificationChannel(new NotificationChannel(CHANNEL,"MYRA project updates",NotificationManager.IMPORTANCE_DEFAULT));
+            n.createNotificationChannel(new NotificationChannel(CHANNEL,"AQEEL AI project updates",NotificationManager.IMPORTANCE_DEFAULT));
             Intent i=new Intent(c,BackgroundCenter.class).putExtra("job",j.id);
             PendingIntent pi=PendingIntent.getActivity(c,j.id,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-            Notification.Builder b=new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.stat_notify_more).setContentTitle("MYRA · Project #"+j.id).setContentText(j.status).setContentIntent(pi).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE);
+            Notification.Builder b=new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.stat_notify_more).setContentTitle("AQEEL AI · Project #"+j.id).setContentText(j.status).setContentIntent(pi).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE);
             n.notify(j.id,b.build());
         }catch(Exception ignored){}
     }
@@ -81,7 +81,7 @@ final class ProjectJobs {
             JSONObject candidate=candidates.getJSONObject(0);JSONObject content=candidate.optJSONObject("content");JSONArray parts=content==null?null:content.optJSONArray("parts");
             StringBuilder result=new StringBuilder();if(parts!=null)for(int i=0;i<parts.length();i++){JSONObject part=parts.optJSONObject(i);if(part!=null&&!part.optBoolean("thought"))result.append(part.optString("text",""));}
             if(result.toString().trim().isEmpty())throw new IOException("No generated content");
-            return "API finish reason: "+candidate.optString("finishReason","unknown")+"\nGenerated text/code only; not compiled or tested by MYRA.\n\n"+result;
+            return "API finish reason: "+candidate.optString("finishReason","unknown")+"\nGenerated text/code only; not compiled or tested by AQEEL AI.\n\n"+result;
         }finally{con.disconnect();}
     }
     static void write(Context c,int id,String text)throws IOException{try(FileOutputStream out=c.openFileOutput("project_"+id+".txt",Context.MODE_PRIVATE)){out.write(text.getBytes(StandardCharsets.UTF_8));}}

@@ -24,7 +24,7 @@ public final class MyraCallScreening extends CallScreeningService {
             boolean repeat=false;long now=System.currentTimeMillis();
             if(!number.isEmpty())synchronized(recentlySeen){recentlySeen.entrySet().removeIf(e->now-e.getValue()>180000L);repeat=recentlySeen.containsKey(number);recentlySeen.put(number,now);if(recentlySeen.size()>128)recentlySeen.clear();}
             NotificationManager nm=getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL,"MYRA Busy call notices",NotificationManager.IMPORTANCE_LOW));
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL,"AQEEL AI Busy call notices",NotificationManager.IMPORTANCE_LOW));
             NotificationChannel channel=nm.getNotificationChannel(CHANNEL);
             boolean available=BusyMode.notifications(this)&&channel!=null&&channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
             silence=BusyMode.remaining(this)>0&&available&&!repeat&&!BusyMode.allowed(number,p.get("busy_allow",""))&&!PhoneNumberUtils.isEmergencyNumber(number);
@@ -46,7 +46,7 @@ public final class MyraCallScreening extends CallScreeningService {
             PendingIntent reply=PendingIntent.getActivity(this,id+1,sms,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             PendingIntent open=PendingIntent.getActivity(this,id+2,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_myra)
-                .setContentTitle("MYRA · Busy call").setContentText(number+" · Silenced, not answered")
+                .setContentTitle("AQEEL AI · Busy call").setContentText(number+" · Silenced, not answered")
                 .setSubText("Call back or prepare a reply").setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null,"Call back",call).build())
                 .addAction(new Notification.Action.Builder(null,"SMS draft",reply).build())

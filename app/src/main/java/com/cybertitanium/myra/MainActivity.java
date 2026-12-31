@@ -185,40 +185,32 @@ public final class MainActivity extends Activity {
 
     private void applyThemeChrome() {
         ui.refreshTheme();
-        ThemeTokens t = ui.theme;
-        getWindow().setStatusBarColor(t.statusBar);
-        getWindow().setNavigationBarColor(t.navBar);
-        if (Build.VERSION.SDK_INT >= 23) {
-            int flags = getWindow().getDecorView().getSystemUiVisibility();
-            if (t.light) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            else flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            getWindow().getDecorView().setSystemUiVisibility(flags);
-        }
+        Ui.applyEdgeToEdge(this, ui.theme);
         if (backdrop != null) {
-            backdrop.setTheme(t);
+            backdrop.setTheme(ui.theme);
             backdrop.setMotion(prefs.flag("motion_enabled"));
         }
     }
 
     private void buildUi() {
         rootFrame = new FrameLayout(this);
-        rootFrame.setClipChildren(false);
-        rootFrame.setClipToPadding(false);
         backdrop = ui.backdrop();
         rootFrame.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
         rootPage = ui.vertical();
-        rootPage.setClipChildren(false);
-        rootPage.setClipToPadding(false);
-        rootPage.setPadding(dp(18), dp(10), dp(18), dp(10));
+        rootPage.setClipChildren(true);
+        rootPage.setClipToPadding(true);
+        rootPage.setPadding(dp(16), dp(10), dp(16), dp(10));
         rootFrame.addView(rootPage, new FrameLayout.LayoutParams(-1, -1));
         setContentView(rootFrame);
 
-        if (Build.VERSION.SDK_INT >= 35) {
+        if (Build.VERSION.SDK_INT >= 30) {
             rootPage.setOnApplyWindowInsetsListener((v, insets) -> {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 Insets ime = insets.getInsets(WindowInsets.Type.ime());
-                v.setPadding(dp(18) + bars.left, dp(10) + bars.top, dp(18) + bars.right, dp(10) + Math.max(bars.bottom, ime.bottom));
+                boolean imeOpen = ime.bottom > bars.bottom + dp(64);
+                v.setPadding(dp(16) + bars.left, dp(8) + bars.top, dp(16) + bars.right, dp(8) + Math.max(bars.bottom, ime.bottom));
+                if (navDock != null) navDock.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
                 return insets;
             });
         }
@@ -226,9 +218,10 @@ public final class MainActivity extends Activity {
         headerBar = buildHeader();
         rootPage.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(48)));
 
+        // Clip scrolling children strictly to stageHost viewport so scrolled content never bleeds into bottom nav
         stageHost = new FrameLayout(this);
-        stageHost.setClipChildren(false);
-        stageHost.setClipToPadding(false);
+        stageHost.setClipChildren(true);
+        stageHost.setClipToPadding(true);
         rootPage.addView(stageHost, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         homeView = buildHomeView();
@@ -293,13 +286,13 @@ public final class MainActivity extends Activity {
 
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
+        sv.setVerticalFadingEdgeEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setFillViewport(true);
-        sv.setClipChildren(false);
         sv.setClipToPadding(false);
+        sv.setPadding(0, dp(4), 0, dp(14));
 
         LinearLayout inner = ui.vertical();
-        inner.setClipChildren(false);
-        inner.setClipToPadding(false);
         inner.setGravity(Gravity.CENTER_HORIZONTAL);
         sv.addView(inner, new ScrollView.LayoutParams(-1, -2));
         container.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -454,6 +447,8 @@ public final class MainActivity extends Activity {
 
         chatScroll = new ScrollView(this);
         chatScroll.setVerticalScrollBarEnabled(false);
+        chatScroll.setVerticalFadingEdgeEnabled(false);
+        chatScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         chatList = ui.vertical();
         chatScroll.addView(chatList, new ScrollView.LayoutParams(-1, -2));
         glassContainer.addView(chatScroll, new LinearLayout.LayoutParams(-1, -1));
@@ -520,6 +515,10 @@ public final class MainActivity extends Activity {
         ThemeTokens t = ui.theme;
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
+        sv.setVerticalFadingEdgeEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        sv.setClipToPadding(false);
+        sv.setPadding(0, dp(4), 0, dp(16));
 
         triggersView = ui.vertical();
         sv.addView(triggersView, new ScrollView.LayoutParams(-1, -2));
@@ -943,7 +942,6 @@ public final class MainActivity extends Activity {
                 redGrad.setShape(GradientDrawable.OVAL);
                 redGrad.setStroke(dp(1), 0x66FFFFFF);
                 micFab.setBackground(redGrad);
-                micFab.setElevation(dp(8));
                 micFab.setClickable(true);
                 micFab.setFocusable(true);
                 micFab.setContentDescription("Voice Microphone");

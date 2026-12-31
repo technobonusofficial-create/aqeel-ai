@@ -17,7 +17,7 @@ final class WakeEngine implements AutoCloseable {
     private void listen(Context c,Listener l){
         boolean hit=false,failed=false;WakeClip clip=new WakeClip();
         try(Model model=new Model(WakeModel.path(c).getAbsolutePath());
-            Recognizer recognizer=new Recognizer(model,16000f,"[\"aqeel\",\"akil\",\"a keel\",\"ah keel\",\"hey aqeel\",\"hello aqeel\",\"hey a keel\",\"hello a keel\",\"hey akil\",\"hello akil\",\"myra\",\"mira\",\"mayra\",\"hey mira\",\"hello mira\",\"hey myra\",\"hello myra\",\"hello mayra\",\"hey mayra\",\"my ra\",\"my rah\",\"my raw\",\"[unk]\"]")){
+            Recognizer recognizer=new Recognizer(model,16000f,"[\"aqeel\",\"akil\",\"a keel\",\"ah keel\",\"hey aqeel\",\"hello aqeel\",\"hey a keel\",\"hello a keel\",\"hey akil\",\"hello akil\",\"[unk]\"]")){
             if(stopped)return;
             int size=Math.max(6400,AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)*2);
             recorder=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,size);
@@ -32,7 +32,7 @@ final class WakeEngine implements AutoCloseable {
                 JSONObject j=new JSONObject(end?recognizer.getResult():recognizer.getPartialResult());
                 String phrase=j.optString(end?"text":"partial").trim().toLowerCase(Locale.ROOT);
                 // Match a wake name at the start, even if the command immediately follows as an unknown token.
-                boolean matched=phrase.matches("(?:hey |hello )?(?:aqeel|akil|a keel|ah keel|myra|mira|mayra|my ra|my rah|my raw)(?: .*|$)");
+                boolean matched=phrase.matches("(?:hey |hello )?(?:aqeel|akil|a keel|ah keel)(?: .*|$)");
                 if(matched){if(end||++stable>=2){hit=true;clip.trigger();l.capturing();}}else stable=0;
             }
         }catch(Throwable e){failed=!stopped;}
