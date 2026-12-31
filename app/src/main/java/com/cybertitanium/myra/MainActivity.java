@@ -60,12 +60,13 @@ public final class MainActivity extends Activity {
 
     // Chat widgets
     ScrollView chatScroll;
-    LinearLayout chatList;
-    EditText composerInput;
-    FrameLayout sendBtn;
-    Ui.Icon plusIcon, sendIcon;
-    boolean chatThinking;
+    LinearLayout chatList, chatSearchBox;
+    EditText composerInput, chatSearchInput;
+    FrameLayout sendBtn, settingsHdrBtn;
+    Ui.Icon plusIcon, sendIcon, settingsHdrIcon;
+    boolean chatThinking, chatSearchOpen;
     int lastChatCount = -1;
+    String lastChatQuery = "";
 
     // Triggers widgets
     Ui.GlassSwitch swClap, swShake, swNight;
@@ -224,7 +225,7 @@ public final class MainActivity extends Activity {
         }
 
         headerBar = buildHeader();
-        rootPage.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(48)));
+        rootPage.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(56)));
 
         // Clip scrolling children strictly to stageHost viewport so scrolled content never bleeds into bottom nav
         stageHost = new FrameLayout(this);
@@ -260,21 +261,25 @@ public final class MainActivity extends Activity {
     private LinearLayout buildHeader() {
         ThemeTokens t = ui.theme;
         LinearLayout top = ui.row();
+        top.setBackground(ui.glassNav(22));
+        top.setPadding(dp(10), dp(4), dp(6), dp(4));
+
         brandView = new Ui.AqeelBrandView(this, t);
+        brandView.setUserName(ProfileStore.rawDisplayName(this));
         top.addView(brandView, new LinearLayout.LayoutParams(0, dp(40), 1f));
 
         bellBtn = new FrameLayout(this);
-        bellBtn.setBackground(ui.glassCard(22));
+        bellBtn.setBackground(ui.glassDetailRow(18));
         bellBtn.setClickable(true);
         bellBtn.setFocusable(true);
         bellBtn.setContentDescription("Notifications and Control Center");
         bellBtn.setOnClickListener(v -> showControlNotificationSheet());
 
         bellIcon = new Ui.Icon(this, "bell", t.textPrimary);
-        bellBtn.addView(bellIcon, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        bellBtn.addView(bellIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
 
         bellDot = new View(this);
-        bellDot.setBackground(ui.shape(t.accentRed, 4, 0));
+        bellDot.setBackground(ui.shape(t.primaryAccent, 4, 0));
         FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP | Gravity.END);
         dotLp.topMargin = dp(9);
         dotLp.rightMargin = dp(9);
@@ -282,6 +287,26 @@ public final class MainActivity extends Activity {
         bellBtn.addView(bellDot, dotLp);
 
         top.addView(bellBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        View hdrGap = new View(this);
+        top.addView(hdrGap, new LinearLayout.LayoutParams(dp(6), 1));
+
+        settingsHdrBtn = new FrameLayout(this);
+        settingsHdrBtn.setBackground(ui.glassDetailRow(18));
+        settingsHdrBtn.setClickable(true);
+        settingsHdrBtn.setFocusable(true);
+        settingsHdrBtn.setContentDescription("Open Settings");
+        settingsHdrBtn.setOnClickListener(v -> {
+            if (currentTab == TAB_SETTINGS && settingsPanels != null) {
+                settingsPanels.confirmLeaveIfDirty(() -> settingsPanels.open(SettingsPanels.HUB));
+            } else {
+                showTab(TAB_SETTINGS, prefs.flag("motion_enabled"));
+            }
+        });
+        settingsHdrIcon = new Ui.Icon(this, "sliders", t.textPrimary);
+        settingsHdrBtn.addView(settingsHdrIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+        top.addView(settingsHdrBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
         return top;
     }
 
@@ -423,13 +448,36 @@ public final class MainActivity extends Activity {
         LinearLayout page = ui.vertical();
 
         LinearLayout titleRow = ui.row();
-        TextView title = ui.text("Chat", 26, t.textPrimary);
+        TextView title = ui.text("Chat", 25, t.textPrimary);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
 
+        FrameLayout searchToggle = new FrameLayout(this);
+        searchToggle.setBackground(ui.glassDetailRow(14));
+        searchToggle.setClickable(true);
+        searchToggle.setFocusable(true);
+        searchToggle.setContentDescription("Search chat history");
+        searchToggle.addView(new Ui.Icon(this, "search", t.textPrimary), new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+        searchToggle.setOnClickListener(v -> {
+            chatSearchOpen = !chatSearchOpen;
+            if (chatSearchBox != null) chatSearchBox.setVisibility(chatSearchOpen ? View.VISIBLE : View.GONE);
+            if (!chatSearchOpen && chatSearchInput != null) {
+                chatSearchInput.setText("");
+                lastChatQuery = "";
+                lastChatCount = -1;
+                renderChatMessages();
+            }
+        });
+        titleRow.addView(searchToggle, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        View sp0 = new View(this);
+        titleRow.addView(sp0, new LinearLayout.LayoutParams(dp(6), 1));
+
         TextView stopSpeak = ui.text("Stop Audio", 12, t.textPrimary);
-        stopSpeak.setPadding(dp(11), dp(8), dp(11), dp(8));
-        stopSpeak.setBackground(ui.glassCard(16));
+        stopSpeak.setGravity(Gravity.CENTER);
+        stopSpeak.setMinimumHeight(dp(44));
+        stopSpeak.setPadding(dp(12), dp(8), dp(12), dp(8));
+        stopSpeak.setBackground(ui.glassDetailRow(14));
         stopSpeak.setOnClickListener(v -> VoiceStudio.stop());
         titleRow.addView(stopSpeak);
 
@@ -437,20 +485,51 @@ public final class MainActivity extends Activity {
         titleRow.addView(sp, new LinearLayout.LayoutParams(dp(6), 1));
 
         TextView clearBtn = ui.text("Clear", 12, t.textSecondary);
-        clearBtn.setPadding(dp(11), dp(8), dp(11), dp(8));
-        clearBtn.setBackground(ui.glassCard(16));
-        clearBtn.setOnClickListener(v -> {
-            ChatStore.clear(this);
-            lastChatCount = -1;
-            renderChatMessages();
-            toast("Chat history cleared");
-        });
+        clearBtn.setGravity(Gravity.CENTER);
+        clearBtn.setMinimumHeight(dp(44));
+        clearBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+        clearBtn.setBackground(ui.glassDetailRow(14));
+        clearBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Clear chat history?")
+                .setMessage("Removes all saved local chat messages.")
+                .setPositiveButton("Clear", (d, w) -> {
+                    ChatStore.clear(this);
+                    lastChatCount = -1;
+                    renderChatMessages();
+                    toast("Chat history cleared");
+                })
+                .setNegativeButton("Cancel", null)
+                .show());
         titleRow.addView(clearBtn);
         page.addView(titleRow);
-        ui.gap(page, 12);
+
+        chatSearchBox = ui.row();
+        chatSearchBox.setBackground(ui.glassDetailRow(14));
+        chatSearchBox.setPadding(dp(12), dp(4), dp(12), dp(4));
+        chatSearchBox.setVisibility(chatSearchOpen ? View.VISIBLE : View.GONE);
+        chatSearchInput = new EditText(this);
+        chatSearchInput.setBackgroundColor(Color.TRANSPARENT);
+        chatSearchInput.setHint("Search conversation history…");
+        chatSearchInput.setHintTextColor(t.textMuted);
+        chatSearchInput.setTextColor(t.textPrimary);
+        chatSearchInput.setTextSize(14);
+        chatSearchInput.setSingleLine(true);
+        chatSearchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                lastChatCount = -1;
+                renderChatMessages();
+            }
+        });
+        chatSearchBox.addView(chatSearchInput, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(-1, -2);
+        sbLp.topMargin = dp(8);
+        page.addView(chatSearchBox, sbLp);
+        ui.gap(page, 10);
 
         LinearLayout glassContainer = ui.vertical();
-        glassContainer.setBackground(ui.glassCard(24));
+        glassContainer.setBackground(ui.colorfulGlassCard(22, 0));
         glassContainer.setPadding(dp(12), dp(12), dp(12), dp(12));
 
         chatScroll = new ScrollView(this);
@@ -462,6 +541,7 @@ public final class MainActivity extends Activity {
         glassContainer.addView(chatScroll, new LinearLayout.LayoutParams(-1, -1));
 
         page.addView(glassContainer, new LinearLayout.LayoutParams(-1, 0, 1f));
+        lastChatCount = -1;
         renderChatMessages();
         return page;
     }
@@ -469,37 +549,44 @@ public final class MainActivity extends Activity {
     private void renderChatMessages() {
         if (chatList == null) return;
         ThemeTokens t = ui.theme;
-        List<ChatStore.Entry> entries = ChatStore.list(this);
-        if (entries.size() == lastChatCount && !chatThinking) return;
-        lastChatCount = entries.size();
+        String query = chatSearchInput == null ? "" : chatSearchInput.getText().toString().trim().toLowerCase(Locale.ROOT);
+        List<ChatStore.Entry> all = ChatStore.list(this);
+        if (all.size() == lastChatCount && query.equals(lastChatQuery) && !chatThinking) return;
+        lastChatCount = all.size();
+        lastChatQuery = query;
         chatList.removeAllViews();
 
-        for (ChatStore.Entry e : entries) {
+        java.text.SimpleDateFormat tf = new java.text.SimpleDateFormat("HH:mm", Locale.getDefault());
+        int shown = 0;
+        for (ChatStore.Entry e : all) {
+            if (!query.isEmpty() && !e.text.toLowerCase(Locale.ROOT).contains(query) && !e.tag.toLowerCase(Locale.ROOT).contains(query)) {
+                continue;
+            }
+            shown++;
             LinearLayout row = ui.row();
             row.setGravity(e.fromUser ? Gravity.END : Gravity.START);
 
             LinearLayout bubble = ui.vertical();
             bubble.setPadding(dp(14), dp(10), dp(14), dp(10));
-            if (e.fromUser) {
-                bubble.setBackground(ui.shape(t.light ? 0x241A253A : 0x38FFFFFF, 18, t.glassBorderBottom));
-            } else {
-                bubble.setBackground(ui.shape(t.light ? 0x99FFFFFF : 0x220B1220, 18, t.glassBorderTop));
-            }
+            bubble.setBackground(e.fromUser ? ui.colorfulGlassCard(18, 1) : ui.glassDetailRow(18));
 
             TextView msg = ui.text(e.text, 14.5f, t.textPrimary);
             msg.setLineSpacing(dp(2), 1.08f);
             msg.setTextIsSelectable(true);
             bubble.addView(msg);
 
+            String timeStr = e.time > 0 ? tf.format(new Date(e.time)) : "";
+            LinearLayout metaRow = ui.row();
+            metaRow.setPadding(0, dp(5), 0, 0);
+            String labelTxt = e.fromUser ? (timeStr.isEmpty() ? "You" : "You · " + timeStr)
+                    : (e.tag.isEmpty() ? "AQEEL" : e.tag) + (timeStr.isEmpty() ? "" : " · " + timeStr);
+            TextView tag = ui.text(labelTxt, 10.5f, t.textMuted);
+            metaRow.addView(tag, new LinearLayout.LayoutParams(0, -2, 1f));
             if (!e.fromUser) {
-                LinearLayout metaRow = ui.row();
-                metaRow.setPadding(0, dp(5), 0, 0);
-                TextView tag = ui.text(e.tag.isEmpty() ? "AQEEL" : e.tag, 10.5f, t.textMuted);
-                metaRow.addView(tag, new LinearLayout.LayoutParams(0, -2, 1f));
                 Ui.Icon spk = ui.glyph("speaker", t.textSecondary, () -> VoiceStudio.speak(this, e.text, null));
                 metaRow.addView(spk, new LinearLayout.LayoutParams(dp(24), dp(24)));
-                bubble.addView(metaRow);
             }
+            bubble.addView(metaRow);
 
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
             bp.bottomMargin = dp(8);
@@ -508,10 +595,18 @@ public final class MainActivity extends Activity {
             chatList.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
 
+        if (shown == 0) {
+            TextView empty = ui.text(query.isEmpty() ? "Start a conversation by typing or tapping the microphone." : "No messages match “" + query + "”.",
+                    13.5f, t.textSecondary);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(16), dp(24), dp(16), dp(24));
+            chatList.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+        }
+
         if (chatThinking) {
             TextView thinking = ui.text("AQEEL is thinking…", 13, t.textSecondary);
             thinking.setPadding(dp(14), dp(9), dp(14), dp(9));
-            thinking.setBackground(ui.shape(0x220B1220, 16, t.glassBorderBottom));
+            thinking.setBackground(ui.glassDetailRow(16));
             chatList.addView(thinking, new LinearLayout.LayoutParams(-2, -2));
         }
 
@@ -856,12 +951,12 @@ public final class MainActivity extends Activity {
 
         card.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        listenStopBtn = ui.text("Stop", 15, 0xFF141B29);
+        listenStopBtn = ui.text("Stop", 15, t.chipSelectedText);
         listenStopBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         listenStopBtn.setGravity(Gravity.CENTER);
         listenStopBtn.setMinimumHeight(dp(48));
         listenStopBtn.setPadding(dp(22), dp(12), dp(22), dp(12));
-        listenStopBtn.setBackground(ui.shape(0xFFF6F8FC, 24, 0));
+        listenStopBtn.setBackground(ui.shape(t.chipSelectedFill, 24, t.border));
         listenStopBtn.setClickable(true);
         listenStopBtn.setFocusable(true);
         listenStopBtn.setOnClickListener(v -> stopListeningFlow());
@@ -944,13 +1039,14 @@ public final class MainActivity extends Activity {
                 fabWrap.addView(micHalo, new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER));
 
                 micFab = new FrameLayout(this);
-                GradientDrawable redGrad = new GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        new int[]{0xFFFF594E, 0xFFFF2E23, 0xFFC9120E}
+                GradientDrawable micGrad = new GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{ThemeTokens.blend(t.accentRed, 0xFFFFFFFF, 0.14f), t.accentRed, ThemeTokens.blend(t.accentRed, 0xFF000000, 0.22f)}
                 );
-                redGrad.setShape(GradientDrawable.OVAL);
-                redGrad.setStroke(dp(1), 0x66FFFFFF);
-                micFab.setBackground(redGrad);
+                micGrad.setShape(GradientDrawable.OVAL);
+                micGrad.setStroke(dp(1), t.highlight);
+                micFab.setBackground(micGrad);
+                Ui.attachPressEffect(micFab, prefs.flag("motion_enabled"));
                 micFab.setClickable(true);
                 micFab.setFocusable(true);
                 micFab.setContentDescription("Voice Microphone");
@@ -1008,24 +1104,27 @@ public final class MainActivity extends Activity {
         if (backdrop != null) backdrop.setListening(false);
         if (micFabIcon != null) micFabIcon.setType("mic");
 
+        boolean useMotion = animate && prefs.flag("motion_enabled");
         View[] panels = {homeView, chatView, triggersScroll, settingsView, listeningView};
         for (int i = 0; i < panels.length; i++) {
             View p = panels[i];
             p.animate().cancel();
             boolean show = (i == tab);
-            if (animate) {
+            if (useMotion) {
                 if (show) {
                     p.setVisibility(View.VISIBLE);
                     p.setAlpha(0f);
-                    p.setScaleX(0.98f);
-                    p.setScaleY(0.98f);
-                    p.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
+                    p.setScaleX(0.985f);
+                    p.setScaleY(0.985f);
+                    p.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240).start();
                 } else if (p.getVisibility() == View.VISIBLE) {
-                    p.animate().alpha(0f).setDuration(130).withEndAction(() -> p.setVisibility(View.GONE)).start();
+                    p.animate().alpha(0f).setDuration(180).withEndAction(() -> p.setVisibility(View.GONE)).start();
                 }
             } else {
                 p.setVisibility(show ? View.VISIBLE : View.GONE);
                 p.setAlpha(show ? 1f : 0f);
+                p.setScaleX(1f);
+                p.setScaleY(1f);
             }
         }
 
@@ -1440,6 +1539,9 @@ public final class MainActivity extends Activity {
     private void updateGreeting() {
         if (homeGreeting != null) {
             homeGreeting.setText(ProfileStore.hasDisplayName(this) ? "Hello, " + ProfileStore.displayName(this) + "!" : "Hello!");
+        }
+        if (brandView != null) {
+            brandView.setUserName(ProfileStore.rawDisplayName(this));
         }
     }
 

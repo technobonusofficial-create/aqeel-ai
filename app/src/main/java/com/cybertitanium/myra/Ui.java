@@ -68,17 +68,29 @@ final class Ui {
         return d;
     }
 
-    GradientDrawable glassCard(int radius) {
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{theme.glassTop, theme.glassBottom}
-        );
-        d.setCornerRadius(dp(radius));
-        d.setStroke(Math.max(1, dp(1)), theme.glassBorderTop);
-        return d;
+    /** Layered translucent liquid-glass drawable with top specular refraction highlight and hairline border. */
+    private android.graphics.drawable.Drawable liquidSurface(int topColor, int bottomColor, int radiusDp, int strokeColor) {
+        float r = dp(radiusDp);
+        GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{topColor, bottomColor});
+        base.setCornerRadius(r);
+        base.setStroke(Math.max(1, dp(1)), strokeColor);
+
+        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{theme.highlight, theme.light ? 0x22FFFFFF : 0x0CFFFFFF, 0x00000000});
+        sheen.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+
+        android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{base, sheen});
+        int pad = Math.max(1, dp(1));
+        layers.setLayerInset(1, pad, pad, pad, dp(Math.max(8, radiusDp)));
+        return layers;
     }
 
-    GradientDrawable colorfulGlassCard(int radius, int variant) {
+    android.graphics.drawable.Drawable glassCard(int radius) {
+        return liquidSurface(theme.glassTop, theme.glassBottom, radius, theme.glassBorderTop);
+    }
+
+    android.graphics.drawable.Drawable colorfulGlassCard(int radius, int variant) {
         int c1, c2;
         switch (Math.abs(variant) % 3) {
             case 1:
@@ -94,20 +106,11 @@ final class Ui {
                 c2 = theme.cardTintA2;
                 break;
         }
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
-        d.setCornerRadius(dp(radius));
-        d.setStroke(Math.max(1, dp(1)), theme.glassBorderTop);
-        return d;
+        return liquidSurface(c1, c2, radius, theme.border);
     }
 
-    GradientDrawable glassDetailRow(int radius) {
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{theme.rowGlassTop, theme.rowGlassBottom}
-        );
-        d.setCornerRadius(dp(radius));
-        d.setStroke(Math.max(1, dp(1)), theme.rowGlassBorder);
-        return d;
+    android.graphics.drawable.Drawable glassDetailRow(int radius) {
+        return liquidSurface(theme.rowGlassTop, theme.rowGlassBottom, radius, theme.rowGlassBorder);
     }
 
     /** Primary high-contrast Save / Apply button distinct from glass cards and secondary pills. */
@@ -189,7 +192,7 @@ final class Ui {
                 labelTv.setText(overrideText != null ? overrideText : "Saved");
                 setAlpha(1f);
             } else if (next == VisualState.ERROR) {
-                GradientDrawable bg = ui.shape(0x44FF3B30, 16, theme.accentRed);
+                GradientDrawable bg = ui.shape(ui.theme.light ? 0x24B82520 : 0x38B82520, 16, ui.theme.error);
                 setBackground(bg);
                 icon.setType("save");
                 icon.setTint(theme.textPrimary);
@@ -209,34 +212,29 @@ final class Ui {
         }
     }
 
-    GradientDrawable glassActivePill(int radius) {
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{theme.glassActive, theme.glassBottom}
-        );
-        d.setCornerRadius(dp(radius));
-        d.setStroke(Math.max(1, dp(1)), theme.glassBorderTop);
-        return d;
+    android.graphics.drawable.Drawable glassActivePill(int radius) {
+        return liquidSurface(theme.glassActive, theme.glassBottom, radius, theme.primaryAccent);
     }
 
-    GradientDrawable glassComposer(int radius) {
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{theme.composerTop, theme.composerBottom}
-        );
-        d.setCornerRadius(dp(radius));
-        d.setStroke(Math.max(1, dp(1)), theme.glassBorderTop);
-        return d;
+    android.graphics.drawable.Drawable glassComposer(int radius) {
+        return liquidSurface(theme.composerTop, theme.composerBottom, radius, theme.border);
     }
 
-    GradientDrawable glassNav(int radius) {
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{theme.navTop, theme.navBottom}
-        );
-        d.setCornerRadius(dp(radius));
-        d.setStroke(Math.max(1, dp(1)), theme.glassBorderTop);
-        return d;
+    android.graphics.drawable.Drawable glassNav(int radius) {
+        return liquidSurface(theme.navTop, theme.navBottom, radius, theme.border);
+    }
+
+    static void attachPressEffect(View view, boolean motionEnabled) {
+        if (!motionEnabled || view == null) return;
+        view.setOnTouchListener((v, event) -> {
+            int a = event.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(0.975f).scaleY(0.975f).setDuration(150).start();
+            } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(190).start();
+            }
+            return false;
+        });
     }
 
     LinearLayout vertical() {
@@ -262,11 +260,11 @@ final class Ui {
     }
 
     TextView pill(String s, Runnable action) {
-        TextView t = text(s, 13, theme.textPrimary);
+        TextView t = text(s, 13.5f, theme.textPrimary);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(14), dp(12), dp(14), dp(12));
-        t.setMinimumHeight(dp(44));
-        t.setBackground(glassCard(16));
+        t.setMinimumHeight(dp(48));
+        t.setBackground(glassDetailRow(14));
         t.setClickable(true);
         t.setFocusable(true);
         t.setOnClickListener(v -> action.run());
@@ -348,23 +346,18 @@ final class Ui {
             canvas.drawRect(0, 0, w, h, p);
             p.setShader(null);
 
-            // Subtle screen-edge iridescent aura while Listening (frames 00:07-00:12)
+            // Restrained liquid-glass perimeter focus ring while Listening (palette-matched, zero neon/pink)
             if (glowWeight > 0.02f) {
-                float pulse = motion ? (0.85f + 0.15f * (float) Math.sin(now / 420.0)) : 0.9f;
-                int alpha = Math.round(glowWeight * pulse * 170);
+                float pulse = motion ? (0.86f + 0.14f * (float) Math.sin(now / 450.0)) : 0.9f;
+                int alpha = Math.round(glowWeight * pulse * (tokens.light ? 95 : 135));
                 edgePaint.setStyle(Paint.Style.STROKE);
-                float stroke = Math.max(10f, Math.min(w, h) * 0.032f);
+                float stroke = Math.max(8f, Math.min(w, h) * 0.022f);
                 edgePaint.setStrokeWidth(stroke);
-                edgePaint.setMaskFilter(new BlurMaskFilter(stroke * 0.9f, BlurMaskFilter.Blur.NORMAL));
-                edgePaint.setShader(new SweepGradient(w * 0.5f, h * 0.5f,
-                        new int[]{
-                                Color.argb(alpha, 0, 229, 255),
-                                Color.argb(alpha, 255, 45, 145),
-                                Color.argb(alpha, 255, 178, 56),
-                                Color.argb(alpha, 118, 72, 255),
-                                Color.argb(alpha, 0, 229, 255)
-                        }, null));
-                canvas.drawRoundRect(new RectF(2, 2, w - 2, h - 2), 48f, 48f, edgePaint);
+                edgePaint.setMaskFilter(new BlurMaskFilter(stroke * 0.75f, BlurMaskFilter.Blur.NORMAL));
+                int c1 = ThemeTokens.withAlpha(tokens.primaryAccent, alpha);
+                int c2 = ThemeTokens.withAlpha(tokens.secondaryAccent, alpha);
+                edgePaint.setShader(new SweepGradient(w * 0.5f, h * 0.5f, new int[]{c1, c2, c1}, null));
+                canvas.drawRoundRect(new RectF(2, 2, w - 2, h - 2), 44f, 44f, edgePaint);
                 edgePaint.setShader(null);
                 edgePaint.setMaskFilter(null);
             }
@@ -375,12 +368,13 @@ final class Ui {
         }
     }
 
-    /** Polished custom AQEEL AI emblem logo + wordmark, legible at small sizes. */
+    /** Compact liquid-glass AQEEL header title + coordinated crest + stylish optional user badge. */
     static final class AqeelBrandView extends View {
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint orbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint crestPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private ThemeTokens theme;
+        private String userBadge = "";
 
         AqeelBrandView(Context c, ThemeTokens theme) {
             super(c);
@@ -393,6 +387,14 @@ final class Ui {
             invalidate();
         }
 
+        void setUserName(String name) {
+            String clean = name == null ? "" : name.trim();
+            if (!clean.equals(this.userBadge)) {
+                this.userBadge = clean;
+                invalidate();
+            }
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             float h = getHeight();
@@ -400,63 +402,68 @@ final class Ui {
             float cy = h * 0.5f;
             float d = getResources().getDisplayMetrics().density;
 
-            // Circular orb-emblem badge on the left
-            float r = 13.5f * d;
-            float cx = r + 1 * d;
-            orbPaint.setStyle(Paint.Style.FILL);
-            orbPaint.setShader(new RadialGradient(cx - r * 0.2f, cy - r * 0.2f, r * 1.15f,
-                    new int[]{0xFF1A2542, 0xFF0A0F1F, 0xFF040710}, null, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, r, orbPaint);
-            orbPaint.setShader(null);
+            // Frosted liquid-glass crest badge synced to active theme palette (no pink/neon)
+            float r = 13f * d;
+            float cx = r + 2 * d;
+            crestPaint.setStyle(Paint.Style.FILL);
+            crestPaint.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r,
+                    new int[]{theme.primaryAccent, theme.secondaryAccent}, null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, r, crestPaint);
+            crestPaint.setShader(null);
 
-            // Luminous cyan-magenta-red gradient ring around emblem
-            orbPaint.setStyle(Paint.Style.STROKE);
-            orbPaint.setStrokeWidth(1.6f * d);
-            orbPaint.setShader(new SweepGradient(cx, cy,
-                    new int[]{0xFF00E5FF, 0xFF7B5CFF, 0xFFFF2E93, 0xFFFF3B30, 0xFF00E5FF}, null));
-            canvas.drawCircle(cx, cy, r, orbPaint);
-            orbPaint.setShader(null);
+            crestPaint.setStyle(Paint.Style.STROKE);
+            crestPaint.setStrokeWidth(1.2f * d);
+            crestPaint.setColor(theme.highlight);
+            canvas.drawCircle(cx, cy, r - 0.6f * d, crestPaint);
 
-            // Crisp stylized white 'A' crest + coral-red dot inside emblem
+            // Stylized white 'A' monogram inside crest
             accentPaint.setStyle(Paint.Style.STROKE);
-            accentPaint.setStrokeWidth(2.1f * d);
+            accentPaint.setStrokeWidth(2.0f * d);
             accentPaint.setStrokeCap(Paint.Cap.ROUND);
             accentPaint.setStrokeJoin(Paint.Join.ROUND);
             accentPaint.setColor(0xFFFFFFFF);
             Path aMark = new Path();
-            aMark.moveTo(cx - 5.5f * d, cy + 5.2f * d);
-            aMark.lineTo(cx, cy - 6.0f * d);
-            aMark.lineTo(cx + 5.5f * d, cy + 5.2f * d);
+            aMark.moveTo(cx - 5.0f * d, cy + 4.8f * d);
+            aMark.lineTo(cx, cy - 5.6f * d);
+            aMark.lineTo(cx + 5.0f * d, cy + 4.8f * d);
             canvas.drawPath(aMark, accentPaint);
+            canvas.drawLine(cx - 3.0f * d, cy + 1.8f * d, cx + 3.0f * d, cy + 1.8f * d, accentPaint);
 
-            accentPaint.setStyle(Paint.Style.FILL);
-            accentPaint.setColor(theme.accentRed);
-            canvas.drawCircle(cx, cy + 2.4f * d, 1.9f * d, accentPaint);
-
-            // Crisp bold AQEEL wordmark + AI pill
+            // Clean AQEEL wordmark (no redundant promotional labels)
             float textStart = cx + r + 9 * d;
             textPaint.setColor(theme.textPrimary);
-            textPaint.setTextSize(18.5f * d);
-            textPaint.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
-            textPaint.setLetterSpacing(0.12f);
+            textPaint.setTextSize(17.5f * d);
+            textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            textPaint.setLetterSpacing(0.11f);
             Paint.FontMetrics fm = textPaint.getFontMetrics();
             float textY = cy - (fm.ascent + fm.descent) * 0.5f;
             canvas.drawText("AQEEL", textStart, textY, textPaint);
 
-            float aqeelWidth = textPaint.measureText("AQEEL");
-            float pillX = textStart + aqeelWidth + 6 * d;
-            float pillW = 22 * d;
-            float pillH = 15 * d;
-            accentPaint.setColor(theme.accentRed);
-            canvas.drawRoundRect(new RectF(pillX, cy - pillH * 0.5f, pillX + pillW, cy + pillH * 0.5f), 5 * d, 5 * d, accentPaint);
-
-            textPaint.setColor(0xFFFFFFFF);
-            textPaint.setTextSize(10f * d);
-            textPaint.setLetterSpacing(0.08f);
-            textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            Paint.FontMetrics fm2 = textPaint.getFontMetrics();
-            float aiW = textPaint.measureText("AI");
-            canvas.drawText("AI", pillX + (pillW - aiW) * 0.5f, cy - (fm2.ascent + fm2.descent) * 0.5f, textPaint);
+            if (!userBadge.isEmpty() && getWidth() > textStart + 130 * d) {
+                float aqeelWidth = textPaint.measureText("AQEEL");
+                float pillX = textStart + aqeelWidth + 9 * d;
+                textPaint.setTextSize(11.5f * d);
+                textPaint.setLetterSpacing(0.02f);
+                textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                String trimmed = userBadge.length() > 14 ? userBadge.substring(0, 13) + "…" : userBadge;
+                float uW = textPaint.measureText(trimmed);
+                float maxAvail = getWidth() - pillX - 18 * d;
+                if (uW <= maxAvail && maxAvail > 24 * d) {
+                    float pillW = uW + 14 * d;
+                    float pillH = 20 * d;
+                    accentPaint.setStyle(Paint.Style.FILL);
+                    accentPaint.setColor(theme.tint);
+                    RectF rf = new RectF(pillX, cy - pillH * 0.5f, pillX + pillW, cy + pillH * 0.5f);
+                    canvas.drawRoundRect(rf, 10 * d, 10 * d, accentPaint);
+                    accentPaint.setStyle(Paint.Style.STROKE);
+                    accentPaint.setStrokeWidth(1f * d);
+                    accentPaint.setColor(theme.border);
+                    canvas.drawRoundRect(rf, 10 * d, 10 * d, accentPaint);
+                    textPaint.setColor(theme.textSecondary);
+                    Paint.FontMetrics fm2 = textPaint.getFontMetrics();
+                    canvas.drawText(trimmed, pillX + 7 * d, cy - (fm2.ascent + fm2.descent) * 0.5f, textPaint);
+                }
+            }
         }
     }
 
@@ -518,7 +525,7 @@ final class Ui {
 
             float pad = h * 0.10f;
             float radius = h * 0.5f;
-            int trackColor = blendColor(theme.switchOff, theme.accentRed, thumbPos);
+            int trackColor = blendColor(theme.switchOff, theme.primaryAccent, thumbPos);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(trackColor);
             canvas.drawRoundRect(new RectF(0, 0, w, h), radius, radius, paint);
@@ -526,7 +533,7 @@ final class Ui {
             // Subtle outline
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1.5f);
-            paint.setColor(checked ? 0x44FFFFFF : theme.glassBorderBottom);
+            paint.setColor(checked ? theme.highlight : theme.border);
             canvas.drawRoundRect(new RectF(1, 1, w - 1, h - 1), radius, radius, paint);
 
             // White circular thumb
@@ -794,6 +801,10 @@ final class Ui {
                     c.drawLine(x - s * 0.08f, y + s * 0.30f, x + s * 0.36f, y - s * 0.24f, p);
                     break;
                 }
+                case "search":
+                    c.drawCircle(x - s * 0.10f, y - s * 0.10f, s * 0.28f, p);
+                    c.drawLine(x + s * 0.10f, y + s * 0.10f, x + s * 0.38f, y + s * 0.38f, p);
+                    break;
                 case "settings":
                     c.drawCircle(x, y, s * 0.28f, p);
                     for (int k = 0; k < 8; k++) {

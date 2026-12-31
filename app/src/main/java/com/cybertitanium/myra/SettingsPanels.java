@@ -28,7 +28,7 @@ import java.util.*;
  */
 final class SettingsPanels {
     static final int HUB = 0, VOICE = 1, API = 2, WAKE = 3, PHONE = 4, AUTO = 5,
-            PRIVACY = 6, APPEAR = 7, ABOUT = 8, ADVANCED = 9, LEGAL = 10, PROFILE = 11;
+            PRIVACY = 6, APPEAR = 7, ABOUT = 8, ADVANCED = 9, LEGAL = 10, PROFILE = 11, THEMES = 12;
 
     interface Host {
         void onThemeChanged();
@@ -148,7 +148,7 @@ final class SettingsPanels {
             boolean ready = WakeModel.ready(activity), running = WakeModel.installing();
             String st = WakeModel.status(activity);
             wakeStatusTv.setText(st);
-            wakeStatusTv.setTextColor(ready ? t.accentGreen : st.startsWith("Install failed") ? 0xFFFFB4A5 : t.accentBlue);
+            wakeStatusTv.setTextColor(ready ? t.accentGreen : st.startsWith("Install failed") ? t.error : t.accentBlue);
             wakeBtnTv.setText(ready ? "Verify installed offline model" : running ? "Installing… tap for status" : "Install / retry offline wake model");
             wakeBar.setIndeterminate(running && !st.matches(".*[0-9]+%.*"));
             int n = ready ? 100 : 0;
@@ -217,6 +217,7 @@ final class SettingsPanels {
             case AUTO: renderAutomation(); break;
             case PRIVACY: renderPrivacy(); break;
             case APPEAR: renderAppearance(); break;
+            case THEMES: renderThemes(); break;
             case ABOUT: renderAbout(); break;
             case ADVANCED: renderAdvanced(); break;
             case LEGAL: renderLegal(); break;
@@ -292,7 +293,7 @@ final class SettingsPanels {
         hubRow(hubBox, "shield", "Phone Control", phoneSub, PHONE, false);
         hubRow(hubBox, "bolt", "Automation", autoSub, AUTO, false);
         hubRow(hubBox, "lock", "Privacy & Memory", "Memory, identity bio & data controls", PRIVACY, false);
-        hubRow(hubBox, "palette", "Appearance", prefs.get("ui_theme", ThemeTokens.DUSK) + " · " + prefs.get("orb_style", "Aura") + " orb", APPEAR, false);
+        hubRow(hubBox, "palette", "Appearance & Themes", ui.theme.name + " · " + prefs.get("orb_style", "Aura") + " orb", APPEAR, false);
         hubRow(hubBox, "cpu", "Advanced", "Diagnostics, live state & control check", ADVANCED, false);
         hubRow(hubBox, "info", "About", "Mohammad Akil Akhtar · AQEEL AI", ABOUT, true);
 
@@ -424,7 +425,7 @@ final class SettingsPanels {
             String clean = ProfileStore.sanitizeName(nameEt.getText().toString(), 40);
             if (clean.isEmpty()) {
                 statusTv.setText("Enter a valid name before saving.");
-                statusTv.setTextColor(0xFFFFB4A5);
+                statusTv.setTextColor(t.error);
                 return;
             }
             saving[0] = true;
@@ -442,7 +443,7 @@ final class SettingsPanels {
                 handler.postDelayed(syncState, 1600);
             } else {
                 statusTv.setText("Could not save profile to storage. Tap Retry.");
-                statusTv.setTextColor(0xFFFFB4A5);
+                statusTv.setTextColor(t.error);
                 saveBtn[0].setVisualState(Ui.SaveButton.VisualState.ERROR, "Retry Save Profile");
             }
         });
@@ -529,7 +530,7 @@ final class SettingsPanels {
         subHeader("Appearance");
         ThemeTokens t = ui.theme;
 
-        // Live circular orb preview (transparent container, zero square edge)
+        // Live circular orb preview (do not modify OrbView itself)
         LinearLayout previewBox = ui.vertical();
         previewBox.setGravity(Gravity.CENTER);
         previewBox.setClipChildren(false);
@@ -539,32 +540,16 @@ final class SettingsPanels {
         root.addView(previewBox, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 8);
 
-        LinearLayout themesCard = card("Themes", "Applies immediately across the entire interface.", 1);
-        LinearLayout tBox = detailRowBox();
-        String activeTheme = prefs.get("ui_theme", ThemeTokens.DUSK);
-        String[] themeNames = {ThemeTokens.DUSK, ThemeTokens.PEARL, ThemeTokens.CRIMSON};
-        int[][] previews = {{0xFF152238, 0xFFB88864}, {0xFFE4ECF7, 0xFFF3E2D4}, {0xFF3A0D19, 0xFF9C202F}};
-        for (int i = 0; i < themeNames.length; i++) {
-            final String name = themeNames[i];
-            boolean sel = name.equalsIgnoreCase(activeTheme);
-            TextView chip = ui.text(name, 14, i == 1 ? 0xFF141D2E : 0xFFFFFFFF);
-            chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            chip.setGravity(Gravity.CENTER);
-            chip.setMinimumHeight(dp(44));
-            chip.setPadding(dp(10), dp(10), dp(10), dp(10));
-            GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, previews[i]);
-            bg.setCornerRadius(dp(14));
-            bg.setStroke(dp(sel ? 2 : 1), sel ? 0xFFFFFFFF : 0x55FFFFFF);
-            chip.setBackground(bg);
-            chip.setOnClickListener(v -> {
-                prefs.set("ui_theme", name);
+        LinearLayout themesCard = card("Liquid Glass Themes (20)", "Active theme: " + t.name + " · Tap below to preview and choose from 20 palettes.", 1);
+        themesCard.addView(buildThemePreviewTile(t, true, () -> open(THEMES)));
+        ui.gap(themesCard, 8);
+        rowAction(themesCard, "Browse All 20 Themes ›", () -> open(THEMES));
+        if (!ThemeTokens.DEFAULT_THEME.equals(t.name)) {
+            rowAction(themesCard, "Reset to Default (" + ThemeTokens.DEFAULT_THEME + ")", () -> {
+                prefs.setCommit("ui_theme", ThemeTokens.DEFAULT_THEME);
                 host.onThemeChanged();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            if (i > 0) lp.leftMargin = dp(8);
-            tBox.addView(chip, lp);
         }
-        themesCard.addView(tBox);
 
         LinearLayout orbCard = card("Orb Style & Size", "Style and size update live.", 0);
         String activeOrb = prefs.get("orb_style", "Aura");
@@ -763,7 +748,7 @@ final class SettingsPanels {
             boolean changed = !k.equals(savedKeyRef[0]) || !lm.equals(savedLiveRef[0]) || !tm.equals(savedTextRef[0]);
             if (!validModels) {
                 apiResultTv.setText("Model names must be 3–100 valid characters (letters, digits, '.', '_', '-').");
-                apiResultTv.setTextColor(0xFFFFB4A5);
+                apiResultTv.setTextColor(t.error);
                 saveApiBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
             } else if (!changed) {
                 saveApiBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
@@ -781,7 +766,7 @@ final class SettingsPanels {
             String tm = textModelEt.getText().toString().trim().replaceFirst("^models/", "");
             if (!lm.matches("[a-zA-Z0-9._-]{3,100}") || !tm.matches("[a-zA-Z0-9._-]{3,100}")) {
                 apiResultTv.setText("Invalid Live or Text model name.");
-                apiResultTv.setTextColor(0xFFFFB4A5);
+                apiResultTv.setTextColor(t.error);
                 saveApiBtn[0].setVisualState(Ui.SaveButton.VisualState.ERROR, "Fix Model Name");
                 return;
             }
@@ -805,13 +790,13 @@ final class SettingsPanels {
                     handler.postDelayed(syncApi, 1600);
                 } else {
                     apiResultTv.setText("Failed writing settings. Tap Retry.");
-                    apiResultTv.setTextColor(0xFFFFB4A5);
+                    apiResultTv.setTextColor(t.error);
                     saveApiBtn[0].setVisualState(Ui.SaveButton.VisualState.ERROR, "Retry Save AI & API");
                 }
             } catch (Exception e) {
                 savingApi[0] = false;
                 apiResultTv.setText("Keystore encryption failed: " + e.getClass().getSimpleName());
-                apiResultTv.setTextColor(0xFFFFB4A5);
+                apiResultTv.setTextColor(t.error);
                 saveApiBtn[0].setVisualState(Ui.SaveButton.VisualState.ERROR, "Retry Save AI & API");
             }
         });
@@ -903,7 +888,7 @@ final class SettingsPanels {
             String cur = ProfileStore.sanitizeName(asstEt.getText().toString(), 30);
             if (cur.length() < 2) {
                 asstStatus.setText("Enter at least 2 characters for Assistant Name.");
-                asstStatus.setTextColor(0xFFFFB4A5);
+                asstStatus.setTextColor(t.error);
                 saveAsstBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
             } else if (cur.equals(savedAsstRef[0])) {
                 saveAsstBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
@@ -931,7 +916,7 @@ final class SettingsPanels {
                 handler.postDelayed(syncAsst, 1600);
             } else {
                 asstStatus.setText("Failed saving Assistant Name. Tap Retry.");
-                asstStatus.setTextColor(0xFFFFB4A5);
+                asstStatus.setTextColor(t.error);
                 saveAsstBtn[0].setVisualState(Ui.SaveButton.VisualState.ERROR, "Retry Save Assistant Name");
             }
         });
@@ -962,7 +947,7 @@ final class SettingsPanels {
         TextView wakeValidTv = statusLine(cfg.unsupportedWords.isEmpty()
                 ? "Supported English phrase active. Old phrase is disabled unless enabled below."
                 : "⚠ Active phrase contains words missing from English Vosk dictionary: " + cfg.unsupportedWords,
-                cfg.unsupportedWords.isEmpty() ? t.textSecondary : 0xFFFFB4A5);
+                cfg.unsupportedWords.isEmpty() ? t.textSecondary : t.error);
         customCard.addView(wakeValidTv);
         ui.gap(customCard, 8);
 
@@ -975,7 +960,7 @@ final class SettingsPanels {
             boolean unchanged = val.normalized.equals(savedPhraseRef[0]);
             if (!val.valid) {
                 wakeValidTv.setText("⚠ " + val.error);
-                wakeValidTv.setTextColor(0xFFFFB4A5);
+                wakeValidTv.setTextColor(t.error);
                 saveWakeBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
             } else if (unchanged) {
                 wakeValidTv.setText("Active phrase saved: “" + savedPhraseRef[0] + "”");
@@ -993,7 +978,7 @@ final class SettingsPanels {
             WakeWords.Validation val = WakeWords.validateInput(activity, phraseEt.getText().toString());
             if (!val.valid) {
                 wakeValidTv.setText("⚠ " + val.error);
-                wakeValidTv.setTextColor(0xFFFFB4A5);
+                wakeValidTv.setTextColor(t.error);
                 saveWakeBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
                 return;
             }
@@ -1014,7 +999,7 @@ final class SettingsPanels {
                 handler.postDelayed(syncWake, 1800);
             } else {
                 wakeValidTv.setText("Could not save wake phrase. Tap Retry.");
-                wakeValidTv.setTextColor(0xFFFFB4A5);
+                wakeValidTv.setTextColor(t.error);
                 saveWakeBtn[0].setVisualState(Ui.SaveButton.VisualState.ERROR, "Retry Save Wake Word");
             }
         });
@@ -1109,7 +1094,7 @@ final class SettingsPanels {
             try { val = Integer.parseInt(raw); } catch (Exception ignored) {}
             if (val < 5 || val > 60) {
                 minStatus.setText("Enter a whole number between 5 and 60.");
-                minStatus.setTextColor(0xFFFFB4A5);
+                minStatus.setTextColor(t.error);
                 saveMinBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
             } else if (String.valueOf(val).equals(savedMinRef[0])) {
                 minStatus.setText("Current check-in interval: " + savedMinRef[0] + " min.");
@@ -1138,7 +1123,7 @@ final class SettingsPanels {
                 }
             } catch (Exception e) {
                 minStatus.setText("Enter 5–60 minutes.");
-                minStatus.setTextColor(0xFFFFB4A5);
+                minStatus.setTextColor(t.error);
             }
         });
         watchText(minEt, syncMin);
@@ -1258,7 +1243,7 @@ final class SettingsPanels {
             boolean changed = !r.equals(savedReplyRef[0]) || !a.equals(savedAllowRef[0]);
             if (r.isEmpty()) {
                 busySaveStatus.setText("Busy reply draft cannot be empty.");
-                busySaveStatus.setTextColor(0xFFFFB4A5);
+                busySaveStatus.setTextColor(t.error);
                 saveBusyBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
             } else if (!changed) {
                 saveBusyBtn[0].setVisualState(Ui.SaveButton.VisualState.DISABLED, null);
@@ -1789,12 +1774,113 @@ final class SettingsPanels {
         ui.gap(p, 8);
     }
 
+    // ---- 12. DEDICATED THEMES CATALOG (20 LIQUID GLASS PALETTES) ----
+    private void renderThemes() {
+        subHeader("Themes");
+        ThemeTokens t = ui.theme;
+
+        LinearLayout headerCard = card("Liquid Glass Palette (" + ThemeTokens.ALL.length + ")",
+                "Active: " + t.name + " (" + (t.light ? "Light" : "Dark") + "). Selections apply across every screen and persist after restart.", 1);
+        if (!ThemeTokens.DEFAULT_THEME.equals(t.name)) {
+            rowAction(headerCard, "Reset to Default Theme (" + ThemeTokens.DEFAULT_THEME + ")", () -> showThemedConfirm(
+                    "Reset theme to default?",
+                    "Restores the default light-first " + ThemeTokens.DEFAULT_THEME + " liquid-glass palette.",
+                    "Reset Theme", "Cancel", () -> {
+                        prefs.setCommit("ui_theme", ThemeTokens.DEFAULT_THEME);
+                        host.onThemeChanged();
+                    }));
+        }
+
+        float dpWidth = activity.getResources().getDisplayMetrics().widthPixels / activity.getResources().getDisplayMetrics().density;
+        int cols = dpWidth < 300 ? 1 : 2;
+        for (int i = 0; i < ThemeTokens.ALL.length; i += cols) {
+            LinearLayout row = ui.row();
+            for (int c = 0; c < cols && (i + c) < ThemeTokens.ALL.length; c++) {
+                final ThemeTokens item = ThemeTokens.ALL[i + c];
+                boolean isSel = item.name.equals(t.name);
+                View tile = buildThemePreviewTile(item, isSel, () -> {
+                    prefs.setCommit("ui_theme", item.name);
+                    host.onThemeChanged();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (c > 0) lp.leftMargin = dp(8);
+                row.addView(tile, lp);
+            }
+            if (cols == 2 && i + 1 >= ThemeTokens.ALL.length) {
+                row.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+            root.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            ui.gap(root, 8);
+        }
+    }
+
+    private LinearLayout buildThemePreviewTile(ThemeTokens item, boolean active, Runnable onPick) {
+        LinearLayout tile = ui.vertical();
+        tile.setPadding(dp(10), dp(10), dp(10), dp(10));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{item.background, item.bgMid, item.bgBottom});
+        bg.setCornerRadius(dp(18));
+        bg.setStroke(dp(active ? 2 : 1), active ? item.primaryAccent : item.border);
+        tile.setBackground(bg);
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        tile.setContentDescription(item.name + " theme" + (active ? " selected" : ""));
+        tile.setOnClickListener(v -> onPick.run());
+        Ui.attachPressEffect(tile, prefs.flag("motion_enabled"));
+
+        LinearLayout miniCard = ui.vertical();
+        miniCard.setPadding(dp(8), dp(7), dp(8), dp(7));
+        GradientDrawable cardBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{item.glassTop, item.glassBottom});
+        cardBg.setCornerRadius(dp(12));
+        cardBg.setStroke(Math.max(1, dp(1)), item.glassBorderTop);
+        miniCard.setBackground(cardBg);
+
+        TextView nameTv = ui.text(item.name, 13, item.textPrimary);
+        nameTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        nameTv.setMaxLines(1);
+        nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        miniCard.addView(nameTv);
+        ui.gap(miniCard, 4);
+
+        LinearLayout swatches = ui.row();
+        TextView btnSwatch = ui.text(active ? "Active" : (item.light ? "Light" : "Dark"), 10, item.saveText);
+        btnSwatch.setPadding(dp(8), dp(3), dp(8), dp(3));
+        GradientDrawable btnBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{item.saveGradStart, item.saveGradEnd});
+        btnBg.setCornerRadius(dp(8));
+        btnSwatch.setBackground(btnBg);
+        swatches.addView(btnSwatch);
+
+        View sp = new View(activity);
+        swatches.addView(sp, new LinearLayout.LayoutParams(dp(6), 1));
+
+        View dot = new View(activity);
+        GradientDrawable dotBg = new GradientDrawable();
+        dotBg.setShape(GradientDrawable.OVAL);
+        dotBg.setColor(item.secondaryAccent);
+        dotBg.setStroke(Math.max(1, dp(1)), item.highlight);
+        dot.setBackground(dotBg);
+        swatches.addView(dot, new LinearLayout.LayoutParams(dp(14), dp(14)));
+
+        View sp2 = new View(activity);
+        swatches.addView(sp2, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        TextView aaTv = ui.text("Aa", 11.5f, item.textSecondary);
+        aaTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        swatches.addView(aaTv);
+
+        miniCard.addView(swatches);
+        tile.addView(miniCard, new LinearLayout.LayoutParams(-1, -2));
+        return tile;
+    }
+
     private SeekBar slider(int min, int max, int cur) {
         SeekBar sb = new SeekBar(activity);
         sb.setMax(max - min);
         sb.setProgress(cur);
-        sb.setProgressTintList(ColorStateList.valueOf(ui.theme.accentRed));
-        sb.setThumbTintList(ColorStateList.valueOf(ui.theme.accentRed));
+        sb.setProgressTintList(ColorStateList.valueOf(ui.theme.primaryAccent));
+        sb.setThumbTintList(ColorStateList.valueOf(ui.theme.primaryAccent));
         sb.setProgressBackgroundTintList(ColorStateList.valueOf(ui.theme.switchOff));
         return sb;
     }

@@ -27,20 +27,21 @@ public final class SettingsActivity extends Activity {
     final int PERMISSIONS=20,CONTACT_CALL=21;
     @Override public void onCreate(Bundle b){
         super.onCreate(b);ui=new Ui(this);prefs=new Prefs(this);AutomationState.initialize(this);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        getWindow().setStatusBarColor(0xFF060A12);getWindow().setNavigationBarColor(0xFF0B1423);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        Ui.applyEdgeToEdge(this,ui.theme);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         // Do not stream microphone or screen while editing credentials.
         MyraService service=MyraService.instance;if(service!=null)service.stopAll();
         build();
     }
     int dp(int n){return ui.dp(n);}
     void build(){
-        LinearLayout page=ui.vertical();page.setBackground(ui.gradient(new int[]{0xFF050912,0xFF0B1628,0xFF101D34},0,0));page.setPadding(dp(18),dp(12),dp(18),dp(12));setContentView(page);
-        if(Build.VERSION.SDK_INT>=35)page.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets b=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()),ime=insets.getInsets(WindowInsets.Type.ime());v.setPadding(dp(18)+b.left,dp(12)+b.top,dp(18)+b.right,dp(12)+Math.max(b.bottom,ime.bottom));return insets;});
-        LinearLayout top=ui.row();Ui.Icon back=ui.glyph("back",()->finish());back.setBackground(ui.shape(0xFF101C2D,20,0xFF243957));top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(42)));
-        LinearLayout name=ui.vertical();name.setPadding(dp(13),0,0,0);TextView tit=ui.text("AQEEL Settings",23,Ui.WHITE);tit.setTypeface(Typeface.create("sans-serif-medium",0));name.addView(tit);ui.gap(name,3);name.addView(ui.text("Personalize your assistant",12,Ui.MUTED));top.addView(name,new LinearLayout.LayoutParams(0,-2,1));page.addView(top);ui.gap(page,14);
+        ThemeTokens t=ui.theme;
+        LinearLayout page=ui.vertical();page.setBackground(ui.gradient(new int[]{t.background,t.bgMid,t.bgBottom},0,0));page.setPadding(dp(16),dp(12),dp(16),dp(12));setContentView(page);
+        if(Build.VERSION.SDK_INT>=30)page.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets b=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()),ime=insets.getInsets(WindowInsets.Type.ime());v.setPadding(dp(16)+b.left,dp(12)+b.top,dp(16)+b.right,dp(12)+Math.max(b.bottom,ime.bottom));return insets;});
+        LinearLayout top=ui.row();Ui.Icon back=ui.glyph("back",t.textPrimary,()->finish());back.setBackground(ui.colorfulGlassCard(18,0));top.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout name=ui.vertical();name.setPadding(dp(12),0,0,0);TextView tit=ui.text("AQEEL Settings",22,t.textPrimary);tit.setTypeface(Typeface.create("sans-serif-medium",0));name.addView(tit);ui.gap(name,3);name.addView(ui.text("Personalize your assistant",12,t.textSecondary));top.addView(name,new LinearLayout.LayoutParams(0,-2,1));page.addView(top);ui.gap(page,12);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=ui.vertical();scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
         LinearLayout setup=section(content,"Phone control connection","Required once for scrolling, search and touch in other apps.");
-        controlStatus=ui.text(AutomationState.status(this),13,Ui.BLUE);setup.addView(controlStatus);ui.gap(setup,8);
+        controlStatus=ui.text(AutomationState.status(this),13,t.accentBlue);setup.addView(controlStatus);ui.gap(setup,8);
         setup.addView(ui.pill("Connect Android Accessibility",()->{prefs.set("phone_actions",true);prefs.set("direct_touch",true);if(phone!=null)phone.setChecked(true);if(direct!=null)direct.setChecked(true);new AlertDialog.Builder(this).setTitle("Enable AQEEL Direct Commands").setMessage("Android Accessibility settings-এ AQEEL Direct Commands চালু করুন। শুধু আপনার স্পষ্ট নির্দেশে টাচ/স্ক্রল করা হবে।").setPositiveButton("Open settings",(d,w)->AutomationState.open(this)).setNegativeButton("Cancel",null).show();}));
         setup.addView(ui.pill("Run real control check",()->startActivity(new Intent(this,AutomationTestActivity.class))));
         LinearLayout bg=section(content,"Background access","Opt-in app notifications, Gmail alerts and real queued API projects.");
@@ -105,18 +106,18 @@ public final class SettingsActivity extends Activity {
         personality.addView(ui.text("Proactive voice: use the unlock greeting and check-in controls above.",12,Ui.MUTED));
         TextView p=ui.text("Camera and screen sharing require your explicit permission. Secure Android screens remain protected. API keys are stored using Android Keystore. Free usage limits and device background restrictions apply.",12,Ui.MUTED);p.setLineSpacing(dp(3),1);personality.addView(p);
         ui.gap(content,12);
-        TextView save=ui.text("Save & activate AQEEL AI",16,0xFF06152B);save.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));save.setGravity(Gravity.CENTER);save.setBackground(ui.gradient(new int[]{0xFFB4E7FF,0xFF6BC4FF},22,0xFFA5DFFF));save.setOnClickListener(v->save());save.setClickable(true);ui.gap(page,10);page.addView(save,new LinearLayout.LayoutParams(-1,dp(53)));
+        TextView save=ui.text("Save & activate AQEEL AI",15,ui.theme.saveText);save.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));save.setGravity(Gravity.CENTER);save.setBackground(ui.gradient(new int[]{ui.theme.saveGradStart,ui.theme.saveGradEnd},18,ui.theme.border));save.setOnClickListener(v->save());save.setClickable(true);ui.gap(page,10);page.addView(save,new LinearLayout.LayoutParams(-1,dp(52)));
         page.setFocusableInTouchMode(true);page.requestFocus();
     }
     LinearLayout section(LinearLayout parent,String title,String desc){
-        LinearLayout l=ui.vertical();l.setPadding(dp(16),dp(16),dp(16),dp(16));l.setBackground(ui.gradient(new int[]{0xF3152236,0xEF0E192B},22,0xFF263C57));parent.addView(l,new LinearLayout.LayoutParams(-1,-2));ui.gap(parent,13);
-        TextView h=ui.text(title,18,Ui.WHITE);h.setTypeface(Typeface.create("sans-serif-medium",0));l.addView(h);ui.gap(l,5);TextView hint=ui.text(desc,12,Ui.MUTED);hint.setLineSpacing(dp(2),1);l.addView(hint);ui.gap(l,16);return l;
+        ThemeTokens t=ui.theme;LinearLayout l=ui.vertical();l.setPadding(dp(14),dp(14),dp(14),dp(14));l.setBackground(ui.colorfulGlassCard(20,0));parent.addView(l,new LinearLayout.LayoutParams(-1,-2));ui.gap(parent,12);
+        TextView h=ui.text(title,17,t.textPrimary);h.setTypeface(Typeface.create("sans-serif-medium",0));l.addView(h);ui.gap(l,4);TextView hint=ui.text(desc,12,t.textSecondary);hint.setLineSpacing(dp(2),1);l.addView(hint);ui.gap(l,12);return l;
     }
     EditText field(LinearLayout p,String label,String val,String hint,boolean secret){
-        TextView title=ui.text(label,10,0xFF9AB1CE);title.setLetterSpacing(.08f);p.addView(title);ui.gap(p,6);EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(14);e.setTextColor(Ui.WHITE);e.setHintTextColor(0xFF60738E);e.setHint(hint);e.setPadding(dp(13),dp(10),dp(13),dp(10));e.setBackground(ui.shape(0xFF080E1C,14,0xFF243955));e.setInputType(secret?InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_CLASS_TEXT);e.setText(val);p.addView(e,new LinearLayout.LayoutParams(-1,-2));ui.gap(p,11);return e;
+        ThemeTokens t=ui.theme;TextView title=ui.text(label,10.5f,t.textMuted);title.setLetterSpacing(.08f);p.addView(title);ui.gap(p,5);EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(14);e.setTextColor(t.textPrimary);e.setHintTextColor(t.textMuted);e.setHint(hint);e.setPadding(dp(12),dp(10),dp(12),dp(10));e.setBackground(ui.glassDetailRow(14));e.setInputType(secret?InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_CLASS_TEXT);e.setText(val);p.addView(e,new LinearLayout.LayoutParams(-1,-2));ui.gap(p,10);return e;
     }
     Switch switcher(LinearLayout p,String title,String desc,String key,boolean def){
-        LinearLayout r=ui.row();LinearLayout text=ui.vertical();TextView t=ui.text(title,14,Ui.WHITE);text.addView(t);ui.gap(text,4);TextView d=ui.text(desc,11,Ui.MUTED);d.setLineSpacing(dp(2),1);text.addView(d);r.addView(text,new LinearLayout.LayoutParams(0,-2,1));Switch s=new Switch(this);s.setChecked(prefs.p.getBoolean(key,def));s.setOnCheckedChangeListener((b,on)->prefs.set(key,on));r.addView(s,new LinearLayout.LayoutParams(dp(55),-2));p.addView(r);ui.gap(p,15);return s;
+        ThemeTokens t=ui.theme;LinearLayout r=ui.row();r.setBackground(ui.glassDetailRow(14));r.setPadding(dp(12),ui.dp(8),ui.dp(10),ui.dp(8));LinearLayout text=ui.vertical();TextView tv=ui.text(title,14,t.textPrimary);text.addView(tv);ui.gap(text,3);TextView d=ui.text(desc,11.5f,t.textMuted);d.setLineSpacing(dp(2),1);text.addView(d);r.addView(text,new LinearLayout.LayoutParams(0,-2,1));Switch s=new Switch(this);s.setChecked(prefs.p.getBoolean(key,def));s.setOnCheckedChangeListener((b,on)->prefs.set(key,on));r.addView(s,new LinearLayout.LayoutParams(dp(55),-2));p.addView(r);ui.gap(p,8);return s;
     }
     void chooseDefault(){
         try{startActivity(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS));}catch(Exception e){try{startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));}catch(Exception e2){startActivity(new Intent(Settings.ACTION_SETTINGS));}}
