@@ -34,6 +34,7 @@ final class SettingsPanels {
         void onTriggersChanged();
         void onChatCleared();
         void onOpenCustomTriggers();
+        void onPickProfilePhoto();
         void onRequestPermissions(String[] perms, int code);
         void onToast(String msg);
     }
@@ -50,9 +51,10 @@ final class SettingsPanels {
 
     // Live references updated on refresh tick
     private OrbView previewOrb;
-    private TextView apiResultTv, wakeStatusTv, wakeBtnTv, controlTv, assistTv, busyTv, ttsLabelTv, diagTv;
+    private TextView apiResultTv, wakeStatusTv, wakeBtnTv, wakeTestTv, shakeStatusTv, controlTv, assistTv, busyTv, ttsLabelTv, diagTv;
     private ProgressBar wakeBar;
     private LiveClient apiProbe;
+    private WakeEngine wakeTestEngine;
     private List<VoiceStudio.TtsVoiceInfo> discoveredTts = new ArrayList<>();
 
     SettingsPanels(Activity activity, Ui ui, Prefs prefs, Host host) {
@@ -91,9 +93,17 @@ final class SettingsPanels {
 
     void destroy() {
         handler.removeCallbacksAndMessages(null);
+        stopWakeTest();
         if (apiProbe != null) {
             apiProbe.close();
             apiProbe = null;
+        }
+    }
+
+    private void stopWakeTest() {
+        if (wakeTestEngine != null) {
+            wakeTestEngine.close();
+            wakeTestEngine = null;
         }
     }
 
@@ -128,6 +138,9 @@ final class SettingsPanels {
         if (busyTv != null) {
             busyTv.setText(BusyMode.summary(activity));
         }
+        if (shakeStatusTv != null) {
+            shakeStatusTv.setText(ShakeTorchService.statusSummary(activity));
+        }
         if (diagTv != null) {
             MyraService svc = MyraService.instance;
             TouchService ts = TouchService.instance;
@@ -148,10 +161,13 @@ final class SettingsPanels {
     void render() {
         if (root == null) return;
         root.removeAllViews();
+        stopWakeTest();
         previewOrb = null;
         apiResultTv = null;
         wakeStatusTv = null;
         wakeBtnTv = null;
+        wakeTestTv = null;
+        shakeStatusTv = null;
         wakeBar = null;
         controlTv = null;
         assistTv = null;
@@ -181,12 +197,64 @@ final class SettingsPanels {
         TextView title = ui.text("Settings", 26, t.textPrimary);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         root.addView(title);
-        ui.gap(root, 4);
-        root.addView(ui.text("Compact control hub · tap a category", 12.5f, t.textSecondary));
+        ui.gap(root, 10);
+
+        // Compact user profile card (Android Photo Picker + editable name + initials fallback)
+        LinearLayout profileCard = ui.row();
+        profileCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        profileCard.setBackground(ui.glassCard(22));
+
+        FrameLayout avatarWrap = new FrameLayout(activity);
+        avatarWrap.setClickable(true);
+        avatarWrap.setFocusable(true);
+        avatarWrap.setContentDescription("Change profile photo");
+        avatarWrap.setOnClickListener(v -> showProfilePhotoMenu());
+
+        android.graphics.Bitmap avatarBmp = ProfileStore.loadAvatar(activity);
+        if (avatarBmp != null) {
+            ImageView iv = new ImageView(activity);
+            iv.setImageBitmap(makeCircularBitmap(avatarBmp));
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            avatarWrap.addView(iv, new FrameLayout.LayoutParams(dp(52), dp(52)));
+        } else {
+            TextView initTv = ui.text(ProfileStore.initials(activity), 18, 0xFFFFFFFF);
+            initTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            initTv.setGravity(Gravity.CENTER);
+            GradientDrawable avBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{0xFF3E64FF, 0xFFFF3B30});
+            avBg.setShape(GradientDrawable.OVAL);
+            avBg.setStroke(dp(1), 0x88FFFFFF);
+            initTv.setBackground(avBg);
+            avatarWrap.addView(initTv, new FrameLayout.LayoutParams(dp(52), dp(52)));
+        }
+        profileCard.addView(avatarWrap, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+        LinearLayout pWords = ui.vertical();
+        pWords.setPadding(dp(12), 0, dp(8), 0);
+        TextView pName = ui.text(ProfileStore.displayName(activity), 16.5f, t.textPrimary);
+        pName.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pName.setMaxLines(1);
+        pName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        pWords.addView(pName);
+        ui.gap(pWords, 3);
+        TextView pSub = ui.text("AQEEL AI Voice Assistant", 12, t.accentBlue);
+        pWords.addView(pSub);
+        profileCard.addView(pWords, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView editProfileBtn = ui.text("Edit", 12, t.textPrimary);
+        editProfileBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+        editProfileBtn.setMinimumHeight(dp(40));
+        editProfileBtn.setGravity(Gravity.CENTER);
+        editProfileBtn.setBackground(ui.glassCard(16));
+        editProfileBtn.setOnClickListener(v -> showProfileEditorDialog());
+        profileCard.addView(editProfileBtn);
+
+        root.addView(profileCard, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 12);
 
         String apiSub = prefs.secret("gemini").isEmpty() ? "No API key · offline commands active" : prefs.get("model", "gemini-live-1") + " · key saved";
-        String wakeSub = (prefs.flag("auto_wake") ? "Armed" : "Off") + " · " + (WakeModel.ready(activity) ? "model ready" : "install model");
+        WakeWords.Config wCfg = WakeWords.buildConfig(activity);
+        String wakeSub = (prefs.flag("auto_wake") ? "On · " : "Off · ") + wCfg.displaySummary();
         String phoneSub = AutomationState.ready(activity) ? "Accessibility connected" : "Permissions & Accessibility";
         String autoSub = (TriggerEngine.activeCount(activity) + CustomTriggerStore.enabledCount(activity)) + " active automations";
 
@@ -199,16 +267,64 @@ final class SettingsPanels {
         hubRow(hubBox, "wave", "Wake Word", wakeSub, WAKE);
         hubRow(hubBox, "shield", "Phone Control", phoneSub, PHONE);
         hubRow(hubBox, "bolt", "Automation", autoSub, AUTO);
-        hubRow(hubBox, "lock", "Privacy & Memory", "Memory, chat history & API key reset", PRIVACY);
+        hubRow(hubBox, "lock", "Privacy & Memory", "Memory, identity bio & data controls", PRIVACY);
         hubRow(hubBox, "palette", "Appearance", prefs.get("ui_theme", ThemeTokens.DUSK) + " · " + prefs.get("orb_style", "Aura") + " orb", APPEAR);
         hubRow(hubBox, "cpu", "Advanced", "Diagnostics, live state & control check", ADVANCED);
         hubRow(hubBox, "info", "About", "Mohammad Akil Akhtar · AQEEL AI", ABOUT);
 
         root.addView(hubBox, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 12);
-        TextView sig = ui.text("Made with passion by Mohammad Akil Akhtar", 11.5f, t.textMuted);
+        TextView sig = ui.text("Developed by Mohammad Akil Akhtar", 11.5f, t.textMuted);
         sig.setGravity(Gravity.CENTER);
         root.addView(sig, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private android.graphics.Bitmap makeCircularBitmap(android.graphics.Bitmap src) {
+        int size = Math.min(src.getWidth(), src.getHeight());
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new android.graphics.BitmapShader(src, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+        c.drawCircle(size / 2f, size / 2f, size / 2f, p);
+        return out;
+    }
+
+    private void showProfilePhotoMenu() {
+        boolean hasPhoto = ProfileStore.hasAvatar(activity);
+        String[] opts = hasPhoto ? new String[]{"Choose photo", "Remove photo"} : new String[]{"Choose photo"};
+        new AlertDialog.Builder(activity)
+                .setTitle("Profile Photo")
+                .setItems(opts, (d, i) -> {
+                    if (i == 0) host.onPickProfilePhoto();
+                    else {
+                        ProfileStore.removeAvatar(activity);
+                        render();
+                        host.onToast("Profile photo removed.");
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showProfileEditorDialog() {
+        LinearLayout box = ui.vertical();
+        box.setPadding(dp(18), dp(10), dp(18), dp(6));
+        EditText nameEt = new EditText(activity);
+        nameEt.setSingleLine(true);
+        nameEt.setHint("Your display name");
+        nameEt.setText(ProfileStore.displayName(activity));
+        box.addView(nameEt);
+
+        new AlertDialog.Builder(activity)
+                .setTitle("Edit Profile")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    ProfileStore.setDisplayName(activity, nameEt.getText().toString());
+                    render();
+                })
+                .setNeutralButton("Change Photo", (d, w) -> host.onPickProfilePhoto())
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void hubRow(LinearLayout parent, String icon, String title, String sub, int target) {
@@ -547,9 +663,77 @@ final class SettingsPanels {
     private void renderWake() {
         subHeader("Wake Word");
         ThemeTokens t = ui.theme;
+        WakeWords.Config cfg = WakeWords.buildConfig(activity);
 
-        LinearLayout wakeCard = card("Hands-free Wake Detection", "Offline Vosk English wake model (~40 MB). Foreground notification stays visible while armed.");
-        toggleRow(wakeCard, "Listen for “Aqeel” / “Hey Aqeel”", "Opt-in local wake word detection", "auto_wake", true, null);
+        LinearLayout customCard = card("Custom Wake Word & Presets",
+                "Uses the offline English Vosk keyword model (~40 MB). Words outside the English dictionary cannot trigger offline.");
+        toggleRow(customCard, "Enable Wake Word Listening", "Opt-in foreground wake detection (visible mic indicator)", "auto_wake", true, null);
+
+        EditText phraseEt = field(customCard, "CUSTOM WAKE PHRASE", cfg.customPhrase, "Hey Akil", false);
+        customCard.addView(ui.pill("Save Wake Phrase", () -> {
+            String raw = phraseEt.getText().toString().trim();
+            if (raw.length() < 2 || raw.length() > 40) {
+                host.onToast("Enter a wake phrase between 2 and 40 characters.");
+                return;
+            }
+            WakeWords.setCustomPhrase(prefs, raw);
+            WakeWords.Config next = WakeWords.buildConfig(activity);
+            if (!next.unsupportedWords.isEmpty()) {
+                host.onToast("Saved. Warning: " + next.unsupportedWords + " not in offline English Vosk dictionary.");
+            } else {
+                host.onToast("Wake phrase saved: " + next.customPhrase);
+            }
+            render();
+        }));
+        ui.gap(customCard, 10);
+
+        if (!cfg.unsupportedWords.isEmpty()) {
+            TextView warn = ui.text("⚠ Not in offline English Vosk model: " + cfg.unsupportedWords + " (may not trigger offline).", 12, 0xFFFFB4A5);
+            customCard.addView(warn);
+            ui.gap(customCard, 8);
+        }
+
+        toggleRow(customCard, "Optional preset: “Hey Baby”", "Off by default; adds “Hey Baby” to local wake grammar", WakeWords.KEY_PRESET_BABY, false, on -> render());
+
+        // Sensitivity chips
+        customCard.addView(ui.text("WAKE SENSITIVITY", 10.5f, t.textMuted));
+        ui.gap(customCard, 6);
+        String curSens = WakeWords.sensitivity(prefs);
+        LinearLayout sRow = ui.row();
+        String[] sensOpts = {"low", "medium", "high"};
+        String[] sensLbls = {"Low (Strict)", "Medium", "High (Fast)"};
+        for (int i = 0; i < sensOpts.length; i++) {
+            final String sVal = sensOpts[i];
+            boolean sel = sVal.equals(curSens);
+            TextView chip = ui.text(sensLbls[i], 12.5f, sel ? t.chipSelectedText : t.textPrimary);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(8), dp(10), dp(8), dp(10));
+            chip.setBackground(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 16, sel ? 0 : t.glassBorderBottom));
+            chip.setOnClickListener(v -> { prefs.set(WakeWords.KEY_SENSITIVITY, sVal); render(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i > 0) lp.leftMargin = dp(6);
+            sRow.addView(chip, lp);
+        }
+        customCard.addView(sRow);
+        ui.gap(customCard, 10);
+
+        wakeTestTv = ui.text("Test mic idle · tap below to preview local wake recognition.", 12, t.textSecondary);
+        customCard.addView(wakeTestTv);
+        ui.gap(customCard, 8);
+
+        LinearLayout testRow = ui.row();
+        TextView startTest = ui.pill("Test / Preview Wake Word", () -> startWakeTest(cfg));
+        TextView stopTest = ui.pill("Stop Test", () -> {
+            stopWakeTest();
+            if (wakeTestTv != null) wakeTestTv.setText("Wake mic test stopped.");
+        });
+        LinearLayout.LayoutParams tr1 = new LinearLayout.LayoutParams(0, -2, 1f); tr1.rightMargin = dp(6);
+        LinearLayout.LayoutParams tr2 = new LinearLayout.LayoutParams(0, -2, 1f); tr2.leftMargin = dp(6);
+        testRow.addView(startTest, tr1);
+        testRow.addView(stopTest, tr2);
+        customCard.addView(testRow);
+
+        LinearLayout wakeCard = card("Proactive & Greeting Options", "Background listening requires visible foreground notification and respects Night silence.");
         toggleRow(wakeCard, "Speak when AQEEL opens", "Auto-start session when visible & permitted", "auto_start", true, null);
         toggleRow(wakeCard, "Greet when unlocked", "Respects Night silence hours", "greet_unlock", true, null);
         toggleRow(wakeCard, "Speak first when armed", "Greets when wake mode starts", "greet_on_arm", true, null);
@@ -567,7 +751,7 @@ final class SettingsPanels {
             } catch (Exception e) { host.onToast("Enter 5–60 minutes."); }
         }));
 
-        LinearLayout modelCard = card("Offline Wake Model (Vosk)", "Unpacked once from bundled assets; no cloud account required.");
+        LinearLayout modelCard = card("Offline Wake Model (Vosk)", "English small model (vosk-model-small-en-us-0.15). Does not support arbitrary non-English offline phrases.");
         wakeStatusTv = ui.text(WakeModel.status(activity), 12.5f, t.accentBlue);
         modelCard.addView(wakeStatusTv);
         ui.gap(modelCard, 8);
@@ -588,6 +772,29 @@ final class SettingsPanels {
             try { activity.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
             catch (Exception e) { activity.startActivity(new Intent(Settings.ACTION_SETTINGS)); }
         }));
+    }
+
+    private void startWakeTest(WakeWords.Config cfg) {
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            host.onRequestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MainActivity.MIC);
+            return;
+        }
+        if (!WakeModel.ready(activity)) {
+            host.onToast("Install the offline wake model below first.");
+            return;
+        }
+        stopWakeTest();
+        if (wakeTestTv != null) wakeTestTv.setText("● Mic active · say “" + cfg.customPhrase + "”…");
+        wakeTestEngine = WakeEngine.startTest(activity, new WakeEngine.TestListener() {
+            @Override public void onHeard(String phrase, boolean matched) {
+                if (wakeTestTv == null) return;
+                wakeTestTv.setText(matched ? "✓ Matched wake word: “" + phrase + "”" : "Heard: “" + phrase + "”");
+            }
+            @Override public void onError(String message) {
+                if (wakeTestTv != null) wakeTestTv.setText(message);
+                stopWakeTest();
+            }
+        });
     }
 
     // ---- 5. PHONE CONTROL ----
@@ -661,12 +868,58 @@ final class SettingsPanels {
     // ---- 6. AUTOMATION ----
     private void renderAutomation() {
         subHeader("Automation");
+        ThemeTokens t = ui.theme;
+
         LinearLayout trigCard = card("Built-in Triggers", "Sensors & microphone triggers run only when explicitly enabled.");
         toggleRow(trigCard, "Clap to wake", "Condition: 2 claps → Action: Open listening", TriggerEngine.KEY_CLAP, true, on -> host.onTriggersChanged());
-        toggleRow(trigCard, "Shake for torch", "Condition: 2 shakes → Action: Toggle flashlight", TriggerEngine.KEY_SHAKE, false, on -> host.onTriggersChanged());
         toggleRow(trigCard, "Night silence", "Condition: 23:00–06:00 → Action: Mute unsolicited voice", TriggerEngine.KEY_NIGHT, true, on -> host.onTriggersChanged());
-
         trigCard.addView(ui.pill("Manage Custom Voice Triggers (" + CustomTriggerStore.list(activity).size() + ")", host::onOpenCustomTriggers));
+
+        LinearLayout shakeCard = card("Shake for Torch (Offline)",
+                "Uses foreground service + accelerometer when enabled. Some devices pause sensors when asleep or under Battery Saver.");
+        toggleRow(shakeCard, "Enable Shake for Torch", "Double-shake toggles flashlight offline", TriggerEngine.KEY_SHAKE, false, on -> {
+            host.onTriggersChanged();
+            refreshLive();
+        });
+        shakeStatusTv = ui.text(ShakeTorchService.statusSummary(activity), 12, t.accentBlue);
+        shakeCard.addView(shakeStatusTv);
+        ui.gap(shakeCard, 8);
+
+        shakeCard.addView(ui.text("SHAKE SENSITIVITY", 10.5f, t.textMuted));
+        ui.gap(shakeCard, 6);
+        String curShake = prefs.get(ShakeTorchService.KEY_SENSITIVITY, "medium");
+        LinearLayout shRow = ui.row();
+        String[] shOpts = {"low", "medium", "high"};
+        String[] shLbls = {"Low", "Medium", "High"};
+        for (int i = 0; i < shOpts.length; i++) {
+            final String v = shOpts[i];
+            boolean sel = v.equals(curShake);
+            TextView chip = ui.text(shLbls[i], 12.5f, sel ? t.chipSelectedText : t.textPrimary);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(8), dp(9), dp(8), dp(9));
+            chip.setBackground(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 16, sel ? 0 : t.glassBorderBottom));
+            chip.setOnClickListener(view -> { prefs.set(ShakeTorchService.KEY_SENSITIVITY, v); render(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i > 0) lp.leftMargin = dp(6);
+            shRow.addView(chip, lp);
+        }
+        shakeCard.addView(shRow);
+        ui.gap(shakeCard, 8);
+
+        int curCool = 1800;
+        try { curCool = Integer.parseInt(prefs.get(ShakeTorchService.KEY_COOLDOWN_MS, "1800")); } catch (Exception ignored) {}
+        addSlider(shakeCard, "Cooldown", 1000, 5000, curCool,
+                v -> String.format(Locale.US, "%.1fs", v / 1000f),
+                v -> prefs.set(ShakeTorchService.KEY_COOLDOWN_MS, String.valueOf(v)));
+        toggleRow(shakeCard, "Re-arm after reboot (opt-in)", "Shows notification on Android 11+ after restart", ShakeTorchService.KEY_BOOT, false, null);
+        shakeCard.addView(ui.pill("Test Shake Torch Toggle", () -> {
+            try {
+                activity.startService(new Intent(activity, ShakeTorchService.class).setAction(ShakeTorchService.ACTION_TEST_TOGGLE));
+            } catch (Exception e) {
+                host.onToast("Torch test failed: " + e.getClass().getSimpleName());
+            }
+            handler.postDelayed(this::refreshLive, 250);
+        }));
 
         LinearLayout bgCard = card("Notifications & Background Access", "Opt-in per-app active notification previews and scheduled Gemini API text jobs.");
         bgCard.addView(ui.pill("Background Access & Projects", () -> activity.startActivity(new Intent(activity, BackgroundCenter.class))));
@@ -677,6 +930,50 @@ final class SettingsPanels {
     // ---- 7. PRIVACY & MEMORY ----
     private void renderPrivacy() {
         subHeader("Privacy & Memory");
+        ThemeTokens t = ui.theme;
+
+        LinearLayout idPrefCard = card("Assistant Identity Response",
+                "Controls local creator identity answers (never sent to external cloud services).");
+        toggleRow(idPrefCard, "Enable Developer Identity Bio", "Answer “Who made you?” with Mohammad Akil Akhtar identity", IdentityResponder.KEY_ENABLED, true, null);
+        toggleRow(idPrefCard, "Speak Personal Bio Details", "When off, spoken replies use the short summary", IdentityResponder.KEY_SPEAK_BIO, true, null);
+
+        String curMode = prefs.get(IdentityResponder.KEY_MODE, "full");
+        LinearLayout mRowId = ui.row();
+        String[] modes = {"full", "short"};
+        String[] modeLabels = {"Full Response (Default)", "Short Response"};
+        for (int i = 0; i < 2; i++) {
+            final String md = modes[i];
+            boolean sel = md.equals(curMode);
+            TextView chip = ui.text(modeLabels[i], 12.5f, sel ? t.chipSelectedText : t.textPrimary);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(8), dp(10), dp(8), dp(10));
+            chip.setBackground(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 16, sel ? 0 : t.glassBorderBottom));
+            chip.setOnClickListener(v -> { prefs.set(IdentityResponder.KEY_MODE, md); render(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i > 0) lp.leftMargin = dp(8);
+            mRowId.addView(chip, lp);
+        }
+        idPrefCard.addView(mRowId);
+        ui.gap(idPrefCard, 8);
+        idPrefCard.addView(ui.pill("Edit / Reset Custom Identity Script", () -> {
+            EditText bioEt = new EditText(activity);
+            bioEt.setMinLines(4);
+            String curBio = prefs.get(IdentityResponder.KEY_CUSTOM_BIO, "");
+            bioEt.setText(curBio.isEmpty() ? IdentityResponder.BENGALI_RESPONSE : curBio);
+            new AlertDialog.Builder(activity)
+                    .setTitle("Edit Identity Response")
+                    .setView(bioEt)
+                    .setPositiveButton("Save", (d, w) -> {
+                        prefs.set(IdentityResponder.KEY_CUSTOM_BIO, bioEt.getText().toString().trim());
+                        host.onToast("Custom identity text saved.");
+                    })
+                    .setNeutralButton("Reset Default", (d, w) -> {
+                        prefs.set(IdentityResponder.KEY_CUSTOM_BIO, "");
+                        host.onToast("Restored default scripted response.");
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }));
         LinearLayout memCard = card("Personal Memory", "Opt-in local preferences only. Do not store passwords, OTPs, or secrets here.");
         EditText memEt = field(memCard, "ABOUT YOU", prefs.get("memory", ""), "Work preferences, name, style", false);
         memEt.setSingleLine(false);

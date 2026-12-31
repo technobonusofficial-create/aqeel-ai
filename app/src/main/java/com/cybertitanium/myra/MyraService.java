@@ -231,12 +231,14 @@ public final class MyraService extends Service {
         if(actionDone||spoken==null||spoken.trim().isEmpty())return false;
         if(isStop(spoken)){prefs.set("manual_pause",true);stopAll();return true;}
         if(control(spoken)){actionDone=true;notifyStatus();return true;}
-        String identity=IdentityResponder.match(spoken);
+        String identity=IdentityResponder.match(this,spoken);
         if(identity!=null){
             actionDone=true;lastRoute="Voice · identity";userCaption=spoken;caption=identity;lastStatus="Identity response";
             ChatStore.add(this,true,spoken,"Voice");ChatStore.add(this,false,identity,"Akil AI");
             endLive();stopWake();stopFallback();
-            VoiceStudio.speak(this,identity,()->{if(armed&&!stopping)startWake();});
+            String spokenOut=IdentityResponder.speechReply(this,spoken);
+            if(spokenOut!=null)VoiceStudio.speak(this,spokenOut,()->{if(armed&&!stopping)startWake();});
+            else if(armed&&!stopping)startWake();
             notifyStatus();return true;
         }
         DirectCommand c=parseUser(spoken);if(c==null)return false;
@@ -287,12 +289,14 @@ public final class MyraService extends Service {
     void submit(String text){
         if(isStop(text)){prefs.set("manual_pause",true);stopAll();return;}
         if(control(text)){notifyStatus();return;}
-        String identity=IdentityResponder.match(text);
+        String identity=IdentityResponder.match(this,text);
         if(identity!=null){
             userCaption=text;caption=identity;lastRoute="Typed · identity";lastStatus="Identity response";
             ChatStore.add(this,false,identity,"Akil AI");
             endLive();stopWake();stopFallback();
-            VoiceStudio.speak(this,identity,()->{if(armed&&!stopping)startWake();});
+            String spokenOut=IdentityResponder.speechReply(this,text);
+            if(spokenOut!=null)VoiceStudio.speak(this,spokenOut,()->{if(armed&&!stopping)startWake();});
+            else if(armed&&!stopping)startWake();
             notifyStatus();return;
         }
         DirectCommand c=parseUser(text);
@@ -362,7 +366,7 @@ public final class MyraService extends Service {
         callPaused=false;if(armed&&!locked)startWake();
     }
     void endLive(){nativeTools.clear();conversationId++;LiveClient l=live;live=null;if(l!=null)l.close();AudioManager a=getSystemService(AudioManager.class);a.setSpeakerphoneOn(false);a.setMode(AudioManager.MODE_NORMAL);}
-    void endConversation(){stopScreen();endLive();if(armed){state="Returning to wake mode";notifyStatus();main.postDelayed(()->{if(armed&&!stopping&&!locked&&live==null)startWake();},500);}else{state="Session ended";notifyStatus();stopSelf();}}
-    void stopAll(){PrivateSpeech.stop();ControlLane.cancel();stopFallback();if(TouchService.instance!=null)TouchService.instance.invalidatePending();stopping=true;armed=false;stopWake();stopScreen();endLive();stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;stopSelf();}
+    void endConversation(){VoiceStudio.stop();stopScreen();endLive();if(armed){state="Returning to wake mode";notifyStatus();main.postDelayed(()->{if(armed&&!stopping&&!locked&&live==null)startWake();},500);}else{state="Session ended";notifyStatus();stopSelf();}}
+    void stopAll(){VoiceStudio.stop();PrivateSpeech.stop();ControlLane.cancel();stopFallback();if(TouchService.instance!=null)TouchService.instance.invalidatePending();stopping=true;armed=false;stopWake();stopScreen();endLive();stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;stopSelf();}
     @Override public void onDestroy(){ControlLane.cancel();if(TouchService.instance!=null)TouchService.instance.invalidatePending();stopping=true;main.removeCallbacksAndMessages(null);stopFallback();armed=false;stopWake();stopScreen();endLive();unregisterReceiver(lockReceiver);if(instance==this)instance=null;super.onDestroy();}
 }

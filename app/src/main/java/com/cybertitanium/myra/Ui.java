@@ -244,9 +244,10 @@ final class Ui {
         }
     }
 
-    /** Custom geometric AQEEL brand wordmark with stylized coral-red 'A' crest (original branding). */
+    /** Polished custom AQEEL AI emblem logo + wordmark, legible at small sizes. */
     static final class AqeelBrandView extends View {
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint orbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private ThemeTokens theme;
 
@@ -268,42 +269,63 @@ final class Ui {
             float cy = h * 0.5f;
             float d = getResources().getDisplayMetrics().density;
 
-            // Stylized red geometric A-crest mark on the left
-            float markW = 20 * d;
-            float markH = 18 * d;
-            float x0 = 0;
-            float yTop = cy - markH * 0.5f;
-            float yBot = cy + markH * 0.5f;
+            // Circular orb-emblem badge on the left
+            float r = 13.5f * d;
+            float cx = r + 1 * d;
+            orbPaint.setStyle(Paint.Style.FILL);
+            orbPaint.setShader(new RadialGradient(cx - r * 0.2f, cy - r * 0.2f, r * 1.15f,
+                    new int[]{0xFF1A2542, 0xFF0A0F1F, 0xFF040710}, null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, r, orbPaint);
+            orbPaint.setShader(null);
 
+            // Luminous cyan-magenta-red gradient ring around emblem
+            orbPaint.setStyle(Paint.Style.STROKE);
+            orbPaint.setStrokeWidth(1.6f * d);
+            orbPaint.setShader(new SweepGradient(cx, cy,
+                    new int[]{0xFF00E5FF, 0xFF7B5CFF, 0xFFFF2E93, 0xFFFF3B30, 0xFF00E5FF}, null));
+            canvas.drawCircle(cx, cy, r, orbPaint);
+            orbPaint.setShader(null);
+
+            // Crisp stylized white 'A' crest + coral-red dot inside emblem
             accentPaint.setStyle(Paint.Style.STROKE);
-            accentPaint.setStrokeWidth(2.8f * d);
+            accentPaint.setStrokeWidth(2.1f * d);
             accentPaint.setStrokeCap(Paint.Cap.ROUND);
             accentPaint.setStrokeJoin(Paint.Join.ROUND);
-            accentPaint.setColor(theme.accentRed);
+            accentPaint.setColor(0xFFFFFFFF);
             Path aMark = new Path();
-            aMark.moveTo(x0 + 2 * d, yBot);
-            aMark.lineTo(x0 + markW * 0.5f, yTop);
-            aMark.lineTo(x0 + markW - 2 * d, yBot);
+            aMark.moveTo(cx - 5.5f * d, cy + 5.2f * d);
+            aMark.lineTo(cx, cy - 6.0f * d);
+            aMark.lineTo(cx + 5.5f * d, cy + 5.2f * d);
             canvas.drawPath(aMark, accentPaint);
 
-            // Inner glowing dot/bar of the A-crest
             accentPaint.setStyle(Paint.Style.FILL);
-            canvas.drawCircle(x0 + markW * 0.5f, cy + 2.5f * d, 2.3f * d, accentPaint);
+            accentPaint.setColor(theme.accentRed);
+            canvas.drawCircle(cx, cy + 2.4f * d, 1.9f * d, accentPaint);
 
-            // Crisp bold AQEEL wordmark
+            // Crisp bold AQEEL wordmark + AI pill
+            float textStart = cx + r + 9 * d;
             textPaint.setColor(theme.textPrimary);
-            textPaint.setTextSize(19.5f * d);
+            textPaint.setTextSize(18.5f * d);
             textPaint.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
-            textPaint.setLetterSpacing(0.14f);
+            textPaint.setLetterSpacing(0.12f);
             Paint.FontMetrics fm = textPaint.getFontMetrics();
             float textY = cy - (fm.ascent + fm.descent) * 0.5f;
-            canvas.drawText("AQEEL", markW + 8 * d, textY, textPaint);
+            canvas.drawText("AQEEL", textStart, textY, textPaint);
 
             float aqeelWidth = textPaint.measureText("AQEEL");
-            textPaint.setColor(theme.accentRed);
-            textPaint.setTextSize(11f * d);
-            textPaint.setLetterSpacing(0.12f);
-            canvas.drawText("AI", markW + 12 * d + aqeelWidth, textY - 5 * d, textPaint);
+            float pillX = textStart + aqeelWidth + 6 * d;
+            float pillW = 22 * d;
+            float pillH = 15 * d;
+            accentPaint.setColor(theme.accentRed);
+            canvas.drawRoundRect(new RectF(pillX, cy - pillH * 0.5f, pillX + pillW, cy + pillH * 0.5f), 5 * d, 5 * d, accentPaint);
+
+            textPaint.setColor(0xFFFFFFFF);
+            textPaint.setTextSize(10f * d);
+            textPaint.setLetterSpacing(0.08f);
+            textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            Paint.FontMetrics fm2 = textPaint.getFontMetrics();
+            float aiW = textPaint.measureText("AI");
+            canvas.drawText("AI", pillX + (pillW - aiW) * 0.5f, cy - (fm2.ascent + fm2.descent) * 0.5f, textPaint);
         }
     }
 

@@ -80,11 +80,22 @@ final class TriggerEngine {
 
     void sync(boolean activityVisible) {
         initDefaults(prefs);
-        // Shake for torch: only listen when explicitly enabled and app is active
-        if (prefs.flag(KEY_SHAKE) && activityVisible) {
-            startShake();
+        // Shake for torch: run dedicated offline ShakeTorchService when enabled (supports background/screen-off where OS permits)
+        if (prefs.flag(KEY_SHAKE)) {
+            if (activityVisible && ShakeTorchService.instance == null) {
+                try {
+                    app.startForegroundService(new Intent(app, ShakeTorchService.class).setAction(ShakeTorchService.ACTION_START));
+                } catch (Exception ignored) {
+                    startShake();
+                }
+            }
         } else {
             stopShake();
+            if (ShakeTorchService.instance != null) {
+                try {
+                    app.startService(new Intent(app, ShakeTorchService.class).setAction(ShakeTorchService.ACTION_STOP));
+                } catch (Exception ignored) {}
+            }
         }
 
         // Clap to wake: only listen when enabled, permission granted, and neither WakeEngine nor LiveClient holds the mic

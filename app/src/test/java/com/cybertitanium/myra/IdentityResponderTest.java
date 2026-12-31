@@ -38,5 +38,6 @@ public class IdentityResponderTest {
         assertFalse(cleaned.contains("\uD83D\uDE04"));
         assertFalse(cleaned.contains("\uD83E\uDD0D"));
         assertTrue(cleaned.contains("মোহাম্মদ আকিল আখতার"));
+        assertTrue(IdentityResponder.BENGALI_SHORT.contains("Akil AI"));
     }
 }

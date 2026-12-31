@@ -24,7 +24,7 @@ public final class MainActivity extends Activity {
     static volatile boolean visible;
     static volatile MainActivity current;
 
-    static final int MIC = 10, CAM = 11, PROJECTION = 12, PERMISSIONS = 20, CONTACT_CALL = 21;
+    static final int MIC = 10, CAM = 11, PROJECTION = 12, PERMISSIONS = 20, CONTACT_CALL = 21, PICK_PHOTO = 31;
     static final int TAB_HOME = 0, TAB_CHAT = 1, TAB_TRIGGERS = 2, TAB_SETTINGS = 3;
 
     final Handler main = new Handler(Looper.getMainLooper());
@@ -140,6 +140,9 @@ public final class MainActivity extends Activity {
             }
             @Override public void onOpenCustomTriggers() {
                 showTab(TAB_TRIGGERS, true);
+            }
+            @Override public void onPickProfilePhoto() {
+                pickProfilePhoto();
             }
             @Override public void onRequestPermissions(String[] perms, int code) {
                 requestPermissions(perms, code);
@@ -558,9 +561,10 @@ public final class MainActivity extends Activity {
         ui.gap(glassBox, 10);
 
         swShake = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_SHAKE));
-        LinearLayout shakeRow = buildTriggerRow("Shake for torch", "Condition: 2 shakes → Action: Toggle flashlight", swShake, v -> {
+        LinearLayout shakeRow = buildTriggerRow("Shake for torch", ShakeTorchService.statusSummary(this), swShake, v -> {
             prefs.set(TriggerEngine.KEY_SHAKE, swShake.isChecked());
             triggers.sync(resumed);
+            if (shakeSubText != null) shakeSubText.setText(ShakeTorchService.statusSummary(this));
             updateTriggerSummary();
         });
         shakeSubText = (TextView) shakeRow.getTag(R.id.tag_sub);
@@ -1098,12 +1102,13 @@ public final class MainActivity extends Activity {
         else renderChatMessages();
 
         // -1) Explicit local developer identity intent (never forwarded to cloud services)
-        String identityReply = IdentityResponder.match(text);
+        String identityReply = IdentityResponder.match(this, text);
         if (identityReply != null) {
             ChatStore.add(this, false, identityReply, "Akil AI");
             renderChatMessages();
-            if (prefs.flag("sound_enabled") && !TriggerEngine.isNightQuietNow(this)) {
-                VoiceStudio.speak(this, identityReply, null);
+            String spokenOut = IdentityResponder.speechReply(this, text);
+            if (spokenOut != null && prefs.flag("sound_enabled") && !TriggerEngine.isNightQuietNow(this)) {
+                VoiceStudio.speak(this, spokenOut, null);
             }
             return;
         }
@@ -1251,6 +1256,7 @@ public final class MainActivity extends Activity {
                 bellDot.setVisibility(!ProjectJobs.list(this).isEmpty() || NoticeHub.connected ? View.VISIBLE : View.GONE);
             }
             if (currentTab == TAB_SETTINGS && settingsPanels != null) settingsPanels.refreshLive();
+            if (shakeSubText != null) shakeSubText.setText(ShakeTorchService.statusSummary(this));
             updateTriggerSummary();
             renderChatMessages();
         }
@@ -1447,9 +1453,33 @@ public final class MainActivity extends Activity {
 
     private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
 
+    private void pickProfilePhoto() {
+        try {
+            Intent pick;
+            if (Build.VERSION.SDK_INT >= 33) {
+                pick = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);
+                pick.setType("image/*");
+            } else {
+                pick = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            }
+            startActivityForResult(pick, PICK_PHOTO);
+        } catch (Exception e) {
+            toast("No photo picker available on this device.");
+        }
+    }
+
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
+        if (req == PICK_PHOTO && result == RESULT_OK && data != null && data.getData() != null) {
+            if (ProfileStore.saveAvatarFromUri(this, data.getData())) {
+                if (settingsPanels != null) settingsPanels.render();
+                toast("Profile photo updated.");
+            } else {
+                toast("Could not load selected image.");
+            }
+            return;
+        }
         if (req == PROJECTION && result == RESULT_OK && data != null) {
             try {
                 startForegroundService(new Intent(this, MyraService.class)
