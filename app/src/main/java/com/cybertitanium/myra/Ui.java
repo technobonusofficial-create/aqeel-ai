@@ -2,12 +2,17 @@ package com.cybertitanium.myra;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.*;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.*;
 
 final class Ui {
@@ -89,6 +94,20 @@ final class Ui {
 
     android.graphics.drawable.Drawable glassCard(int radius) {
         return liquidSurface(theme.glassFill, theme.glassFill, radius, theme.border);
+    }
+
+    Drawable waterDropDrawable(Drawable content, int radiusDp) {
+        int rippleColor = theme.light
+                ? Color.argb(38, 0, 122, 255)   // Soft blue water drop on Pearl
+                : Color.argb(45, 255, 255, 255); // Soft white water drop on dark themes
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadius(dp(radiusDp));
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
+    }
+
+    Drawable waterDropCard(int radius) {
+        return waterDropDrawable(glassCard(radius), radius);
     }
 
     android.graphics.drawable.Drawable colorfulGlassCard(int radius, int variant) {
@@ -222,9 +241,13 @@ final class Ui {
         view.setOnTouchListener((v, event) -> {
             int a = event.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
-                v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(140).start();
+                v.animate().cancel();
+                v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(120)
+                        .setInterpolator(new DecelerateInterpolator()).start();
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                v.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+                v.animate().cancel();
+                v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                        .setInterpolator(new OvershootInterpolator(1.6f)).start();
             }
             return false;
         });
@@ -257,10 +280,11 @@ final class Ui {
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(16), dp(12), dp(16), dp(12));
         t.setMinimumHeight(dp(48));
-        t.setBackground(glassCard(18));
+        t.setBackground(waterDropCard(18));
         clearShadow(t);
         t.setClickable(true);
         t.setFocusable(true);
+        attachPressEffect(t, true);
         t.setOnClickListener(v -> action.run());
         return t;
     }
@@ -317,7 +341,7 @@ final class Ui {
         int fill = primary
                 ? (theme.light ? 0xFF007AFF : theme.saveGradStart)
                 : (theme.light ? 0x18111827 : 0x1FFFFFFF);
-        btn.setBackground(shape(fill, 22, 0));
+        btn.setBackground(waterDropDrawable(shape(fill, 22, 0), 22));
         clearShadow(btn);
         btn.setClickable(true);
         btn.setFocusable(true);
@@ -332,13 +356,53 @@ final class Ui {
         item.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         item.setMinimumHeight(dp(48));
         item.setPadding(dp(16), dp(12), dp(16), dp(12));
-        item.setBackground(shape(theme.light ? 0x10111827 : 0x16FFFFFF, 18, 0));
+        item.setBackground(waterDropDrawable(shape(theme.light ? 0x10111827 : 0x16FFFFFF, 18, 0), 18));
         clearShadow(item);
         item.setClickable(true);
         item.setFocusable(true);
         attachPressEffect(item, true);
         if (onClick != null) item.setOnClickListener(v -> onClick.run());
         return item;
+    }
+
+    /** Sleek Liquid Glass Bottom Sheet surface with top 28dp rounded corners and smooth slide-up entrance. */
+    Dialog showGlassBottomSheet(View content) {
+        Dialog dlg = new Dialog(c);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCanceledOnTouchOutside(true);
+
+        float r = dp(28);
+        GradientDrawable sheetBg = new GradientDrawable();
+        sheetBg.setColor(theme.light ? 0xEBFFFFFF : 0xE0181C24);
+        sheetBg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        sheetBg.setStroke(Math.max(1, dp(1)), theme.light ? 0x220F172A : 0x33FFFFFF);
+
+        LinearLayout sheet = vertical();
+        sheet.setBackground(sheetBg);
+        clearShadow(sheet);
+        sheet.setPadding(dp(20), dp(12), dp(20), dp(26));
+        sheet.addView(content, new LinearLayout.LayoutParams(-1, -2));
+
+        int screenW = c.getResources().getDisplayMetrics().widthPixels;
+        int sheetW = Math.min(screenW, dp(460));
+        FrameLayout wrap = new FrameLayout(c);
+        wrap.addView(sheet, new FrameLayout.LayoutParams(sheetW, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        dlg.setContentView(wrap);
+
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setDimAmount(theme.light ? 0.28f : 0.48f);
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(sheetW, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        sheet.setTranslationY(dp(240));
+        sheet.setAlpha(0.75f);
+        dlg.show();
+        sheet.animate().translationY(0f).alpha(1f).setDuration(260)
+                .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+        return dlg;
     }
 
     interface DialogSubmit { boolean onSubmit(Dialog dialog); }
@@ -1016,6 +1080,20 @@ final class Ui {
                     c.drawLine(x - s * 0.10f, y - s * 0.42f, x + s * 0.10f, y - s * 0.42f, p);
                     c.drawLine(x + s * 0.10f, y - s * 0.42f, x + s * 0.18f, y - s * 0.28f, p);
                     c.drawCircle(x, y + s * 0.04f, s * 0.17f, p);
+                    break;
+                case "gallery":
+                    c.drawRoundRect(new RectF(x - s * 0.42f, y - s * 0.34f, x + s * 0.42f, y + s * 0.34f), s * 0.12f, s * 0.12f, p);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawCircle(x - s * 0.18f, y - s * 0.12f, s * 0.08f, p);
+                    p.setStyle(Paint.Style.STROKE);
+                    c.drawLine(x - s * 0.34f, y + s * 0.22f, x - s * 0.06f, y - s * 0.02f, p);
+                    c.drawLine(x - s * 0.06f, y - s * 0.02f, x + s * 0.10f, y + s * 0.14f, p);
+                    c.drawLine(x + s * 0.10f, y + s * 0.14f, x + s * 0.24f, y + s * 0.02f, p);
+                    c.drawLine(x + s * 0.24f, y + s * 0.02f, x + s * 0.36f, y + s * 0.22f, p);
+                    break;
+                case "close":
+                    c.drawLine(x - s * 0.28f, y - s * 0.28f, x + s * 0.28f, y + s * 0.28f, p);
+                    c.drawLine(x + s * 0.28f, y - s * 0.28f, x - s * 0.28f, y + s * 0.28f, p);
                     break;
                 case "settings":
                     c.drawCircle(x, y, s * 0.28f, p);

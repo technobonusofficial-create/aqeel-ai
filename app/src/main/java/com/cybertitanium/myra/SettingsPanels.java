@@ -37,6 +37,7 @@ final class SettingsPanels {
         void onChatCleared();
         void onOpenCustomTriggers();
         void onPickProfilePhoto();
+        void onCaptureProfilePhoto();
         void onRequestPermissions(String[] perms, int code);
         void onToast(String msg);
     }
@@ -243,7 +244,7 @@ final class SettingsPanels {
         // 1. Upgraded Profile Card at top of Settings (large circular avatar with soft accent ring + bold User Name + AQEEL AI frosted pill + Edit button)
         LinearLayout profileCard = ui.row();
         profileCard.setPadding(dp(18), dp(18), dp(18), dp(18));
-        profileCard.setBackground(ui.glassCard(22));
+        profileCard.setBackground(ui.waterDropCard(22));
         Ui.clearShadow(profileCard);
         Ui.attachPressEffect(profileCard, prefs.flag("motion_enabled"));
         profileCard.setClickable(true);
@@ -291,8 +292,9 @@ final class SettingsPanels {
         editProfileBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
         editProfileBtn.setMinimumHeight(dp(48));
         editProfileBtn.setGravity(Gravity.CENTER);
-        editProfileBtn.setBackground(ui.glassCard(18));
+        editProfileBtn.setBackground(ui.waterDropCard(18));
         Ui.clearShadow(editProfileBtn);
+        Ui.attachPressEffect(editProfileBtn, prefs.flag("motion_enabled"));
         editProfileBtn.setOnClickListener(v -> open(PROFILE));
         profileCard.addView(editProfileBtn);
 
@@ -365,9 +367,10 @@ final class SettingsPanels {
                 pill.setMaxLines(1);
                 pill.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 pill.setPadding(dp(6), dp(8), dp(6), dp(8));
-                pill.setBackground(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 20, sel ? 0 : t.border));
+                pill.setBackground(ui.waterDropDrawable(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 20, sel ? 0 : t.border), 20));
                 pill.setClickable(true);
                 pill.setFocusable(true);
+                Ui.attachPressEffect(pill, prefs.flag("motion_enabled"));
                 pill.setOnClickListener(v -> {
                     prefs.setCommit("orb_style", orbId);
                     host.onOrbChanged();
@@ -452,19 +455,115 @@ final class SettingsPanels {
     }
 
     private void showProfilePhotoMenu() {
+        ThemeTokens t = ui.theme;
         boolean hasPhoto = ProfileStore.hasAvatar(activity);
-        String[] options = hasPhoto
-                ? new String[]{"Choose Photo from Gallery", "Remove Current Photo"}
-                : new String[]{"Choose Photo from Gallery"};
-        ui.showGlassMenu("Profile Photo", options, which -> {
-            if (which == 0) {
-                host.onPickProfilePhoto();
-            } else if (which == 1) {
+        LinearLayout content = ui.vertical();
+
+        // Top drag handle pill (40dp x 4dp)
+        View handle = new View(activity);
+        GradientDrawable hBg = new GradientDrawable();
+        hBg.setColor(t.light ? 0x260F172A : 0x38FFFFFF);
+        hBg.setCornerRadius(dp(2));
+        handle.setBackground(hBg);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(dp(40), dp(4));
+        hLp.gravity = Gravity.CENTER_HORIZONTAL;
+        content.addView(handle, hLp);
+        ui.gap(content, 14);
+
+        // Header row: bold Profile Photo title + compact close circle icon
+        LinearLayout hdr = ui.row();
+        TextView hdrTitle = ui.text("Profile Photo", 18.5f, t.textPrimary);
+        hdrTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        hdr.addView(hdrTitle, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        FrameLayout closeBtn = new FrameLayout(activity);
+        closeBtn.setBackground(ui.waterDropDrawable(
+                ui.shape(t.light ? 0x140F172A : 0x1FFFFFFF, 18, 0), 18));
+        Ui.clearShadow(closeBtn);
+        closeBtn.setClickable(true);
+        closeBtn.setFocusable(true);
+        closeBtn.setContentDescription("Close");
+        Ui.attachPressEffect(closeBtn, prefs.flag("motion_enabled"));
+        closeBtn.addView(new Ui.Icon(activity, "close", t.textPrimary),
+                new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+        hdr.addView(closeBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        content.addView(hdr, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(content, 16);
+
+        final android.app.Dialog[] sheetRef = new android.app.Dialog[1];
+        closeBtn.setOnClickListener(v -> { if (sheetRef[0] != null) sheetRef[0].dismiss(); });
+
+        // Two side-by-side icon-action glass cards: Take Photo & Choose from Gallery
+        LinearLayout cardsRow = ui.row();
+        LinearLayout takeCard = photoSheetActionCard("cam_badge", "Take Photo", () -> {
+            if (sheetRef[0] != null) sheetRef[0].dismiss();
+            host.onCaptureProfilePhoto();
+        });
+        LinearLayout galleryCard = photoSheetActionCard("gallery", "Choose from Gallery", () -> {
+            if (sheetRef[0] != null) sheetRef[0].dismiss();
+            host.onPickProfilePhoto();
+        });
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp1.rightMargin = dp(6);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp2.leftMargin = dp(6);
+        cardsRow.addView(takeCard, lp1);
+        cardsRow.addView(galleryCard, lp2);
+        content.addView(cardsRow, new LinearLayout.LayoutParams(-1, -2));
+
+        // Optional destructive link when a custom photo is set
+        if (hasPhoto) {
+            ui.gap(content, 14);
+            TextView removeBtn = ui.text("Remove Photo", 14.5f, t.error);
+            removeBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            removeBtn.setGravity(Gravity.CENTER);
+            removeBtn.setMinimumHeight(dp(44));
+            removeBtn.setBackground(ui.waterDropDrawable(
+                    ui.shape(t.light ? 0x12C62828 : 0x1EFF8A8A, 22, 0), 22));
+            removeBtn.setClickable(true);
+            removeBtn.setFocusable(true);
+            Ui.attachPressEffect(removeBtn, prefs.flag("motion_enabled"));
+            removeBtn.setOnClickListener(v -> {
+                if (sheetRef[0] != null) sheetRef[0].dismiss();
                 ProfileStore.removeAvatar(activity);
                 render();
                 host.onToast("Profile photo removed.");
-            }
-        }, "Cancel");
+            });
+            content.addView(removeBtn, new LinearLayout.LayoutParams(-1, dp(44)));
+        }
+
+        sheetRef[0] = ui.showGlassBottomSheet(content);
+    }
+
+    private LinearLayout photoSheetActionCard(String iconType, String label, Runnable onClick) {
+        ThemeTokens t = ui.theme;
+        LinearLayout card = ui.vertical();
+        card.setGravity(Gravity.CENTER);
+        card.setPadding(dp(12), dp(18), dp(12), dp(16));
+        card.setBackground(ui.waterDropCard(20));
+        Ui.clearShadow(card);
+        card.setClickable(true);
+        card.setFocusable(true);
+        Ui.attachPressEffect(card, prefs.flag("motion_enabled"));
+        card.setOnClickListener(v -> onClick.run());
+
+        FrameLayout badge = new FrameLayout(activity);
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setShape(GradientDrawable.OVAL);
+        badgeBg.setColor(ThemeTokens.withAlpha(t.primaryAccent, t.light ? 0x1F : 0x2E));
+        badge.setBackground(badgeBg);
+        badge.addView(new Ui.Icon(activity, iconType, t.light ? t.primaryAccent : t.textPrimary),
+                new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+        card.addView(badge, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        ui.gap(card, 10);
+
+        TextView tv = ui.text(label, 13.5f, t.textPrimary);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        tv.setGravity(Gravity.CENTER);
+        tv.setMaxLines(1);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        card.addView(tv);
+        return card;
     }
 
     // ---- 11. PREMIUM PROFILE SETUP PAGE ----
@@ -499,10 +598,7 @@ final class SettingsPanels {
         avatarAnchor.setClickable(true);
         avatarAnchor.setFocusable(true);
         avatarAnchor.setContentDescription("Tap to change profile photo");
-        avatarAnchor.setOnClickListener(v -> {
-            if (ProfileStore.hasAvatar(activity)) showProfilePhotoMenu();
-            else host.onPickProfilePhoto();
-        });
+        avatarAnchor.setOnClickListener(v -> showProfilePhotoMenu());
         Ui.attachPressEffect(avatarAnchor, prefs.flag("motion_enabled"));
 
         LinearLayout centerWrap = ui.vertical();
@@ -653,7 +749,7 @@ final class SettingsPanels {
         LinearLayout row = ui.row();
         row.setMinimumHeight(dp(60));
         row.setPadding(dp(18), dp(18), dp(18), dp(18));
-        row.setBackground(ui.glassCard(22));
+        row.setBackground(ui.waterDropCard(22));
         Ui.clearShadow(row);
         Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
         row.setClickable(true);

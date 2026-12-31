@@ -24,7 +24,7 @@ public final class MainActivity extends Activity {
     static volatile boolean visible;
     static volatile MainActivity current;
 
-    static final int MIC = 10, CAM = 11, PROJECTION = 12, PERMISSIONS = 20, CONTACT_CALL = 21, PICK_PHOTO = 31;
+    static final int MIC = 10, CAM = 11, PROJECTION = 12, PERMISSIONS = 20, CONTACT_CALL = 21, PICK_PHOTO = 31, CAPTURE_PHOTO = 32, CAPTURE_CAM_PERM = 33;
     static final int TAB_HOME = 0, TAB_CHAT = 1, TAB_TRIGGERS = 2, TAB_SETTINGS = 3;
 
     final Handler main = new Handler(Looper.getMainLooper());
@@ -150,6 +150,9 @@ public final class MainActivity extends Activity {
             @Override public void onPickProfilePhoto() {
                 pickProfilePhoto();
             }
+            @Override public void onCaptureProfilePhoto() {
+                captureProfilePhoto();
+            }
             @Override public void onRequestPermissions(String[] perms, int code) {
                 requestPermissions(perms, code);
             }
@@ -228,7 +231,16 @@ public final class MainActivity extends Activity {
                 boolean imeOpen = ime.bottom > bars.bottom + dp(64);
                 v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
                 if (navDock != null) navDock.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
-                if (chatView != null) chatView.setPadding(dp(16), dp(74), dp(16), dp(imeOpen ? 76 : 148));
+                if (bottomWrap != null) bottomWrap.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
+                if (composerDock != null && composerDock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                    FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) composerDock.getLayoutParams();
+                    int nextBottom = dp(imeOpen ? 8 : 96);
+                    if (clp.bottomMargin != nextBottom) {
+                        clp.bottomMargin = nextBottom;
+                        composerDock.setLayoutParams(clp);
+                    }
+                }
+                if (chatView != null) chatView.setPadding(dp(16), dp(74), dp(16), dp(imeOpen ? 72 : 158));
                 return insets;
             });
         }
@@ -262,17 +274,19 @@ public final class MainActivity extends Activity {
         bottomWrap.setClipChildren(false);
         bottomWrap.setClipToPadding(false);
         bottomWrap.setBackground(ui.bottomDockFadeBackdrop());
-        bottomWrap.setPadding(dp(16), dp(12), dp(16), dp(8));
-
-        composerDock = buildComposer();
-        bottomWrap.addView(composerDock, new LinearLayout.LayoutParams(-1, -2));
+        bottomWrap.setPadding(dp(16), dp(16), dp(16), dp(8));
 
         navDock = buildBottomNav();
-        LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, -2);
-        navLp.topMargin = dp(10);
-        bottomWrap.addView(navDock, navLp);
-
+        bottomWrap.addView(navDock, new LinearLayout.LayoutParams(-1, -2));
         rootPage.addView(bottomWrap, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+
+        composerDock = buildComposer();
+        Ui.clearShadow(composerDock);
+        FrameLayout.LayoutParams compLp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        compLp.leftMargin = dp(16);
+        compLp.rightMargin = dp(16);
+        compLp.bottomMargin = dp(96);
+        rootPage.addView(composerDock, compLp);
 
         showTab(currentTab, false);
     }
@@ -287,7 +301,7 @@ public final class MainActivity extends Activity {
         top.addView(brandView, new LinearLayout.LayoutParams(0, dp(40), 1f));
 
         bellBtn = new FrameLayout(this);
-        bellBtn.setBackground(ui.glassCard(18));
+        bellBtn.setBackground(ui.waterDropCard(18));
         Ui.clearShadow(bellBtn);
         Ui.attachPressEffect(bellBtn, prefs.flag("motion_enabled"));
         bellBtn.setClickable(true);
@@ -312,8 +326,9 @@ public final class MainActivity extends Activity {
         top.addView(hdrGap, new LinearLayout.LayoutParams(dp(6), 1));
 
         settingsHdrBtn = new FrameLayout(this);
-        settingsHdrBtn.setBackground(ui.glassCard(18));
+        settingsHdrBtn.setBackground(ui.waterDropCard(18));
         Ui.clearShadow(settingsHdrBtn);
+        Ui.attachPressEffect(settingsHdrBtn, prefs.flag("motion_enabled"));
         settingsHdrBtn.setClickable(true);
         settingsHdrBtn.setFocusable(true);
         settingsHdrBtn.setContentDescription("Open Settings");
@@ -338,16 +353,16 @@ public final class MainActivity extends Activity {
         container.setClipChildren(false);
         container.setClipToPadding(false);
         container.setGravity(Gravity.CENTER_HORIZONTAL);
-        container.setPadding(dp(16), dp(72), dp(16), dp(148));
+        container.setPadding(dp(16), dp(68), dp(16), dp(156));
 
         View topSpacer = new View(this);
-        container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 0.35f));
+        container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 1.0f));
 
-        // Unclipped 1:1 orb container sized cleanly at 180dp..200dp inside locked non-scrolling Home
+        // Unclipped 1:1 orb container balanced inside locked non-scrolling Home
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int maxFit = Math.round(screenH * 0.25f);
-        int orbBox = Math.max(dp(180), Math.min(dp(200), Math.min(Math.round(screenW * 0.48f), Math.max(dp(180), maxFit))));
+        int maxFit = Math.round(screenH * 0.23f);
+        int orbBox = Math.max(dp(164), Math.min(dp(196), Math.min(Math.round(screenW * 0.46f), Math.max(dp(164), maxFit))));
         homeOrb = new OrbView(this);
         applyOrbPreferences(homeOrb);
         homeOrb.setOnClickListener(v -> startListeningFlow());
@@ -368,8 +383,9 @@ public final class MainActivity extends Activity {
         homeStatusPill.setGravity(Gravity.CENTER);
         homeStatusPill.setPadding(dp(14), dp(8), dp(14), dp(8));
         homeStatusPill.setMinimumHeight(dp(36));
-        homeStatusPill.setBackground(ui.glassCard(18));
+        homeStatusPill.setBackground(ui.waterDropCard(18));
         Ui.clearShadow(homeStatusPill);
+        Ui.attachPressEffect(homeStatusPill, prefs.flag("motion_enabled"));
         homeStatusPill.setClickable(true);
         homeStatusPill.setFocusable(true);
         homeStatusPill.setOnClickListener(v -> controlSetup());
@@ -388,7 +404,7 @@ public final class MainActivity extends Activity {
         container.addView(homeCameraCard, camLp);
 
         View midSpacer = new View(this);
-        container.addView(midSpacer, new LinearLayout.LayoutParams(1, 0, 0.65f));
+        container.addView(midSpacer, new LinearLayout.LayoutParams(1, 0, 1.0f));
 
         LinearLayout row1 = ui.row();
         LinearLayout cardVoice = makeFeatureCard("mic", "Voice Mode", "Talk hands free", v -> startListeningFlow());
@@ -422,6 +438,9 @@ public final class MainActivity extends Activity {
         row2.addView(cardChat, c4Lp);
         container.addView(row2, new LinearLayout.LayoutParams(-1, -2));
 
+        View bottomSpacer = new View(this);
+        container.addView(bottomSpacer, new LinearLayout.LayoutParams(1, 0, 1.0f));
+
         return container;
     }
 
@@ -429,10 +448,10 @@ public final class MainActivity extends Activity {
         ThemeTokens t = ui.theme;
         LinearLayout card = ui.vertical();
         card.setPadding(dp(15), dp(14), dp(14), dp(14));
-        card.setBackground(ui.glassCard(22));
+        card.setBackground(ui.waterDropCard(22));
         Ui.clearShadow(card);
         Ui.attachPressEffect(card, prefs.flag("motion_enabled"));
-        card.setMinimumHeight(dp(92));
+        card.setMinimumHeight(dp(84));
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(onClick);
@@ -462,7 +481,7 @@ public final class MainActivity extends Activity {
     private LinearLayout buildChatView() {
         ThemeTokens t = ui.theme;
         LinearLayout page = ui.vertical();
-        page.setPadding(dp(16), dp(74), dp(16), dp(148));
+        page.setPadding(dp(16), dp(74), dp(16), dp(158));
 
         LinearLayout titleRow = ui.row();
         TextView title = ui.text("Chat", 25, t.textPrimary);
@@ -654,7 +673,7 @@ public final class MainActivity extends Activity {
         addBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
         addBtn.setMinimumHeight(dp(44));
         addBtn.setGravity(Gravity.CENTER);
-        addBtn.setBackground(ui.glassCard(22));
+        addBtn.setBackground(ui.waterDropCard(22));
         Ui.clearShadow(addBtn);
         Ui.attachPressEffect(addBtn, prefs.flag("motion_enabled"));
         addBtn.setOnClickListener(v -> showTriggerEditor(null));
@@ -912,10 +931,13 @@ public final class MainActivity extends Activity {
         ThemeTokens t = ui.theme;
         LinearLayout row = ui.row();
         row.setPadding(dp(18), dp(18), dp(18), dp(18));
-        row.setBackground(ui.glassCard(22));
+        row.setBackground(ui.waterDropCard(22));
         Ui.clearShadow(row);
         Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
         row.setMinimumHeight(dp(64));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setOnClickListener(v -> sw.toggle());
 
         LinearLayout words = ui.vertical();
         TextView tvTitle = ui.text(title, 15.5f, t.textPrimary);
@@ -949,11 +971,10 @@ public final class MainActivity extends Activity {
     private LinearLayout buildListeningView() {
         ThemeTokens t = ui.theme;
         LinearLayout page = ui.vertical();
-        page.setPadding(dp(16), dp(74), dp(16), dp(148));
         page.setClipChildren(false);
         page.setClipToPadding(false);
         page.setGravity(Gravity.CENTER_HORIZONTAL);
-        page.setPadding(dp(16), dp(74), dp(16), dp(98));
+        page.setPadding(dp(16), dp(74), dp(16), dp(8));
 
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
@@ -991,7 +1012,8 @@ public final class MainActivity extends Activity {
         ui.gap(words, 8);
         listenMuteBtn = ui.text("Mute Mic", 11.5f, t.textPrimary);
         listenMuteBtn.setPadding(dp(12), dp(7), dp(12), dp(7));
-        listenMuteBtn.setBackground(ui.glassCard(14));
+        listenMuteBtn.setBackground(ui.waterDropCard(14));
+        Ui.attachPressEffect(listenMuteBtn, prefs.flag("motion_enabled"));
         listenMuteBtn.setVisibility(View.GONE);
         listenMuteBtn.setOnClickListener(v -> {
             MyraService s = MyraService.instance;
@@ -1010,7 +1032,8 @@ public final class MainActivity extends Activity {
         listenStopBtn.setGravity(Gravity.CENTER);
         listenStopBtn.setMinimumHeight(dp(48));
         listenStopBtn.setPadding(dp(22), dp(12), dp(22), dp(12));
-        listenStopBtn.setBackground(ui.shape(t.chipSelectedFill, 24, t.border));
+        listenStopBtn.setBackground(ui.waterDropDrawable(ui.shape(t.chipSelectedFill, 24, t.border), 24));
+        Ui.attachPressEffect(listenStopBtn, prefs.flag("motion_enabled"));
         listenStopBtn.setClickable(true);
         listenStopBtn.setFocusable(true);
         listenStopBtn.setOnClickListener(v -> stopListeningFlow());
@@ -1019,7 +1042,7 @@ public final class MainActivity extends Activity {
         card.addView(listenStopBtn, stopLp);
 
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
-        cardLp.bottomMargin = dp(8);
+        cardLp.bottomMargin = dp(108);
         page.addView(card, cardLp);
 
         return page;
@@ -1053,7 +1076,8 @@ public final class MainActivity extends Activity {
         bar.addView(composerInput, new LinearLayout.LayoutParams(0, dp(48), 1f));
 
         sendBtn = new FrameLayout(this);
-        sendBtn.setBackground(ui.shape(t.sendCircleBg, 24, 0));
+        sendBtn.setBackground(ui.waterDropDrawable(ui.shape(t.sendCircleBg, 24, 0), 24));
+        Ui.attachPressEffect(sendBtn, prefs.flag("motion_enabled"));
         sendBtn.setClickable(true);
         sendBtn.setFocusable(true);
         sendBtn.setContentDescription("Send message");
@@ -1128,6 +1152,7 @@ public final class MainActivity extends Activity {
             item.setPadding(dp(2), dp(6), dp(2), dp(6));
             item.setClickable(true);
             item.setFocusable(true);
+            Ui.attachPressEffect(item, prefs.flag("motion_enabled"));
             item.setContentDescription(names[i]);
             item.setOnClickListener(v -> {
                 if (currentTab == TAB_SETTINGS && idx != TAB_SETTINGS && settingsPanels != null) {
@@ -1225,7 +1250,9 @@ public final class MainActivity extends Activity {
         int inactiveColor = t.light ? 0x8C101828 : 0x8CFFFFFF;
         for (int i = 0; i < 4; i++) {
             boolean active = !listeningOverlay && i == currentTab;
-            navItems[i].setBackground(active ? ui.glassActivePill(22) : null);
+            navItems[i].setBackground(ui.waterDropDrawable(
+                    active ? ui.glassActivePill(22) : new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
+                    22));
             int c = active ? activeColor : inactiveColor;
             navIcons[i].setTint(c);
             navLabels[i].setTextColor(c);
@@ -1647,6 +1674,19 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void captureProfilePhoto() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, CAPTURE_CAM_PERM);
+            return;
+        }
+        try {
+            Intent cap = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            startActivityForResult(cap, CAPTURE_PHOTO);
+        } catch (Exception e) {
+            toast("No camera app available on this device.");
+        }
+    }
+
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
@@ -1656,6 +1696,25 @@ public final class MainActivity extends Activity {
                 toast("Profile photo updated.");
             } else {
                 toast("Could not load selected image.");
+            }
+            return;
+        }
+        if (req == CAPTURE_PHOTO && result == RESULT_OK && data != null) {
+            boolean saved = false;
+            if (data.getData() != null) {
+                saved = ProfileStore.saveAvatarFromUri(this, data.getData());
+            } else if (data.getExtras() != null && data.getExtras().get("data") instanceof Bitmap) {
+                Bitmap raw = (Bitmap) data.getExtras().get("data");
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(ProfileStore.avatarFile(this))) {
+                    raw.compress(Bitmap.CompressFormat.JPEG, 90, out);
+                    saved = true;
+                } catch (Exception ignored) {}
+            }
+            if (saved) {
+                if (settingsPanels != null) settingsPanels.render();
+                toast("Profile photo updated.");
+            } else {
+                toast("Could not save captured photo.");
             }
             return;
         }
@@ -1679,6 +1738,7 @@ public final class MainActivity extends Activity {
         }
         if (req == MIC) main.postDelayed(this::startListeningFlow, 250);
         if (req == CAM) main.postDelayed(this::startCamera, 250);
+        if (req == CAPTURE_CAM_PERM) main.postDelayed(this::captureProfilePhoto, 200);
     }
 
     @Override
