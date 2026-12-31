@@ -152,6 +152,16 @@ final class DirectCommand {
         if(m.matches())return new DirectCommand("open_app",m.group(1));
         m=Pattern.compile("(?i)^(?:অ্যাপ(?:স)? ওপেন করো|অ্যাপ(?:স)? খুলে দাও|ওপেন করো|চালু করো) (.{1,80})$").matcher(s);
         if(m.matches())return new DirectCommand("open_app",m.group(1));
+        if(n.matches("(?i)(?:brightness up|increase brightness|ব্রাইটনেস বাড়াও|আলো বাড়াও)"))return new DirectCommand("brightness","up");
+        if(n.matches("(?i)(?:brightness down|decrease brightness|ব্রাইটনেস কমাও|আলো কমাও)"))return new DirectCommand("brightness","down");
+        if(n.matches("(?i)(?:volume up|increase volume|ভলিউম বাড়াও|আওয়াজ বাড়াও)"))return new DirectCommand("volume","up");
+        if(n.matches("(?i)(?:volume down|decrease volume|ভলিউম কমাও|আওয়াজ কমাও)"))return new DirectCommand("volume","down");
+        if(n.matches("(?i)(?:flashlight on|torch on|টর্চ অন করো|টর্চ জ্বালাও|ফ্ল্যাশলাইট অন করো)"))return new DirectCommand("flashlight","on");
+        if(n.matches("(?i)(?:flashlight off|torch off|টর্চ বন্ধ করো|ফ্ল্যাশলাইট বন্ধ করো)"))return new DirectCommand("flashlight","off");
+        Matcher timerMin=Pattern.compile("(?i)^(?:set )?(?:a )?timer (?:for )?([0-9০-৯]{1,3}) (?:minutes?|mins?|মিনিট)$").matcher(n);
+        if(timerMin.matches()){StringBuilder d=new StringBuilder();for(char ch:timerMin.group(1).toCharArray())d.append(Character.digit(ch,10));int mins=Integer.parseInt(d.toString());if(mins>=1&&mins<=1440)return new DirectCommand("timer",String.valueOf(mins*60));}
+        Matcher timerSec=Pattern.compile("(?i)^(?:set )?(?:a )?timer (?:for )?([0-9০-৯]{1,4}) (?:seconds?|secs?|সেকেন্ড)$").matcher(n);
+        if(timerSec.matches()){StringBuilder d=new StringBuilder();for(char ch:timerSec.group(1).toCharArray())d.append(Character.digit(ch,10));int secs=Integer.parseInt(d.toString());if(secs>=1&&secs<=86400)return new DirectCommand("timer",String.valueOf(secs));}
         m=Pattern.compile("(?i)^(?:open|launch|ওপেন "+END+"|খুলে দাও|চালু "+END+")\\s+(.{1,80})$").matcher(s);
         if(m.matches())return new DirectCommand("open_app",m.group(1));
         m=Pattern.compile("(?i)^(.{1,80}?)(?: অ্যাপ(?:স|টা|টি|সটা)?)?\\s+(?:ওপেন|চালু|খুলে)\\s*"+END+"$").matcher(s);
@@ -193,7 +203,7 @@ final class DirectCommand {
         if(c==null||raw==null||raw.contains("?")||nonCommand(raw.toLowerCase(Locale.ROOT)))return false;
         String n=raw.trim().toLowerCase(Locale.ROOT).replaceAll("[।.!]+$","");
         if(java.util.Arrays.asList("down","up","down_long","up_long","left","right","back","home","play_video","pause_video","video_index","video_title","tap","tap_relative","open_app","app_tap","app_action").contains(c.action))
-            return n.matches(".*(?:করো|কর|দাও|দেও|দিবে|দিবা|দে|দিও|খোলো|চালাও|যাও|চাপো|ওপেন|open|play|pause|scroll down|scroll up|swipe left|swipe right|back|home)$")||n.matches("(?i)^(?:myra[, ]+|মাইরা[, ]+)?(?:open|launch|tap|click) .{1,80}$");
+            return n.matches(".*(?:করো|কর|দাও|দেও|দিবে|দিবা|দে|দিও|খোলো|চালাও|যাও|চাপো|ওপেন|open|play|pause|scroll down|scroll up|swipe left|swipe right|back|home)$")||n.matches("(?i)^(?:aqeel[, ]+|akil[, ]+|আকিল[, ]+|myra[, ]+|মাইরা[, ]+)?(?:open|launch|tap|click) .{1,80}$");
         if(java.util.Arrays.asList("search","app_search","youtube_search","web_search").contains(c.action))
             return n.matches(".*"+SEARCH+"(?: "+END+")$");
         return false;

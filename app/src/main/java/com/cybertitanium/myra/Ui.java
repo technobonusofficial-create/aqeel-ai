@@ -566,6 +566,42 @@ final class Ui {
                     c.drawLine(x + s * 0.25f, y - s * 0.40f, x - s * 0.32f, y, p);
                     c.drawLine(x - s * 0.32f, y, x + s * 0.25f, y + s * 0.40f, p);
                     break;
+                case "chevron":
+                    c.drawLine(x - s * 0.16f, y - s * 0.32f, x + s * 0.22f, y, p);
+                    c.drawLine(x + s * 0.22f, y, x - s * 0.16f, y + s * 0.32f, p);
+                    break;
+                case "info":
+                    c.drawCircle(x, y, s * 0.42f, p);
+                    c.drawLine(x, y - s * 0.04f, x, y + s * 0.22f, p);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawCircle(x, y - s * 0.20f, Math.max(1.5f, s * 0.06f), p);
+                    break;
+                case "key":
+                    c.drawCircle(x - s * 0.16f, y, s * 0.20f, p);
+                    c.drawLine(x + s * 0.04f, y, x + s * 0.42f, y, p);
+                    c.drawLine(x + s * 0.28f, y, x + s * 0.28f, y + s * 0.18f, p);
+                    c.drawLine(x + s * 0.42f, y, x + s * 0.42f, y + s * 0.14f, p);
+                    break;
+                case "lock":
+                    c.drawRoundRect(x - s * 0.32f, y - s * 0.06f, x + s * 0.32f, y + s * 0.40f, s * 0.08f, s * 0.08f, p);
+                    c.drawArc(new RectF(x - s * 0.20f, y - s * 0.40f, x + s * 0.20f, y + s * 0.06f), 180, 180, false, p);
+                    break;
+                case "palette":
+                    c.drawCircle(x, y, s * 0.40f, p);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawCircle(x - s * 0.16f, y - s * 0.12f, s * 0.07f, p);
+                    c.drawCircle(x + s * 0.12f, y - s * 0.16f, s * 0.07f, p);
+                    c.drawCircle(x + s * 0.18f, y + s * 0.10f, s * 0.07f, p);
+                    break;
+                case "cpu":
+                    c.drawRoundRect(x - s * 0.26f, y - s * 0.26f, x + s * 0.26f, y + s * 0.26f, s * 0.06f, s * 0.06f, p);
+                    for (int k = -1; k <= 1; k += 2) {
+                        c.drawLine(x + k * s * 0.12f, y - s * 0.26f, x + k * s * 0.12f, y - s * 0.42f, p);
+                        c.drawLine(x + k * s * 0.12f, y + s * 0.26f, x + k * s * 0.12f, y + s * 0.42f, p);
+                        c.drawLine(x - s * 0.26f, y + k * s * 0.12f, x - s * 0.42f, y + k * s * 0.12f, p);
+                        c.drawLine(x + s * 0.26f, y + k * s * 0.12f, x + s * 0.42f, y + k * s * 0.12f, p);
+                    }
+                    break;
                 case "settings":
                     c.drawCircle(x, y, s * 0.28f, p);
                     for (int k = 0; k < 8; k++) {

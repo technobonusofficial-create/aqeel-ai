@@ -1,14 +1,16 @@
 package com.cybertitanium.myra;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 
 /**
- * Continuous 60fps procedural AI orb rendered on Canvas with luminous additive ribbons,
- * 6 selectable styles (Aura, Glass, Boond, Aqeel, Rings, Chrome), size scaling, and
- * smooth transitions across Idle, Listening, Thinking, and Speaking states.
+ * Continuous procedural AI orb rendered directly on transparent Canvas with a strict 1:1 circular
+ * clip and bounded circular outer glow so no rectangular/square background artifact can appear
+ * against light (Pearl) or dark (Dusk/Crimson) themes.
  */
 final class OrbView extends View {
     enum State { IDLE, LISTENING, THINKING, SPEAKING }
@@ -35,14 +37,14 @@ final class OrbView extends View {
     private float phase = 0f;
     private long lastTick = SystemClock.elapsedRealtime();
 
-    private LiveClient liveClient;
     private volatile float ttsEnergy = 0f;
 
     OrbView(Context context) {
         super(context);
         setContentDescription("AQEEL AI animated orb");
+        setBackgroundColor(Color.TRANSPARENT);
+        setWillNotDraw(false);
         addPaint.setXfermode(addMode);
-        setLayerType(LAYER_TYPE_HARDWARE, null);
     }
 
     void setStyle(String orbStyle) {
@@ -71,13 +73,39 @@ final class OrbView extends View {
 
     void update(State newState, float micLevel, LiveClient client) {
         this.state = newState == null ? State.IDLE : newState;
-        this.liveClient = client;
         float voiceOut = 0f;
         if (client != null && client.ready()) {
             PlaybackMeter.Pose pose = client.mouthPose();
             voiceOut = pose.open;
         }
         this.targetLevel = Math.max(Math.max(0f, Math.min(1f, micLevel)), Math.max(voiceOut, ttsEnergy));
+    }
+
+    private boolean canAnimate() {
+        if (!motionEnabled) return false;
+        if (Build.VERSION.SDK_INT >= 26) {
+            try { return ValueAnimator.areAnimatorsEnabled(); }
+            catch (Exception ignored) {}
+        }
+        return true;
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE) {
+            lastTick = SystemClock.elapsedRealtime();
+            postInvalidateOnAnimation();
+        }
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility == VISIBLE) {
+            lastTick = SystemClock.elapsedRealtime();
+            postInvalidateOnAnimation();
+        }
     }
 
     @Override
@@ -90,7 +118,6 @@ final class OrbView extends View {
         float dt = Math.min(0.05f, Math.max(0.001f, (now - lastTick) / 1000f));
         lastTick = now;
 
-        // Smoothly interpolate state weights & audio energy
         float lTarget = state == State.LISTENING ? 1f : 0f;
         float tTarget = state == State.THINKING ? 1f : 0f;
         float sTarget = state == State.SPEAKING ? 1f : 0f;
@@ -99,38 +126,40 @@ final class OrbView extends View {
         speakWeight += (sTarget - speakWeight) * Math.min(1f, dt * 6f);
         smoothLevel += (targetLevel - smoothLevel) * (targetLevel > smoothLevel ? 0.35f : 0.16f);
 
-        float speed = motionEnabled
-                ? (1.0f + listenWeight * 0.75f + thinkWeight * 1.45f + speakWeight * 1.15f + smoothLevel * 0.9f)
+        boolean animate = canAnimate();
+        float speed = animate
+                ? (0.95f + listenWeight * 0.80f + thinkWeight * 1.45f + speakWeight * 1.15f + smoothLevel * 0.85f)
                 : 0.0f;
         phase += dt * speed;
 
+        // Centered 1:1 circular drawing region with generous room for circular glow inside bounds
         float cx = w * 0.5f;
         float cy = h * 0.5f;
-        float maxRadius = Math.min(w, h) * 0.38f;
-        float stateBoost = 1.0f + listenWeight * 0.08f + speakWeight * (0.04f + smoothLevel * 0.07f);
-        float breath = motionEnabled ? (float) Math.sin(phase * 1.6f) * 0.018f : 0f;
-        float radius = Math.min(Math.min(w, h) * 0.47f, maxRadius * sizeScale * (stateBoost + breath));
+        float halfMin = Math.min(w, h) * 0.495f;
+        float baseRadius = halfMin * 0.68f;
+        float stateBoost = 1.0f + listenWeight * 0.06f + speakWeight * (0.04f + smoothLevel * 0.06f);
+        float breath = animate ? (float) Math.sin(phase * 1.5f) * 0.015f : 0f;
+        float radius = Math.min(halfMin * 0.78f, baseRadius * sizeScale * (stateBoost + breath));
 
-        // Concentric outer glow rings when Listening / Speaking / Thinking
-        drawOuterGlowAndRings(canvas, cx, cy, radius);
+        // 1) Strictly circular outer glow and concentric ripple rings (zero rectangular clipping)
+        drawOuterGlowAndRings(canvas, cx, cy, radius, halfMin);
 
-        // Clip to sphere
+        // 2) Strict circular clip for sphere core, layered ribbons, and specular highlights
         canvas.save();
         clipPath.reset();
         clipPath.addCircle(cx, cy, radius, Path.Direction.CW);
         canvas.clipPath(clipPath);
 
-        // Deep sphere core background
         paint.setStyle(Paint.Style.FILL);
         if ("Glass".equals(style)) {
-            paint.setShader(new RadialGradient(cx - radius * 0.25f, cy - radius * 0.25f, radius * 1.35f,
+            paint.setShader(new RadialGradient(cx - radius * 0.25f, cy - radius * 0.25f, radius * 1.32f,
                     new int[]{0xFF28436A, 0xFF0F1B33, 0xFF050A14}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         } else if ("Chrome".equals(style)) {
-            paint.setShader(new RadialGradient(cx - radius * 0.22f, cy - radius * 0.28f, radius * 1.3f,
+            paint.setShader(new RadialGradient(cx - radius * 0.22f, cy - radius * 0.28f, radius * 1.28f,
                     new int[]{0xFFE2EEFF, 0xFF5D6C86, 0xFF151C2B, 0xFF060910}, new float[]{0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
         } else {
-            paint.setShader(new RadialGradient(cx, cy, radius * 1.05f,
-                    new int[]{0xFF111322, 0xFF070912, 0xFF020307}, new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+            paint.setShader(new RadialGradient(cx, cy, radius,
+                    new int[]{0xFF0D1120, 0xFF060811, 0xFF020307}, new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
         }
         canvas.drawCircle(cx, cy, radius, paint);
         paint.setShader(null);
@@ -149,49 +178,57 @@ final class OrbView extends View {
             drawRibbonCore(canvas, cx, cy, radius, false);
         }
 
-        // Specular top glass arc + subtle vignette rim inside sphere
+        // Top glass specular sheen inside the sphere
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new RadialGradient(cx, cy - radius * 0.58f, radius * 0.85f,
-                new int[]{0x38FFFFFF, 0x0DFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        paint.setShader(new RadialGradient(cx, cy - radius * 0.56f, radius * 0.82f,
+                new int[]{0x3CFFFFFF, 0x10FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         canvas.drawCircle(cx, cy, radius, paint);
         paint.setShader(null);
 
         canvas.restore();
 
-        // Crisp translucent outer glass rim matching reference video
+        // 3) Crisp circular translucent outer rim
         ringPaint.setStyle(Paint.Style.STROKE);
-        ringPaint.setStrokeWidth(Math.max(1.5f, radius * 0.025f));
+        ringPaint.setStrokeWidth(Math.max(1.5f, radius * 0.024f));
         ringPaint.setShader(new LinearGradient(cx - radius, cy - radius, cx + radius, cy + radius,
-                new int[]{0xB0FFFFFF, 0x33A8D8FF, 0x70FF88D0, 0x90FFFFFF}, null, Shader.TileMode.CLAMP));
+                new int[]{0xB8FFFFFF, 0x3BA8D8FF, 0x7AFF88D0, 0x99FFFFFF}, null, Shader.TileMode.CLAMP));
         canvas.drawCircle(cx, cy, radius, ringPaint);
         ringPaint.setShader(null);
 
-        if (isShown() && (motionEnabled || listenWeight > 0.02f || thinkWeight > 0.02f || speakWeight > 0.02f)) {
+        if (isShown() && getWindowVisibility() == VISIBLE
+                && (animate || listenWeight > 0.02f || thinkWeight > 0.02f || speakWeight > 0.02f)) {
             postInvalidateOnAnimation();
         }
     }
 
-    private void drawOuterGlowAndRings(Canvas canvas, float cx, float cy, float radius) {
+    private void drawOuterGlowAndRings(Canvas canvas, float cx, float cy, float radius, float halfMin) {
         float active = Math.max(listenWeight, Math.max(thinkWeight * 0.85f, speakWeight));
-        // Soft ambient halo behind sphere
-        paint.setStyle(Paint.Style.FILL);
-        int haloAlpha = Math.round(52 + active * 70 + smoothLevel * 45);
-        int c1 = Color.argb(haloAlpha, 120, 95, 255);
-        int c2 = Color.argb(haloAlpha / 2, 0, 215, 255);
-        paint.setShader(new RadialGradient(cx, cy, radius * (1.42f + active * 0.25f),
-                new int[]{c1, c2, 0x00000000}, new float[]{0.35f, 0.68f, 1f}, Shader.TileMode.CLAMP));
-        canvas.drawCircle(cx, cy, radius * 1.7f, paint);
-        paint.setShader(null);
+        float glowRadius = Math.min(halfMin * 0.99f, radius * (1.28f + active * 0.10f));
+        if (glowRadius > radius) {
+            paint.setStyle(Paint.Style.FILL);
+            int haloAlpha = Math.round(44 + active * 64 + smoothLevel * 38);
+            int c1 = Color.argb(Math.min(180, haloAlpha), 108, 118, 255);
+            int c2 = Color.argb(Math.min(120, haloAlpha / 2), 0, 212, 255);
+            paint.setShader(new RadialGradient(cx, cy, glowRadius,
+                    new int[]{c1, c2, 0x00000000},
+                    new float[]{Math.min(0.65f, radius / glowRadius), 0.84f, 1.0f},
+                    Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, glowRadius, paint);
+            paint.setShader(null);
+        }
 
-        // Concentric pulse rings visible during Listening / Speaking / Thinking (video frames 00:07, 00:11)
         if (active > 0.02f) {
             ringPaint.setStyle(Paint.Style.STROKE);
+            ringPaint.setShader(null);
+            float maxRingR = halfMin * 0.96f;
+            float span = Math.max(4f, maxRingR - radius * 1.03f);
             for (int i = 0; i < 3; i++) {
                 float p = (phase * 0.45f + i / 3f) % 1f;
-                float ringR = radius * (1.06f + p * (0.34f + smoothLevel * 0.14f));
-                int alpha = Math.round((1f - p) * active * (95 + smoothLevel * 70));
+                float ringR = radius * 1.03f + p * span * (0.78f + smoothLevel * 0.22f);
+                if (ringR >= maxRingR) continue;
+                int alpha = Math.round((1f - p) * active * (92 + smoothLevel * 65));
                 ringPaint.setStrokeWidth(Math.max(1.2f, radius * 0.018f));
-                ringPaint.setColor(Color.argb(Math.max(0, Math.min(255, alpha)), 225, 240, 255));
+                ringPaint.setColor(Color.argb(Math.max(0, Math.min(255, alpha)), 220, 238, 255));
                 canvas.drawCircle(cx, cy, ringR, ringPaint);
             }
         }
@@ -202,23 +239,23 @@ final class OrbView extends View {
                 ? new int[][]{
                     {0x00FF3B30, 0xFFFF3B30, 0xFFFF9500, 0x00FF9500},
                     {0x0000E5FF, 0xFF00E5FF, 0xFF7B5CFF, 0x007B5CFF},
-                    {0x00FF2E93, 0xFFFF2E93, 0xFFFFD166, 0x00FFD166},
+                    {0x00FF2E93, 0xFFFF2E93, 0xFFFFFFFF, 0x00FFFFFF},
                     {0x0032FFD2, 0xFF32FFD2, 0xFF0099FF, 0x000099FF},
-                    {0x00FF7A00, 0xFFFFC300, 0xFFFF2E93, 0x00FF2E93}
+                    {0x008A5CFF, 0xFF56C8FF, 0xFFFF2E93, 0x00FF2E93}
                 }
                 : new int[][]{
-                    {0x0000F0FF, 0xFF00E5FF, 0xFF2EFFC7, 0x002EFFC7},
-                    {0x00FF1E8A, 0xFFFF1E8A, 0xFFFF5E3A, 0x00FF5E3A},
-                    {0x00FFB800, 0xFFFFC83D, 0xFF00E5FF, 0x0000E5FF},
-                    {0x006A4DFF, 0xFF7A5CFF, 0xFFFF2EB2, 0x00FF2EB2},
-                    {0x0000B4FF, 0xFF3BF0FF, 0xFFFF38B8, 0x00FF38B8}
+                    {0x0000F0FF, 0xFF00E5FF, 0xFF56B4FF, 0x0056B4FF},
+                    {0x00FF1E8A, 0xFFFF2E9D, 0xFFFF8CE0, 0x00FF8CE0},
+                    {0x005C4DFF, 0xFF7A5CFF, 0xFF00E5FF, 0x0000E5FF},
+                    {0x0000B4FF, 0xFF9DF0FF, 0xFFFFFFFF, 0x00FFFFFF},
+                    {0x00FF38B8, 0xFF8C52FF, 0xFF00E5FF, 0x0000E5FF}
                 };
 
-        float amp = 0.24f + listenWeight * 0.10f + speakWeight * (0.08f + smoothLevel * 0.22f) + thinkWeight * 0.06f;
+        float amp = 0.24f + listenWeight * 0.10f + speakWeight * (0.08f + smoothLevel * 0.22f) + thinkWeight * 0.08f;
 
         for (int i = 0; i < palettes.length; i++) {
             canvas.save();
-            float baseAngle = i * 36f + (float) Math.sin(phase * (0.55f + i * 0.11f) + i) * 26f + thinkWeight * phase * 48f;
+            float baseAngle = i * 36f + (float) Math.sin(phase * (0.55f + i * 0.11f) + i) * 26f + thinkWeight * phase * 52f;
             canvas.rotate(baseAngle, cx, cy);
 
             float waveShift = phase * (1.25f + i * 0.23f);
@@ -256,16 +293,15 @@ final class OrbView extends View {
             canvas.restore();
         }
 
-        // Bright luminous core intersection
         addPaint.setStyle(Paint.Style.FILL);
-        addPaint.setShader(new RadialGradient(cx, cy, radius * (0.48f + smoothLevel * 0.16f),
+        addPaint.setShader(new RadialGradient(cx, cy, radius * (0.46f + smoothLevel * 0.16f),
                 new int[]{0x99FFFFFF, 0x4480E8FF, 0x00000000}, null, Shader.TileMode.CLAMP));
-        canvas.drawCircle(cx, cy, radius * 0.65f, addPaint);
+        canvas.drawCircle(cx, cy, radius * 0.62f, addPaint);
         addPaint.setShader(null);
     }
 
     private void drawBoondStyle(Canvas canvas, float cx, float cy, float radius) {
-        int[] colors = {0xFFFF2A85, 0xFF00E5FF, 0xFFFFB703, 0xFF7B2CBF, 0xFF06D6A0};
+        int[] colors = {0xFFFF2A85, 0xFF00E5FF, 0xFF56B4FF, 0xFF7B2CBF, 0xFFFFFFFF};
         for (int i = 0; i < colors.length; i++) {
             double ang = phase * (0.7 + i * 0.15) + i * 1.256;
             float dist = radius * (0.28f + 0.16f * (float) Math.sin(phase * 1.4f + i) + smoothLevel * 0.12f);
@@ -297,7 +333,7 @@ final class OrbView extends View {
     }
 
     private void drawRingsStyle(Canvas canvas, float cx, float cy, float radius) {
-        int[] cols = {0xFF00E5FF, 0xFFFF2E93, 0xFFFFC300, 0xFF8338EC};
+        int[] cols = {0xFF00E5FF, 0xFFFF2E93, 0xFFFFFFFF, 0xFF8338EC};
         for (int i = 0; i < cols.length; i++) {
             canvas.save();
             canvas.rotate(i * 42f + phase * (28f + i * 12f), cx, cy);

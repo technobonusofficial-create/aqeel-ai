@@ -5,6 +5,12 @@ public class DirectCommandTest {
     @Test public void englishScroll(){assertEquals("down",DirectCommand.parse("scroll down").action);}
     @Test public void aqeelScroll(){assertEquals("down",DirectCommand.parse("Hey Aqeel, scroll down").action);assertEquals("down",DirectCommand.parse("আকিল, স্ক্রল করো।").action);}
     @Test public void aqeelTap(){assertEquals("search",DirectCommand.parse("Aqeel tap search").label);}
+    @Test public void timerAndControls(){
+        assertEquals("300",DirectCommand.parse("set a timer for 5 minutes").label);
+        assertEquals("up",DirectCommand.parse("brightness up").label);
+        assertEquals("down",DirectCommand.parse("volume down").label);
+        assertEquals("on",DirectCommand.parse("flashlight on").label);
+    }
     @Test public void banglaScroll(){assertEquals("down",DirectCommand.parse("মাইরা, স্ক্রল করো।").action);}
     @Test public void banglaUp(){assertEquals("up",DirectCommand.parse("উপরে স্ক্রল করো").action);}
     @Test public void home(){assertEquals("home",DirectCommand.parse("মাইরা, হোমে যাও।").action);}

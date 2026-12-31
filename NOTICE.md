@@ -1,6 +1,15 @@
 # Attribution & third-party notices
 
-**MYRA Android Assistant Builder Skill**
+**AQEEL AI**
+Developed and owned by **Akil Akhtar**
+- YouTube: https://www.youtube.com/@Techno_Bonus
+- Facebook: https://www.facebook.com/akilbhaiofficial
+- Instagram: https://www.instagram.com/akilbhaiofficial
+- WhatsApp: https://wa.me/917561012501
+
+App ownership does not transfer third-party rights.
+
+**Upstream Reference Baseline: MYRA Android Assistant Builder Skill**
 Copyright © 2026 Cyber Titanium Army
 Official Telegram: https://t.me/+nk7sVaC3mQI2OWI1
 

@@ -39,9 +39,9 @@ final class AutomationState {
         return granted(c)?"○ Android granted · waiting for service":"○ Android Accessibility not enabled";
     }
     static String problem(Context c){
-        if(!new Prefs(c).flag("phone_actions")||!new Prefs(c).flag("direct_touch"))return "বস, MYRA-র Phone control বন্ধ আছে। হোমের Phone control লেখা ট্যাপ করে চালু করুন।";
-        if(granted(c))return "বস, Android অনুমতি আছে, কিন্তু MYRA service সংযুক্ত নয়। Accessibility-তে MYRA বন্ধ করে আবার চালু করুন।";
-        return "বস, Android Settings → Accessibility → MYRA Direct Commands একবার চালু করুন। তারপর হোমে সবুজ Connected দেখাবে।";
+        if(!new Prefs(c).flag("phone_actions")||!new Prefs(c).flag("direct_touch"))return "বস, AQEEL-এর Phone control বন্ধ আছে। হোমের status ট্যাপ করে চালু করুন।";
+        if(granted(c))return "বস, Android অনুমতি আছে, কিন্তু AQEEL service সংযুক্ত নয়। Accessibility-তে AQEEL Direct Commands বন্ধ করে আবার চালু করুন।";
+        return "বস, Android Settings → Accessibility → AQEEL Direct Commands একবার চালু করুন। তারপর হোমে সবুজ Connected দেখাবে।";
     }
     static void open(Context c){
         Intent i=new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);

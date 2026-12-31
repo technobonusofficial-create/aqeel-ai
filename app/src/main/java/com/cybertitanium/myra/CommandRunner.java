@@ -89,7 +89,7 @@ final class CommandRunner {
                 if(!pkg.equals(t.foregroundPackage()))t.launch(launch);t.searchAfterLaunch(pkg,query);
                 return "বস, "+app+" খুলছি; সার্চ বক্স খুঁজছি।";
             }
-            if(Arrays.asList("open_app","youtube_search","web_search","call","answer_call","sms_send","whatsapp_send","telegram_send","telegram_draft","whatsapp_draft","message_draft").contains(c.action))
+            if(Arrays.asList("open_app","youtube_search","web_search","call","answer_call","sms_send","whatsapp_send","telegram_send","telegram_draft","whatsapp_draft","message_draft","timer","brightness","volume","flashlight").contains(c.action))
                 return PhoneActions.run(context,Json.obj("action",c.action,"value",c.label,"message",c.message));
             if(!AutomationState.ready(context)||t==null)return AutomationState.problem(context);
             return t.execute(c);
