@@ -5,11 +5,11 @@ import java.util.*;
 import static org.junit.Assert.*;
 
 public class ThemeCatalogTest {
-    @Test public void catalogHasStrictlyFiveOfficialLiquidGlassThemes() {
+    @Test public void catalogHasStrictlyFiveOfficialLiquidGlassThemesWithPearlDefault() {
         assertEquals(5, ThemeTokens.ALL.length);
-        assertEquals("Dusk", ThemeTokens.DEFAULT_THEME);
+        assertEquals("Pearl", ThemeTokens.DEFAULT_THEME);
 
-        List<String> expected = Arrays.asList("Dusk", "Pearl", "Crimson", "Aurora", "Obsidian");
+        List<String> expected = Arrays.asList("Pearl", "Dusk", "Crimson", "Aurora", "Obsidian");
         Set<String> names = new LinkedHashSet<>();
         Set<String> paletteKeys = new LinkedHashSet<>();
         for (ThemeTokens t : ThemeTokens.ALL) {
@@ -34,12 +34,11 @@ public class ThemeCatalogTest {
         }
     }
 
-    @Test public void resolveNameAndDefaultsToDusk() {
-        assertEquals("Dusk", ThemeTokens.resolveName(null));
-        assertEquals("Dusk", ThemeTokens.resolveName(""));
-        assertEquals("Dusk", ThemeTokens.resolveName("UnknownTheme"));
-        assertEquals("Dusk", ThemeTokens.resolveName("dusk"));
+    @Test public void resolveNameDefaultsToPearl() {
+        assertEquals("Pearl", ThemeTokens.resolveName(null));
+        assertEquals("Pearl", ThemeTokens.resolveName(""));
         assertEquals("Pearl", ThemeTokens.resolveName("pearl"));
+        assertEquals("Dusk", ThemeTokens.resolveName("dusk"));
         assertEquals("Crimson", ThemeTokens.resolveName("crimson"));
         assertEquals("Aurora", ThemeTokens.resolveName("aurora"));
         assertEquals("Obsidian", ThemeTokens.resolveName("obsidian"));

@@ -130,7 +130,7 @@ public final class MainActivity extends Activity {
             @Override public void onOrbChanged() {
                 applyOrbPreferences(homeOrb);
                 applyOrbPreferences(listenOrb);
-                if (backdrop != null) backdrop.setMotion(prefs.flag("motion_enabled"));
+                onOrbPrefsSync();
             }
             @Override public void onProfileChanged() {
                 updateGreeting();
@@ -159,7 +159,15 @@ public final class MainActivity extends Activity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         buildUi();
         applyThemeChrome();
+        onOrbPrefsSync();
         installBundledWake();
+    }
+
+    private void onOrbPrefsSync() {
+        if (backdrop != null) {
+            backdrop.setMotion(prefs.flag("motion_enabled"));
+            backdrop.setBlurRadius(SettingsPanels.blurRadius(prefs));
+        }
     }
 
     private boolean isAssistant(Intent i) {
@@ -198,6 +206,7 @@ public final class MainActivity extends Activity {
         if (backdrop != null) {
             backdrop.setTheme(ui.theme);
             backdrop.setMotion(prefs.flag("motion_enabled"));
+            backdrop.setBlurRadius(SettingsPanels.blurRadius(prefs));
         }
     }
 
@@ -314,71 +323,61 @@ public final class MainActivity extends Activity {
 
     private LinearLayout buildHomeView() {
         ThemeTokens t = ui.theme;
+        // Locked non-scrolling full-height Home screen fitting cleanly inside one viewport
         LinearLayout container = ui.vertical();
         container.setClipChildren(false);
         container.setClipToPadding(false);
         container.setGravity(Gravity.CENTER_HORIZONTAL);
+        container.setPadding(0, dp(4), 0, dp(8));
 
-        ScrollView sv = new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
-        sv.setVerticalFadingEdgeEnabled(false);
-        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        sv.setFillViewport(true);
-        sv.setClipChildren(false);
-        sv.setClipToPadding(false);
-        sv.setPadding(0, dp(10), 0, dp(110));
-
-        LinearLayout inner = ui.vertical();
-        inner.setClipChildren(false);
-        inner.setClipToPadding(false);
-        inner.setGravity(Gravity.CENTER_HORIZONTAL);
-        sv.addView(inner, new ScrollView.LayoutParams(-1, -2));
-        container.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        View topSpacer = new View(this);
+        container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 0.35f));
 
         // Unclipped 1:1 orb container with >= 28dp internal safe margin inside OrbView
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int orbBox = Math.max(dp(190), Math.min(Math.round(screenW * 0.56f), Math.round(screenH * 0.29f)));
+        int orbBox = Math.max(dp(146), Math.min(Math.round(screenW * 0.46f), Math.round(screenH * 0.23f)));
         homeOrb = new OrbView(this);
         applyOrbPreferences(homeOrb);
         homeOrb.setOnClickListener(v -> startListeningFlow());
-        LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(orbBox, orbBox);
-        orbLp.topMargin = dp(8);
-        inner.addView(homeOrb, orbLp);
+        container.addView(homeOrb, new LinearLayout.LayoutParams(orbBox, orbBox));
 
-        homeGreeting = ui.text(ProfileStore.hasDisplayName(this) ? "Hello, " + ProfileStore.displayName(this) + "!" : "Hello!", 26, t.textPrimary);
+        homeGreeting = ui.text(ProfileStore.hasDisplayName(this) ? "Hello, " + ProfileStore.displayName(this) + "!" : "Hello!", 24, t.textPrimary);
         homeGreeting.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         homeGreeting.setGravity(Gravity.CENTER);
-        inner.addView(homeGreeting);
+        container.addView(homeGreeting);
 
-        ui.gap(inner, 4);
-        homeSubtitle = ui.text("How can I help you today?", 14, t.textSecondary);
+        ui.gap(container, 3);
+        homeSubtitle = ui.text("How can I help you today?", 13.5f, t.textSecondary);
         homeSubtitle.setGravity(Gravity.CENTER);
-        inner.addView(homeSubtitle);
+        container.addView(homeSubtitle);
 
-        ui.gap(inner, 8);
+        ui.gap(container, 8);
         homeStatusPill = ui.text(AutomationState.status(this), 11.5f, t.accentBlue);
         homeStatusPill.setGravity(Gravity.CENTER);
         homeStatusPill.setPadding(dp(14), dp(8), dp(14), dp(8));
         homeStatusPill.setMinimumHeight(dp(36));
         homeStatusPill.setBackground(ui.glassCard(18));
+        Ui.clearShadow(homeStatusPill);
         homeStatusPill.setClickable(true);
         homeStatusPill.setFocusable(true);
         homeStatusPill.setOnClickListener(v -> controlSetup());
-        inner.addView(homeStatusPill, new LinearLayout.LayoutParams(-2, -2));
+        container.addView(homeStatusPill, new LinearLayout.LayoutParams(-2, -2));
 
         homeCameraCard = ui.vertical();
         homeCameraCard.setPadding(dp(8), dp(8), dp(8), dp(8));
         homeCameraCard.setBackground(ui.glassCard(18));
+        Ui.clearShadow(homeCameraCard);
         homeCameraCard.setVisibility(View.GONE);
         homeCameraPreview = new ImageView(this);
         homeCameraPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        homeCameraCard.addView(homeCameraPreview, new LinearLayout.LayoutParams(dp(150), dp(92)));
+        homeCameraCard.addView(homeCameraPreview, new LinearLayout.LayoutParams(dp(140), dp(84)));
         LinearLayout.LayoutParams camLp = new LinearLayout.LayoutParams(-2, -2);
-        camLp.topMargin = dp(8);
-        inner.addView(homeCameraCard, camLp);
+        camLp.topMargin = dp(6);
+        container.addView(homeCameraCard, camLp);
 
-        ui.gap(inner, 14);
+        View midSpacer = new View(this);
+        container.addView(midSpacer, new LinearLayout.LayoutParams(1, 0, 0.65f));
 
         LinearLayout row1 = ui.row();
         LinearLayout cardVoice = makeFeatureCard("mic", "Voice Mode", "Talk hands free", v -> startListeningFlow());
@@ -393,9 +392,9 @@ public final class MainActivity extends Activity {
         c2Lp.leftMargin = dp(6);
         row1.addView(cardVoice, c1Lp);
         row1.addView(cardLens, c2Lp);
-        inner.addView(row1, new LinearLayout.LayoutParams(-1, -2));
+        container.addView(row1, new LinearLayout.LayoutParams(-1, -2));
 
-        ui.gap(inner, 12);
+        ui.gap(container, 10);
 
         LinearLayout row2 = ui.row();
         LinearLayout cardTrig = makeFeatureCard("bolt", "Triggers", totalActiveTriggers() + " on", v -> showTab(TAB_TRIGGERS, true));
@@ -410,9 +409,8 @@ public final class MainActivity extends Activity {
         c4Lp.leftMargin = dp(6);
         row2.addView(cardTrig, c3Lp);
         row2.addView(cardChat, c4Lp);
-        inner.addView(row2, new LinearLayout.LayoutParams(-1, -2));
+        container.addView(row2, new LinearLayout.LayoutParams(-1, -2));
 
-        ui.gap(inner, 6);
         return container;
     }
 
@@ -544,7 +542,7 @@ public final class MainActivity extends Activity {
         chatScroll.setVerticalFadingEdgeEnabled(false);
         chatScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         chatScroll.setClipToPadding(false);
-        chatScroll.setPadding(0, 0, 0, dp(110));
+        chatScroll.setPadding(0, 0, 0, dp(115));
         chatList = ui.vertical();
         chatScroll.addView(chatList, new ScrollView.LayoutParams(-1, -2));
         glassContainer.addView(chatScroll, new LinearLayout.LayoutParams(-1, -1));
@@ -630,7 +628,7 @@ public final class MainActivity extends Activity {
         sv.setVerticalFadingEdgeEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setClipToPadding(false);
-        sv.setPadding(0, dp(4), 0, dp(110));
+        sv.setPadding(0, dp(4), 0, dp(115));
 
         triggersView = ui.vertical();
         sv.addView(triggersView, new ScrollView.LayoutParams(-1, -2));
@@ -1048,9 +1046,10 @@ public final class MainActivity extends Activity {
                 GradientDrawable haloBg = new GradientDrawable();
                 haloBg.setShape(GradientDrawable.OVAL);
                 haloBg.setColor(t.accentRedGlow);
+                haloBg.setStroke(dp(2), ThemeTokens.withAlpha(t.primaryAccent, 0xCC));
                 micHalo.setBackground(haloBg);
-                micHalo.setAlpha(0.38f);
-                fabWrap.addView(micHalo, new FrameLayout.LayoutParams(dp(70), dp(70), Gravity.CENTER));
+                micHalo.setAlpha(0.26f);
+                fabWrap.addView(micHalo, new FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER));
 
                 micFab = new FrameLayout(this);
                 GradientDrawable micGrad = new GradientDrawable(
@@ -1158,7 +1157,7 @@ public final class MainActivity extends Activity {
     private void enterListeningView() {
         listeningOverlay = true;
         if (backdrop != null) backdrop.setListening(true);
-        if (micFabIcon != null) micFabIcon.setType("stop");
+        if (micFabIcon != null) micFabIcon.setType("eq");
         composerDock.setVisibility(View.GONE);
 
         View[] tabs = {homeView, chatView, triggersScroll, settingsView};
@@ -1344,17 +1343,23 @@ public final class MainActivity extends Activity {
             listenOrb.update(orbState, micLvl, ready ? s.live : null);
         }
 
+        boolean activeVoiceUi = listeningOverlay || ready || orbState == OrbView.State.SPEAKING;
+        if (micFabIcon != null) {
+            String targetType = activeVoiceUi ? "eq" : "mic";
+            if (!targetType.equals(micFabIcon.type)) micFabIcon.setType(targetType);
+        }
+
         if (micHalo != null) {
-            if ((listeningOverlay || ready) && prefs.flag("motion_enabled")) {
-                micPulsePhase += 0.14f;
-                float scale = 1.0f + 0.15f * (float) Math.abs(Math.sin(micPulsePhase)) + micLvl * 0.22f;
-                micHalo.setScaleX(scale);
-                micHalo.setScaleY(scale);
-                micHalo.setAlpha(0.55f + 0.25f * (float) Math.sin(micPulsePhase));
+            if (activeVoiceUi && prefs.flag("motion_enabled")) {
+                micPulsePhase = (micPulsePhase + 0.055f) % 1.0f;
+                float rippleScale = 1.0f + micPulsePhase * (0.42f + micLvl * 0.16f + ttsLvl * 0.16f);
+                micHalo.setScaleX(rippleScale);
+                micHalo.setScaleY(rippleScale);
+                micHalo.setAlpha((1.0f - micPulsePhase) * 0.68f);
             } else {
                 micHalo.setScaleX(1.0f);
                 micHalo.setScaleY(1.0f);
-                micHalo.setAlpha(listeningOverlay || ready ? 0.65f : 0.28f);
+                micHalo.setAlpha(activeVoiceUi ? 0.50f : 0.24f);
             }
         }
 

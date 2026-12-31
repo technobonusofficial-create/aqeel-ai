@@ -79,7 +79,7 @@ final class SettingsPanels {
         container.setVerticalFadingEdgeEnabled(false);
         container.setOverScrollMode(View.OVER_SCROLL_NEVER);
         container.setClipToPadding(false);
-        container.setPadding(0, dp(4), 0, dp(110));
+        container.setPadding(0, dp(4), 0, dp(115));
         root = ui.vertical();
         container.addView(root, new ScrollView.LayoutParams(-1, -2));
         render();
@@ -191,6 +191,12 @@ final class SettingsPanels {
         catch (Exception e) { return 1.0f; }
     }
 
+    static float blurRadius(Prefs p) {
+        if (p == null) return 22f;
+        try { return Math.max(0f, Math.min(40f, Float.parseFloat(p.get("glass_blur", "22")))); }
+        catch (Exception e) { return 22f; }
+    }
+
     void render() {
         if (root == null) return;
         root.removeAllViews();
@@ -235,7 +241,7 @@ final class SettingsPanels {
         root.addView(title);
         ui.gap(root, 10);
 
-        // Standalone single frosted glass Profile Header card (22dp radius, 18dp/16dp pad, 12dp bottom gap)
+        // 1. Upgraded Profile Card at top of Settings (large circular avatar with soft accent ring + bold User Name + AQEEL AI frosted pill + Edit button)
         LinearLayout profileCard = ui.row();
         profileCard.setPadding(dp(18), dp(16), dp(18), dp(16));
         profileCard.setBackground(ui.glassCard(22));
@@ -246,39 +252,116 @@ final class SettingsPanels {
         profileCard.setOnClickListener(v -> open(PROFILE));
 
         FrameLayout avatarWrap = new FrameLayout(activity);
+        GradientDrawable ringBg = new GradientDrawable();
+        ringBg.setShape(GradientDrawable.OVAL);
+        ringBg.setStroke(dp(2), ThemeTokens.withAlpha(t.primaryAccent, 0xCC));
+        ringBg.setColor(t.tint);
+        avatarWrap.setBackground(ringBg);
+        avatarWrap.setPadding(dp(3), dp(3), dp(3), dp(3));
         avatarWrap.setClickable(true);
         avatarWrap.setFocusable(true);
         avatarWrap.setContentDescription("Change profile photo");
         avatarWrap.setOnClickListener(v -> showProfilePhotoMenu());
-        avatarWrap.addView(buildAvatarView(46), new FrameLayout.LayoutParams(dp(46), dp(46)));
-        profileCard.addView(avatarWrap, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        avatarWrap.addView(buildAvatarView(54), new FrameLayout.LayoutParams(-1, -1));
+        profileCard.addView(avatarWrap, new LinearLayout.LayoutParams(dp(60), dp(60)));
 
         LinearLayout pWords = ui.vertical();
-        pWords.setPadding(dp(12), 0, dp(8), 0);
+        pWords.setPadding(dp(14), 0, dp(8), 0);
         boolean hasName = ProfileStore.hasDisplayName(activity);
-        TextView pName = ui.text(hasName ? ProfileStore.displayName(activity) : "Set your profile name", 16, hasName ? t.textPrimary : t.textSecondary);
-        pName.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextView pName = ui.text(hasName ? ProfileStore.displayName(activity) : "Set your profile name", 17.5f, hasName ? t.textPrimary : t.textSecondary);
+        pName.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         pName.setMaxLines(1);
         pName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         pWords.addView(pName);
-        ui.gap(pWords, 2);
-        TextView pSub = ui.text("AQEEL AI Voice Assistant", 12, t.accentBlue);
-        pSub.setMaxLines(1);
-        pSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        pWords.addView(pSub);
+        ui.gap(pWords, 5);
+
+        TextView badge = ui.text("AQEEL AI", 10.5f, t.textPrimary);
+        badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        badge.setLetterSpacing(0.08f);
+        badge.setPadding(dp(9), dp(3), dp(9), dp(3));
+        GradientDrawable bBg = new GradientDrawable();
+        bBg.setColor(t.light ? 0x20101828 : 0x29FFFFFF);
+        bBg.setCornerRadius(dp(999));
+        bBg.setStroke(Math.max(1, dp(1)), t.border);
+        badge.setBackground(bBg);
+        pWords.addView(badge, new LinearLayout.LayoutParams(-2, -2));
         profileCard.addView(pWords, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView editProfileBtn = ui.text("Edit", 12.5f, t.textPrimary);
-        editProfileBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        editProfileBtn.setPadding(dp(14), dp(10), dp(14), dp(10));
+        TextView editProfileBtn = ui.text("Edit", 13, t.textPrimary);
+        editProfileBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        editProfileBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
         editProfileBtn.setMinimumHeight(dp(48));
         editProfileBtn.setGravity(Gravity.CENTER);
-        editProfileBtn.setBackground(ui.glassDetailRow(14));
+        editProfileBtn.setBackground(ui.glassCard(18));
+        Ui.clearShadow(editProfileBtn);
         editProfileBtn.setOnClickListener(v -> open(PROFILE));
         profileCard.addView(editProfileBtn);
 
         root.addView(profileCard, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 12);
+
+        // 2. Inline Appearance & Themes directly BELOW Profile Card (one-tap 5 swatches + Orb Size & Glass Blur sliders)
+        LinearLayout inlineAppearance = card("Appearance & Themes", "One-tap Liquid Glass theme (" + t.name + ") · Live sliders below.", 0);
+        LinearLayout swatchRow = ui.row();
+        for (int i = 0; i < ThemeTokens.ALL.length; i++) {
+            final ThemeTokens item = ThemeTokens.ALL[i];
+            boolean sel = item.name.equals(t.name);
+            LinearLayout sw = ui.vertical();
+            sw.setGravity(Gravity.CENTER_HORIZONTAL);
+            sw.setPadding(dp(4), dp(8), dp(4), dp(8));
+            sw.setMinimumHeight(dp(64));
+            GradientDrawable swBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{item.meshC1, item.background, item.meshC2});
+            swBg.setCornerRadius(dp(16));
+            swBg.setStroke(dp(sel ? 2 : 1), sel ? t.primaryAccent : (t.light ? 0x44101828 : 0x4DFFFFFF));
+            sw.setBackground(swBg);
+            Ui.clearShadow(sw);
+            Ui.attachPressEffect(sw, prefs.flag("motion_enabled"));
+            sw.setClickable(true);
+            sw.setFocusable(true);
+            sw.setContentDescription(item.name + " theme");
+            sw.setOnClickListener(v -> {
+                prefs.setCommit("ui_theme", item.name);
+                host.onThemeChanged();
+            });
+
+            View dot = new View(activity);
+            GradientDrawable dotBg = new GradientDrawable();
+            dotBg.setShape(GradientDrawable.OVAL);
+            dotBg.setColor(item.primaryAccent);
+            dotBg.setStroke(dp(1), 0xAAFFFFFF);
+            dot.setBackground(dotBg);
+            sw.addView(dot, new LinearLayout.LayoutParams(dp(18), dp(18)));
+            ui.gap(sw, 5);
+
+            TextView lbl = ui.text(item.name, 10.5f, item.textPrimary);
+            lbl.setTypeface(Typeface.create(sel ? "sans-serif" : "sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
+            lbl.setMaxLines(1);
+            lbl.setSingleLine(true);
+            lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            sw.addView(lbl);
+
+            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i > 0) sLp.leftMargin = dp(6);
+            swatchRow.addView(sw, sLp);
+        }
+        inlineAppearance.addView(swatchRow, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(inlineAppearance, 10);
+
+        addSlider(inlineAppearance, "Orb Size", 65, 135, Math.round(orbScale() * 100f),
+                v -> String.format(Locale.US, "%.2fx", v / 100f),
+                v -> {
+                    prefs.set("orb_size", String.format(Locale.US, "%.2f", v / 100f));
+                    host.onOrbChanged();
+                    refreshLive();
+                });
+
+        addSlider(inlineAppearance, "Glass Blur", 0, 40, Math.round(blurRadius(prefs)),
+                v -> v + "dp",
+                v -> {
+                    prefs.set("glass_blur", String.valueOf(v));
+                    host.onOrbChanged();
+                });
 
         String apiSub = prefs.secret("gemini").isEmpty() ? "No API key · offline commands active" : prefs.get("model", "gemini-live-1") + " · key saved";
         WakeWords.Config wCfg = WakeWords.buildConfig(activity);
@@ -286,14 +369,14 @@ final class SettingsPanels {
         String phoneSub = AutomationState.ready(activity) ? "Accessibility connected" : "Permissions & Accessibility";
         String autoSub = (TriggerEngine.activeCount(activity) + CustomTriggerStore.enabledCount(activity)) + " active automations";
 
-        // Standalone single frosted glass cards for every Settings category (zero outer double-border box)
+        // 3. Standalone single frosted glass cards for all remaining Settings categories
         hubRow(root, "speaker", "Voice & Speech", prefs.get("voice", "Aoede") + " · " + prefs.get("language", "en") + " · speed & pitch", VOICE, false);
         hubRow(root, "key", "AI & API", apiSub, API, false);
         hubRow(root, "wave", "Wake Word & Identity", wakeSub, WAKE, false);
         hubRow(root, "shield", "Phone Control", phoneSub, PHONE, false);
         hubRow(root, "bolt", "Automation", autoSub, AUTO, false);
         hubRow(root, "lock", "Privacy & Memory", "Memory, identity bio & data controls", PRIVACY, false);
-        hubRow(root, "palette", "Appearance & Themes", ui.theme.name + " · " + prefs.get("orb_style", "Aura") + " orb", APPEAR, false);
+        hubRow(root, "palette", "Orb Style & Motion", prefs.get("orb_style", "Aura") + " · effects & theme cards", APPEAR, false);
         hubRow(root, "cpu", "Advanced", "Diagnostics, live state & control check", ADVANCED, false);
         hubRow(root, "info", "About", "Mohammad Akil Akhtar · AQEEL AI", ABOUT, true);
 

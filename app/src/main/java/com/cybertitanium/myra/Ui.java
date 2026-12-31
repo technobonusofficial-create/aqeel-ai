@@ -285,14 +285,24 @@ final class Ui {
         private float glowWeight = 0f;
         private long lastTick = SystemClock.elapsedRealtime();
 
+        private float blurRadiusDp = 22f;
+
         BackdropView(Context c, ThemeTokens tokens) {
             super(c);
             this.tokens = tokens;
+            setBlurRadius(22f);
+        }
+
+        void setBlurRadius(float radiusDp) {
+            this.blurRadiusDp = Math.max(0f, Math.min(40f, radiusDp));
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 try {
-                    setRenderEffect(RenderEffect.createBlurEffect(22f, 22f, Shader.TileMode.CLAMP));
+                    setRenderEffect(this.blurRadiusDp >= 1f
+                            ? RenderEffect.createBlurEffect(this.blurRadiusDp, this.blurRadiusDp, Shader.TileMode.CLAMP)
+                            : null);
                 } catch (Throwable ignored) {}
             }
+            invalidate();
         }
 
         void setTheme(ThemeTokens tokens) {
@@ -730,6 +740,24 @@ final class Ui {
                     p.setStyle(Paint.Style.FILL);
                     c.drawRoundRect(x - s * 0.28f, y - s * 0.28f, x + s * 0.28f, y + s * 0.28f, s * 0.09f, s * 0.09f, p);
                     break;
+                case "eq": {
+                    p.setStyle(Paint.Style.FILL);
+                    float d = getResources().getDisplayMetrics().density;
+                    float totalH = Math.min(getHeight(), 24f * d);
+                    float barW = Math.max(2.6f * d, totalH * 0.14f);
+                    float gap = barW * 1.45f;
+                    long now = SystemClock.elapsedRealtime();
+                    float[] frac = {0.42f, 0.88f, 0.54f};
+                    for (int k = 0; k < 3; k++) {
+                        float wave = 0.5f + 0.5f * (float) Math.sin(now / 150.0 + k * 1.35);
+                        float h = totalH * (0.28f + 0.68f * (0.4f * frac[k] + 0.6f * wave));
+                        float bx = x + (k - 1) * gap;
+                        c.drawRoundRect(new RectF(bx - barW * 0.5f, y - h * 0.5f, bx + barW * 0.5f, y + h * 0.5f),
+                                barW * 0.5f, barW * 0.5f, p);
+                    }
+                    if (isShown()) postInvalidateOnAnimation();
+                    break;
+                }
                 case "shield": {
                     Path q = new Path();
                     q.moveTo(x, y - s * 0.46f);

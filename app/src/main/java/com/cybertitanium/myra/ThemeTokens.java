@@ -5,7 +5,7 @@ package com.cybertitanium.myra;
  * Dusk (Default), Pearl (Light), Crimson (Dark Red), Aurora (Emerald), Obsidian (Smoke).
  */
 final class ThemeTokens {
-    static final String DEFAULT_THEME = "Dusk";
+    static final String DEFAULT_THEME = "Pearl";
     static final String DUSK = "Dusk", PEARL = "Pearl", CRIMSON = "Crimson", AURORA = "Aurora", OBSIDIAN = "Obsidian";
 
     final String id;
@@ -174,8 +174,8 @@ final class ThemeTokens {
     }
 
     static final ThemeTokens[] ALL = {
+            new ThemeTokens("pearl",    "Pearl",    true,  0xFFDCEBFF, 0xFFFFE6D2, 0xFFE6E2FF, 0xFFF3F6FB, 0x8FFFFFFF, 0xFF007AFF),
             new ThemeTokens("dusk",     "Dusk",     false, 0xFF3D5270, 0xFFD69F76, 0xFFB88C6F, 0xFF2C3545, 0x1FFFFFFF, 0xFFFF2B2B),
-            new ThemeTokens("pearl",    "Pearl",    true,  0xFFE3F0FF, 0xFFFDE8D7, 0xFFEAE6FF, 0xFFF4F6FA, 0x8CFFFFFF, 0xFF007AFF),
             new ThemeTokens("crimson",  "Crimson",  false, 0xFF1A0B0E, 0xFF5C111E, 0xFF2A0810, 0xFF0D0608, 0x14FFFFFF, 0xFFFF2E4C),
             new ThemeTokens("aurora",   "Aurora",   false, 0xFF0B3B49, 0xFF1D8A78, 0xFF5B2C6F, 0xFF0A1424, 0x1AFFFFFF, 0xFF00F5D4),
             new ThemeTokens("obsidian", "Obsidian", false, 0xFF1F2937, 0xFF374151, 0xFF111827, 0xFF090B0E, 0x12FFFFFF, 0xFF38BDF8)
@@ -218,7 +218,7 @@ final class ThemeTokens {
     }
 
     static ThemeTokens of(Prefs prefs) {
-        String raw = prefs == null ? DEFAULT_THEME : prefs.get("ui_theme", DEFAULT_THEME);
+        String raw = prefs == null ? "pearl" : prefs.themeId();
         return byName(raw);
     }
 
