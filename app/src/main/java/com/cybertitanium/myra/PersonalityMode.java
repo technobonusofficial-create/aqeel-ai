@@ -136,10 +136,17 @@ final class PersonalityMode {
     }
 
     static String liveDeviceClockContext(java.util.Calendar cal, java.util.TimeZone tz) {
-        String time24 = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(cal.getTime());
-        String time12 = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(cal.getTime());
-        String dateStr = new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH).format(cal.getTime());
-        String tzId = tz == null ? "UTC" : tz.getID();
+        java.util.TimeZone effectiveTz = tz != null ? tz : cal.getTimeZone();
+        java.text.SimpleDateFormat f24 = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US);
+        java.text.SimpleDateFormat f12 = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US);
+        java.text.SimpleDateFormat fd = new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH);
+        f24.setTimeZone(effectiveTz);
+        f12.setTimeZone(effectiveTz);
+        fd.setTimeZone(effectiveTz);
+        String time24 = f24.format(cal.getTime());
+        String time12 = f12.format(cal.getTime());
+        String dateStr = fd.format(cal.getTime());
+        String tzId = effectiveTz == null ? "UTC" : effectiveTz.getID();
         return "[LIVE DEVICE CONTEXT — ALWAYS TRUST THIS EXACTLY]\n"
                 + "Current Local Time: " + time12 + " (" + time24 + ")\n"
                 + "Current Date: " + dateStr + "\n"
