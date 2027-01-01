@@ -82,13 +82,14 @@ final class Ui {
         view.setOutlineProvider(null);
     }
 
-    /** Clean frosted Liquid Glass card: flat fill, 22dp radius, uniform 1dp border, zero dark bottom border/shadow. */
+    /** Clean frosted Liquid Glass card: flat fill, slim 0.9dp specular border, zero dark bottom border/shadow. */
     private GradientDrawable liquidSurface(int fillColor, int bottomColor, int radiusDp, int strokeColor) {
         GradientDrawable d = new GradientDrawable(
-                fillColor == bottomColor ? GradientDrawable.Orientation.TOP_BOTTOM : GradientDrawable.Orientation.TOP_BOTTOM,
+                GradientDrawable.Orientation.TOP_BOTTOM,
                 fillColor == bottomColor ? new int[]{fillColor, fillColor} : new int[]{fillColor, bottomColor});
         d.setCornerRadius(dp(radiusDp));
-        d.setStroke(Math.max(1, dp(1)), strokeColor);
+        float density = c.getResources().getDisplayMetrics().density;
+        d.setStroke(Math.max(1, Math.round(0.9f * density)), strokeColor);
         return d;
     }
 
@@ -242,15 +243,36 @@ final class Ui {
             int a = event.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 v.animate().cancel();
-                v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(120)
+                v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(110)
                         .setInterpolator(new DecelerateInterpolator()).start();
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 v.animate().cancel();
-                v.animate().scaleX(1f).scaleY(1f).setDuration(220)
-                        .setInterpolator(new OvershootInterpolator(1.6f)).start();
+                v.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                        .setInterpolator(new OvershootInterpolator(1.1f)).start();
             }
             return false;
         });
+    }
+
+    static void springEnter(View view, boolean motionEnabled) {
+        if (view == null) return;
+        view.animate().cancel();
+        if (!motionEnabled) {
+            view.setAlpha(1f);
+            view.setTranslationY(0f);
+            view.setScaleX(1f);
+            view.setScaleY(1f);
+            return;
+        }
+        float offset = 12f * view.getResources().getDisplayMetrics().density;
+        view.setAlpha(0f);
+        view.setTranslationY(offset);
+        view.setScaleX(0.97f);
+        view.setScaleY(0.97f);
+        view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setDuration(320)
+                .setInterpolator(new OvershootInterpolator(1.1f))
+                .start();
     }
 
     LinearLayout vertical() {
@@ -400,8 +422,8 @@ final class Ui {
         sheet.setTranslationY(dp(240));
         sheet.setAlpha(0.75f);
         dlg.show();
-        sheet.animate().translationY(0f).alpha(1f).setDuration(260)
-                .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+        sheet.animate().translationY(0f).alpha(1f).setDuration(320)
+                .setInterpolator(new OvershootInterpolator(1.05f)).start();
         return dlg;
     }
 
@@ -474,7 +496,15 @@ final class Ui {
             w.setDimAmount(theme.light ? 0.28f : 0.46f);
             w.setLayout(dialogW, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+        card.setScaleX(0.94f);
+        card.setScaleY(0.94f);
+        card.setTranslationY(dp(14));
+        card.setAlpha(0.7f);
         dlg.show();
+        card.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f)
+                .setDuration(300)
+                .setInterpolator(new OvershootInterpolator(1.1f))
+                .start();
         return dlg;
     }
 
@@ -520,7 +550,7 @@ final class Ui {
         return new BackdropView(c, theme);
     }
 
-    /** Ambient glassmorphism gradient backdrop matching Dusk/Pearl/Crimson and Listening edge glow. */
+    /** Ambient molten Liquid Glass backdrop with 3 drifting gradient blobs (60fps when motion enabled). */
     static final class BackdropView extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -530,12 +560,12 @@ final class Ui {
         private float glowWeight = 0f;
         private long lastTick = SystemClock.elapsedRealtime();
 
-        private float blurRadiusDp = 22f;
+        private float blurRadiusDp = 24f;
 
         BackdropView(Context c, ThemeTokens tokens) {
             super(c);
             this.tokens = tokens;
-            setBlurRadius(22f);
+            setBlurRadius(24f);
         }
 
         void setBlurRadius(float radiusDp) {
@@ -568,6 +598,24 @@ final class Ui {
         }
 
         @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
+            if (visibility == VISIBLE) {
+                lastTick = SystemClock.elapsedRealtime();
+                postInvalidateOnAnimation();
+            }
+        }
+
+        @Override
+        protected void onVisibilityChanged(View changedView, int visibility) {
+            super.onVisibilityChanged(changedView, visibility);
+            if (visibility == VISIBLE) {
+                lastTick = SystemClock.elapsedRealtime();
+                postInvalidateOnAnimation();
+            }
+        }
+
+        @Override
         protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
@@ -578,29 +626,36 @@ final class Ui {
             float target = listening ? 1f : 0f;
             glowWeight += (target - glowWeight) * Math.min(1f, dt * 5f);
 
-            // 5-theme Liquid Glass Mesh Canvas: base canvas + C1 (top-left), C2 (mid-right), C3 (bottom)
+            // OriginOS 7 Liquid Glass Mesh Canvas: base canvas + 3 slow-drifting blurred blobs
             canvas.drawColor(tokens.background);
 
-            // Mesh C1 top-left radial orb
-            p.setShader(new RadialGradient(w * 0.12f, h * 0.14f, Math.max(w, h) * 0.68f,
+            double t1 = motion ? (now / 5200.0) : 0.0;
+            double t2 = motion ? (now / 6700.0) : 0.0;
+            double t3 = motion ? (now / 7900.0) : 0.0;
+
+            float x1 = w * (0.18f + 0.24f * (float) Math.sin(t1));
+            float y1 = h * (0.18f + 0.16f * (float) Math.cos(t1 * 0.85));
+            p.setShader(new RadialGradient(x1, y1, Math.max(w, h) * 0.68f,
                     new int[]{tokens.meshC1, ThemeTokens.withAlpha(tokens.meshC1, 0x66), 0x00000000},
                     new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, p);
 
-            // Mesh C2 mid-right radial orb
-            p.setShader(new RadialGradient(w * 0.90f, h * 0.52f, Math.max(w, h) * 0.68f,
+            float x2 = w * (0.82f - 0.24f * (float) Math.cos(t2));
+            float y2 = h * (0.46f + 0.20f * (float) Math.sin(t2 * 0.92));
+            p.setShader(new RadialGradient(x2, y2, Math.max(w, h) * 0.68f,
                     new int[]{tokens.meshC2, ThemeTokens.withAlpha(tokens.meshC2, 0x55), 0x00000000},
                     new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, p);
 
-            // Mesh C3 bottom radial orb
-            p.setShader(new RadialGradient(w * 0.45f, h * 0.92f, Math.max(w, h) * 0.65f,
+            float x3 = w * (0.48f + 0.22f * (float) Math.sin(t3 * 1.1));
+            float y3 = h * (0.86f - 0.22f * (float) Math.cos(t3));
+            p.setShader(new RadialGradient(x3, y3, Math.max(w, h) * 0.65f,
                     new int[]{tokens.meshC3, ThemeTokens.withAlpha(tokens.meshC3, 0x55), 0x00000000},
                     new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, p);
             p.setShader(null);
 
-            // Restrained liquid-glass perimeter focus ring while Listening (palette-matched, zero neon/pink)
+            // Restrained liquid-glass perimeter focus ring while Listening (palette-matched)
             if (glowWeight > 0.02f) {
                 float pulse = motion ? (0.86f + 0.14f * (float) Math.sin(now / 450.0)) : 0.9f;
                 int alpha = Math.round(glowWeight * pulse * (tokens.light ? 95 : 135));
@@ -616,7 +671,8 @@ final class Ui {
                 edgePaint.setMaskFilter(null);
             }
 
-            if (isShown() && (Math.abs(target - glowWeight) > 0.01f || (listening && motion))) {
+            if (isShown() && getWindowVisibility() == VISIBLE
+                    && (motion || Math.abs(target - glowWeight) > 0.01f)) {
                 postInvalidateOnAnimation();
             }
         }
@@ -748,6 +804,11 @@ final class Ui {
         void setChecked(boolean value, boolean notify) {
             if (this.checked != value) {
                 this.checked = value;
+                animate().cancel();
+                animate().scaleX(0.94f).scaleY(0.94f).setDuration(90)
+                        .withEndAction(() -> animate().scaleX(1f).scaleY(1f).setDuration(240)
+                                .setInterpolator(new OvershootInterpolator(1.2f)).start())
+                        .start();
                 invalidate();
                 if (notify && listener != null) listener.onToggle(value);
             }
@@ -758,7 +819,7 @@ final class Ui {
         @Override
         protected void onMeasure(int wSpec, int hSpec) {
             float d = getResources().getDisplayMetrics().density;
-            setMeasuredDimension(Math.round(52 * d), Math.round(30 * d));
+            setMeasuredDimension(Math.round(50 * d), Math.round(28 * d));
         }
 
         @Override
@@ -768,22 +829,23 @@ final class Ui {
 
             float target = checked ? 1f : 0f;
             if (Math.abs(target - thumbPos) > 0.01f) {
-                thumbPos += (target - thumbPos) * 0.28f;
+                thumbPos += (target - thumbPos) * 0.30f;
                 postInvalidateOnAnimation();
             } else {
                 thumbPos = target;
             }
 
-            float pad = h * 0.10f;
+            float d = getResources().getDisplayMetrics().density;
+            float pad = h * 0.11f;
             float radius = h * 0.5f;
             int trackColor = blendColor(theme.switchOff, theme.primaryAccent, thumbPos);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(trackColor);
             canvas.drawRoundRect(new RectF(0, 0, w, h), radius, radius, paint);
 
-            // Subtle outline
+            // Slim 0.9dp specular outline
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.5f);
+            paint.setStrokeWidth(Math.max(1f, 0.9f * d));
             paint.setColor(checked ? theme.highlight : theme.border);
             canvas.drawRoundRect(new RectF(1, 1, w - 1, h - 1), radius, radius, paint);
 
@@ -827,6 +889,7 @@ final class Ui {
     static final class Icon extends View {
         String type;
         int color;
+        float strokeDp = 1.75f;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         Icon(Context c, String t) {
@@ -837,6 +900,12 @@ final class Ui {
             super(c);
             this.type = t;
             this.color = color;
+        }
+
+        Icon setStrokeDp(float strokeDp) {
+            this.strokeDp = strokeDp;
+            invalidate();
+            return this;
         }
 
         void setType(String t) {
@@ -856,7 +925,7 @@ final class Ui {
             float s = Math.min(getWidth(), getHeight()) * 0.46f;
             float x = getWidth() / 2f, y = getHeight() / 2f;
             p.setColor(color);
-            p.setStrokeWidth(Math.max(2.0f * d, s * 0.13f));
+            p.setStrokeWidth(Math.max(strokeDp * d, s * 0.11f));
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStyle(Paint.Style.STROKE);

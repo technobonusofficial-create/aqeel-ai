@@ -1,12 +1,12 @@
 package com.cybertitanium.myra;
 
 /**
- * Official 5-theme Liquid Glass catalog for AQEEL AI:
- * Dusk (Default), Pearl (Light), Crimson (Dark Red), Aurora (Emerald), Obsidian (Smoke).
+ * Official 5-theme OriginOS 7 Liquid Glass catalog for AQEEL AI:
+ * Pearl (Default), Blossom (Light Pink), Mint (Light Green), Crimson (Dark Ruby), Obsidian (Dark Glass).
  */
 final class ThemeTokens {
     static final String DEFAULT_THEME = "Pearl";
-    static final String DUSK = "Dusk", PEARL = "Pearl", CRIMSON = "Crimson", AURORA = "Aurora", OBSIDIAN = "Obsidian";
+    static final String PEARL = "Pearl", BLOSSOM = "Blossom", MINT = "Mint", CRIMSON = "Crimson", OBSIDIAN = "Obsidian";
 
     final String id;
     final String name;
@@ -55,11 +55,13 @@ final class ThemeTokens {
         this.tint = withAlpha(primaryAccent, 0x22);
 
         if (light) {
-            this.textPrimary = 0xFF101828;
-            this.textSecondary = 0xFF344054;
-            this.textMuted = 0xFF475467;
+            boolean isBlossom = "blossom".equals(id);
+            boolean isMint = "mint".equals(id);
+            this.textPrimary = isBlossom ? 0xFF2A0B18 : (isMint ? 0xFF062E22 : 0xFF0F172A);
+            this.textSecondary = isBlossom ? 0xFF52283B : (isMint ? 0xFF1A4738 : 0xFF344054);
+            this.textMuted = isBlossom ? 0xFF6B3E52 : (isMint ? 0xFF2C5C4C : 0xFF475467);
 
-            this.border = 0x80FFFFFF;
+            this.border = 0xCCFFFFFF;
             this.highlight = 0xE6FFFFFF;
             this.shadow = 0x00000000;
             this.focus = withAlpha(primaryAccent, 0xCC);
@@ -107,13 +109,13 @@ final class ThemeTokens {
             this.rowGlassBorder = 0x99FFFFFF;
 
             this.saveGradStart = this.accentBlue;
-            this.saveGradEnd = blend(this.accentBlue, 0xFF1D4ED8, 0.35f);
+            this.saveGradEnd = blend(this.accentBlue, blend(primaryAccent, 0xFF000000, 0.34f), 0.55f);
             this.saveText = 0xFFFFFFFF;
             this.saveDisabledBg = 0x20101828;
             this.saveDisabledBorder = 0x33101828;
             this.saveDisabledText = 0x80101828;
         } else {
-            this.textPrimary = 0xFFF8FAFC;
+            this.textPrimary = 0xFFFFFFFF;
             this.textSecondary = 0xFFD9E2EC;
             this.textMuted = 0xFFAAB8C8;
 
@@ -175,9 +177,9 @@ final class ThemeTokens {
 
     static final ThemeTokens[] ALL = {
             new ThemeTokens("pearl",    "Pearl",    true,  0xFFDCEBFF, 0xFFFFE5D0, 0xFFE9E2FF, 0xFFF3F6FC, 0x8FFFFFFF, 0xFF007AFF),
-            new ThemeTokens("dusk",     "Dusk",     false, 0xFF3D5270, 0xFFD69F76, 0xFFB88C6F, 0xFF2B3445, 0x1FFFFFFF, 0xFFFF2B2B),
+            new ThemeTokens("blossom",  "Blossom",  true,  0xFFFFE0EC, 0xFFFFF0F5, 0xFFFDE2F3, 0xFFFFF5F8, 0x94FFFFFF, 0xFFFF3B7F),
+            new ThemeTokens("mint",     "Mint",     true,  0xFFD1FAE5, 0xFFE0F2FE, 0xFFCCFBF1, 0xFFF2FBF7, 0x94FFFFFF, 0xFF00B87C),
             new ThemeTokens("crimson",  "Crimson",  false, 0xFF1A0B0E, 0xFF5C111E, 0xFF2A0810, 0xFF0D0608, 0x14FFFFFF, 0xFFFF2E4C),
-            new ThemeTokens("aurora",   "Aurora",   false, 0xFF0B3B49, 0xFF1D8A78, 0xFF5B2C6F, 0xFF0A1424, 0x1AFFFFFF, 0xFF00F5D4),
             new ThemeTokens("obsidian", "Obsidian", false, 0xFF1F2937, 0xFF374151, 0xFF111827, 0xFF090B0E, 0x12FFFFFF, 0xFF38BDF8)
     };
 
@@ -187,23 +189,18 @@ final class ThemeTokens {
         for (ThemeTokens t : ALL) {
             if (t.name.equalsIgnoreCase(s) || t.id.equalsIgnoreCase(s)) return t.name;
         }
-        // Migrate earlier theme names cleanly to closest 5-theme preset
-        if (s.toLowerCase(java.util.Locale.ROOT).contains("pearl")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("silver")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("arctic")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("sapphire")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("champagne")) {
-            return PEARL;
+        String low = s.toLowerCase(java.util.Locale.ROOT);
+        if (low.contains("blossom") || low.contains("pink") || low.contains("rose")) {
+            return BLOSSOM;
         }
-        if (s.toLowerCase(java.util.Locale.ROOT).contains("emerald")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("teal")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("aqua")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("jade")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("mint")) {
-            return AURORA;
+        if (low.contains("mint") || low.contains("green") || low.contains("emerald")
+                || low.contains("teal") || low.contains("aqua") || low.contains("jade") || low.contains("aurora")) {
+            return MINT;
         }
-        if (s.toLowerCase(java.util.Locale.ROOT).contains("black")
-                || s.toLowerCase(java.util.Locale.ROOT).contains("smoke")) {
+        if (low.contains("crimson") || low.contains("ruby") || low.contains("red")) {
+            return CRIMSON;
+        }
+        if (low.contains("obsidian") || low.contains("black") || low.contains("smoke")) {
             return OBSIDIAN;
         }
         return DEFAULT_THEME;

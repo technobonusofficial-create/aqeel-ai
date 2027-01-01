@@ -9,7 +9,7 @@ public class ThemeCatalogTest {
         assertEquals(5, ThemeTokens.ALL.length);
         assertEquals("Pearl", ThemeTokens.DEFAULT_THEME);
 
-        List<String> expected = Arrays.asList("Pearl", "Dusk", "Crimson", "Aurora", "Obsidian");
+        List<String> expected = Arrays.asList("Pearl", "Blossom", "Mint", "Crimson", "Obsidian");
         Set<String> names = new LinkedHashSet<>();
         Set<String> paletteKeys = new LinkedHashSet<>();
         for (ThemeTokens t : ThemeTokens.ALL) {
@@ -38,9 +38,11 @@ public class ThemeCatalogTest {
         assertEquals("Pearl", ThemeTokens.resolveName(null));
         assertEquals("Pearl", ThemeTokens.resolveName(""));
         assertEquals("Pearl", ThemeTokens.resolveName("pearl"));
-        assertEquals("Dusk", ThemeTokens.resolveName("dusk"));
+        assertEquals("Pearl", ThemeTokens.resolveName("dusk"));
+        assertEquals("Blossom", ThemeTokens.resolveName("blossom"));
+        assertEquals("Mint", ThemeTokens.resolveName("mint"));
         assertEquals("Crimson", ThemeTokens.resolveName("crimson"));
-        assertEquals("Aurora", ThemeTokens.resolveName("aurora"));
+        assertEquals("Mint", ThemeTokens.resolveName("aurora"));
         assertEquals("Obsidian", ThemeTokens.resolveName("obsidian"));
         assertEquals("Pearl", ThemeTokens.resolveName("Pearl White"));
     }

@@ -120,6 +120,7 @@ final class SettingsPanels {
         currentSubpage = subpage;
         render();
         if (container != null) container.post(() -> container.scrollTo(0, 0));
+        if (root != null) Ui.springEnter(root, prefs.flag("motion_enabled"));
     }
 
     void destroy() {
@@ -194,9 +195,9 @@ final class SettingsPanels {
     }
 
     static float blurRadius(Prefs p) {
-        if (p == null) return 22f;
-        try { return Math.max(0f, Math.min(40f, Float.parseFloat(p.get("glass_blur", "22")))); }
-        catch (Exception e) { return 22f; }
+        if (p == null) return 24f;
+        try { return Math.max(0f, Math.min(40f, Float.parseFloat(p.get("glass_blur", "24")))); }
+        catch (Exception e) { return 24f; }
     }
 
     void render() {
@@ -248,7 +249,7 @@ final class SettingsPanels {
 
         // 1. Upgraded Profile Card at top of Settings (large circular avatar with soft accent ring + bold User Name + AQEEL AI frosted pill + Edit button)
         LinearLayout profileCard = ui.row();
-        profileCard.setPadding(dp(18), dp(18), dp(18), dp(18));
+        profileCard.setPadding(dp(18), dp(15), dp(18), dp(15));
         profileCard.setBackground(ui.waterDropCard(22));
         Ui.clearShadow(profileCard);
         Ui.attachPressEffect(profileCard, prefs.flag("motion_enabled"));
@@ -259,37 +260,47 @@ final class SettingsPanels {
         FrameLayout avatarWrap = new FrameLayout(activity);
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setShape(GradientDrawable.OVAL);
-        ringBg.setStroke(dp(2), ThemeTokens.withAlpha(t.primaryAccent, 0xCC));
+        ringBg.setStroke(dp(2), 0xE0FFFFFF);
         ringBg.setColor(t.tint);
         avatarWrap.setBackground(ringBg);
-        avatarWrap.setPadding(dp(3), dp(3), dp(3), dp(3));
+        avatarWrap.setPadding(dp(2), dp(2), dp(2), dp(2));
         avatarWrap.setClickable(true);
         avatarWrap.setFocusable(true);
         avatarWrap.setContentDescription("Change profile photo");
         avatarWrap.setOnClickListener(v -> showProfilePhotoMenu());
-        avatarWrap.addView(buildAvatarView(54), new FrameLayout.LayoutParams(-1, -1));
-        profileCard.addView(avatarWrap, new LinearLayout.LayoutParams(dp(60), dp(60)));
+        avatarWrap.addView(buildAvatarView(52), new FrameLayout.LayoutParams(-1, -1));
+        profileCard.addView(avatarWrap, new LinearLayout.LayoutParams(dp(56), dp(56)));
 
         LinearLayout pWords = ui.vertical();
         pWords.setPadding(dp(14), 0, dp(8), 0);
         boolean hasName = ProfileStore.hasDisplayName(activity);
-        TextView pName = ui.text(hasName ? ProfileStore.displayName(activity) : "Set your profile name", 17.5f, hasName ? t.textPrimary : t.textSecondary);
+        TextView pName = ui.text(hasName ? ProfileStore.displayName(activity) : "Set your profile name", 17f, hasName ? t.textPrimary : t.textSecondary);
         pName.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         pName.setMaxLines(1);
         pName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         pWords.addView(pName);
-        ui.gap(pWords, 5);
+        ui.gap(pWords, 4);
 
-        TextView badge = ui.text("AQEEL AI", 10.5f, t.textPrimary);
+        LinearLayout badgeRow = ui.row();
+        TextView badge = ui.text("AQEEL AI", 10f, t.textPrimary);
         badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         badge.setLetterSpacing(0.08f);
-        badge.setPadding(dp(9), dp(3), dp(9), dp(3));
+        badge.setPadding(dp(8), dp(2), dp(8), dp(2));
         GradientDrawable bBg = new GradientDrawable();
-        bBg.setColor(t.light ? 0x20101828 : 0x29FFFFFF);
+        bBg.setColor(t.light ? 0x160F172A : 0x24FFFFFF);
         bBg.setCornerRadius(dp(999));
         bBg.setStroke(Math.max(1, dp(1)), t.border);
         badge.setBackground(bBg);
-        pWords.addView(badge, new LinearLayout.LayoutParams(-2, -2));
+        badgeRow.addView(badge, new LinearLayout.LayoutParams(-2, -2));
+
+        String nick = prefs.get("profile_nickname", "").trim();
+        if (!nick.isEmpty()) {
+            TextView nickTv = ui.text("  Call me: " + nick, 11.5f, t.textSecondary);
+            nickTv.setMaxLines(1);
+            nickTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            badgeRow.addView(nickTv, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        pWords.addView(badgeRow, new LinearLayout.LayoutParams(-1, -2));
         profileCard.addView(pWords, new LinearLayout.LayoutParams(0, -2, 1f));
 
         TextView editProfileBtn = ui.text("Edit", 13, t.textPrimary);
@@ -354,41 +365,40 @@ final class SettingsPanels {
         inlineAppearance.addView(swatchRow, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(inlineAppearance, 12);
 
-        // Horizontal 6 realistic AI Orb style pills
-        TextView orbHdr = ui.text("AI ORB STYLE", 10.5f, t.textMuted);
-        orbHdr.setLetterSpacing(0.08f);
+        // Original Ribbon Orb style pills (Aura / Glass / Boond / Aqeel / Rings / Chrome)
+        TextView orbHdr = ui.text("Original Ribbon Orb Style", 12f, t.textSecondary);
         inlineAppearance.addView(orbHdr);
-        ui.gap(inlineAppearance, 6);
+        ui.gap(inlineAppearance, 8);
         String activeOrbId = OrbView.resolveStyle(prefs.orbStyle());
-        for (int r = 0; r < 2; r++) {
-            LinearLayout orbRow = ui.row();
-            for (int c = 0; c < 3; c++) {
-                int idx = r * 3 + c;
-                final String orbId = OrbView.STYLES[idx];
-                boolean sel = orbId.equals(activeOrbId);
-                TextView pill = ui.text(OrbView.STYLE_LABELS[idx], 11.5f, sel ? t.chipSelectedText : t.textPrimary);
-                pill.setGravity(Gravity.CENTER);
-                pill.setMinimumHeight(dp(40));
-                pill.setMaxLines(1);
-                pill.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                pill.setPadding(dp(6), dp(8), dp(6), dp(8));
-                pill.setBackground(ui.waterDropDrawable(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 20, sel ? 0 : t.border), 20));
-                pill.setClickable(true);
-                pill.setFocusable(true);
-                Ui.attachPressEffect(pill, prefs.flag("motion_enabled"));
-                pill.setOnClickListener(v -> {
-                    prefs.setCommit("orb_style", orbId);
-                    host.onOrbChanged();
-                    render();
-                });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                if (c > 0) lp.leftMargin = dp(6);
-                orbRow.addView(pill, lp);
-            }
-            inlineAppearance.addView(orbRow, new LinearLayout.LayoutParams(-1, -2));
-            ui.gap(inlineAppearance, 6);
+        HorizontalScrollView orbScroll = new HorizontalScrollView(activity);
+        orbScroll.setHorizontalScrollBarEnabled(false);
+        orbScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout orbRow = ui.row();
+        for (int idx = 0; idx < OrbView.STYLES.length; idx++) {
+            final String orbId = OrbView.STYLES[idx];
+            boolean sel = orbId.equals(activeOrbId);
+            TextView pill = ui.text(OrbView.STYLE_LABELS[idx], 12f, sel ? t.chipSelectedText : t.textPrimary);
+            pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            pill.setGravity(Gravity.CENTER);
+            pill.setMinimumHeight(dp(34));
+            pill.setMaxLines(1);
+            pill.setPadding(dp(14), dp(7), dp(14), dp(7));
+            pill.setBackground(ui.waterDropDrawable(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 999, sel ? 0 : t.border), 999));
+            pill.setClickable(true);
+            pill.setFocusable(true);
+            Ui.attachPressEffect(pill, prefs.flag("motion_enabled"));
+            pill.setOnClickListener(v -> {
+                prefs.setCommit("orb_style", orbId);
+                host.onOrbChanged();
+                render();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            if (idx > 0) lp.leftMargin = dp(8);
+            orbRow.addView(pill, lp);
         }
-        ui.gap(inlineAppearance, 4);
+        orbScroll.addView(orbRow);
+        inlineAppearance.addView(orbScroll, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(inlineAppearance, 12);
 
         // Borderless aligned Orb Size & Glass Blur sliders directly inside outer glass card
         addSlider(inlineAppearance, "Orb Size", 65, 135, Math.round(orbScale() * 100f),
@@ -406,22 +416,16 @@ final class SettingsPanels {
                     host.onOrbChanged();
                 }, false);
 
-        String apiSub = prefs.secret("gemini").isEmpty() ? "Offline" : prefs.get("model", "gemini-live-1");
-        WakeWords.Config wCfg = WakeWords.buildConfig(activity);
-        String wakeSub = (prefs.flag("auto_wake") ? "On · " : "Off · ") + wCfg.displaySummary();
-        String phoneSub = AutomationState.ready(activity) ? "Connected" : "Setup required";
-        String autoSub = (TriggerEngine.activeCount(activity) + CustomTriggerStore.enabledCount(activity)) + " active";
-
-        // 3. Standalone single frosted glass cards for all remaining Settings categories
-        hubRow(root, "speaker", "Voice & Speech", prefs.get("voice", "Aoede") + " · " + prefs.get("language", "en").toUpperCase(Locale.ROOT), VOICE, false);
-        hubRow(root, "key", "AI & API", apiSub, API, false);
-        hubRow(root, "wave", "Wake Word & Identity", wakeSub, WAKE, false);
-        hubRow(root, "shield", "Phone Control", phoneSub, PHONE, false);
-        hubRow(root, "bolt", "Automation", autoSub, AUTO, false);
+        // 3. Headline-only slim standalone frosted glass cards for all remaining Settings categories
+        hubRow(root, "speaker", "Voice & Speech", null, VOICE, false);
+        hubRow(root, "key", "AI & API", null, API, false);
+        hubRow(root, "wave", "Wake Word & Identity", null, WAKE, false);
+        hubRow(root, "shield", "Phone Control", null, PHONE, false);
+        hubRow(root, "bolt", "Automation", null, AUTO, false);
         hubRow(root, "lock", "Privacy & Memory", null, PRIVACY, false);
-        hubRow(root, "palette", "Orb Preview & Effects", OrbView.labelForStyle(prefs.orbStyle()), APPEAR, false);
+        hubRow(root, "palette", "Orb Preview & Effects", null, APPEAR, false);
         hubRow(root, "cpu", "Advanced", null, ADVANCED, false);
-        hubRow(root, "info", "About", "Mohammad Akil Akhtar", ABOUT, true);
+        hubRow(root, "info", "About", null, ABOUT, true);
 
         ui.gap(root, 12);
         TextView sig = ui.text("Developed by Mohammad Akil Akhtar", 12, t.textMuted);
@@ -760,6 +764,7 @@ final class SettingsPanels {
         });
         profileModalDialog = dlg;
         dlg.show();
+        Ui.springEnter(modal, prefs.flag("motion_enabled"));
     }
 
     private void renderProfile() {
@@ -914,8 +919,8 @@ final class SettingsPanels {
     private void hubRow(LinearLayout parent, String icon, String title, String sub, int target, boolean isLast) {
         ThemeTokens t = ui.theme;
         LinearLayout row = ui.row();
-        row.setMinimumHeight(dp(60));
-        row.setPadding(dp(18), dp(18), dp(18), dp(18));
+        row.setMinimumHeight(dp(56));
+        row.setPadding(dp(18), dp(15), dp(18), dp(15));
         row.setBackground(ui.waterDropCard(22));
         Ui.clearShadow(row);
         Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
@@ -924,25 +929,15 @@ final class SettingsPanels {
         row.setOnClickListener(v -> open(target));
 
         Ui.Icon ic = new Ui.Icon(activity, icon, t.textPrimary);
-        row.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        row.addView(ic, new LinearLayout.LayoutParams(dp(22), dp(22)));
 
-        LinearLayout words = ui.vertical();
-        words.setPadding(dp(14), 0, dp(8), 0);
         TextView tvT = ui.text(title, 15.5f, t.textPrimary);
         tvT.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        words.addView(tvT);
-        if (sub != null && !sub.isEmpty()) {
-            ui.gap(words, 2);
-            TextView tvS = ui.text(sub, 11, t.textMuted);
-            tvS.setAlpha(0.45f);
-            tvS.setMaxLines(1);
-            tvS.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            words.addView(tvS);
-        }
-        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        tvT.setPadding(dp(14), 0, dp(8), 0);
+        row.addView(tvT, new LinearLayout.LayoutParams(0, -2, 1f));
 
         Ui.Icon chev = new Ui.Icon(activity, "chevron", t.textMuted);
-        row.addView(chev, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        row.addView(chev, new LinearLayout.LayoutParams(dp(17), dp(17)));
 
         parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
         if (!isLast) ui.gap(parent, 12);
@@ -982,7 +977,7 @@ final class SettingsPanels {
         LinearLayout themesCard = card("Liquid Glass Themes (5)", t.name, 1);
         themesCard.addView(buildThemePreviewTile(t, true, () -> open(THEMES)));
         ui.gap(themesCard, 8);
-        rowAction(themesCard, "Choose Theme (Dusk · Pearl · Crimson · Aurora · Obsidian) ›", () -> open(THEMES));
+        rowAction(themesCard, "Choose Theme (Pearl · Blossom · Mint · Crimson · Obsidian) ›", () -> open(THEMES));
         if (!ThemeTokens.DEFAULT_THEME.equals(t.name)) {
             rowAction(themesCard, "Reset to Default (" + ThemeTokens.DEFAULT_THEME + ")", () -> {
                 prefs.setCommit("ui_theme", ThemeTokens.DEFAULT_THEME);
@@ -1005,7 +1000,8 @@ final class SettingsPanels {
                 chip.setMaxLines(1);
                 chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 chip.setPadding(dp(6), dp(10), dp(6), dp(10));
-                chip.setBackground(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 14, sel ? 0 : t.glassBorderBottom));
+                chip.setBackground(ui.waterDropDrawable(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 14, sel ? 0 : t.glassBorderBottom), 14));
+                Ui.attachPressEffect(chip, prefs.flag("motion_enabled"));
                 chip.setOnClickListener(v -> {
                     prefs.setCommit("orb_style", orbId);
                     host.onOrbChanged();
@@ -2090,7 +2086,7 @@ final class SettingsPanels {
     private LinearLayout card(String title, String sub, int variant) {
         ThemeTokens t = ui.theme;
         LinearLayout c = ui.vertical();
-        c.setPadding(dp(18), dp(18), dp(18), dp(18));
+        c.setPadding(dp(18), dp(15), dp(18), dp(15));
         c.setBackground(ui.glassCard(22));
         Ui.clearShadow(c);
         root.addView(c, new LinearLayout.LayoutParams(-1, -2));

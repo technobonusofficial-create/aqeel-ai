@@ -301,7 +301,7 @@ public final class MainActivity extends Activity {
         top.addView(brandView, new LinearLayout.LayoutParams(0, dp(40), 1f));
 
         bellBtn = new FrameLayout(this);
-        bellBtn.setBackground(ui.waterDropCard(18));
+        bellBtn.setBackground(ui.waterDropCard(21));
         Ui.clearShadow(bellBtn);
         Ui.attachPressEffect(bellBtn, prefs.flag("motion_enabled"));
         bellBtn.setClickable(true);
@@ -310,23 +310,23 @@ public final class MainActivity extends Activity {
         bellBtn.setOnClickListener(v -> showControlNotificationSheet());
 
         bellIcon = new Ui.Icon(this, "bell", t.textPrimary);
-        bellBtn.addView(bellIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+        bellBtn.addView(bellIcon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
 
         bellDot = new View(this);
         bellDot.setBackground(ui.shape(t.primaryAccent, 4, 0));
-        FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP | Gravity.END);
-        dotLp.topMargin = dp(9);
-        dotLp.rightMargin = dp(9);
+        FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dp(7), dp(7), Gravity.TOP | Gravity.END);
+        dotLp.topMargin = dp(8);
+        dotLp.rightMargin = dp(8);
         bellDot.setVisibility(View.GONE);
         bellBtn.addView(bellDot, dotLp);
 
-        top.addView(bellBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        top.addView(bellBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         View hdrGap = new View(this);
-        top.addView(hdrGap, new LinearLayout.LayoutParams(dp(6), 1));
+        top.addView(hdrGap, new LinearLayout.LayoutParams(dp(8), 1));
 
         settingsHdrBtn = new FrameLayout(this);
-        settingsHdrBtn.setBackground(ui.waterDropCard(18));
+        settingsHdrBtn.setBackground(ui.waterDropCard(21));
         Ui.clearShadow(settingsHdrBtn);
         Ui.attachPressEffect(settingsHdrBtn, prefs.flag("motion_enabled"));
         settingsHdrBtn.setClickable(true);
@@ -340,8 +340,8 @@ public final class MainActivity extends Activity {
             }
         });
         settingsHdrIcon = new Ui.Icon(this, "sliders", t.textPrimary);
-        settingsHdrBtn.addView(settingsHdrIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-        top.addView(settingsHdrBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        settingsHdrBtn.addView(settingsHdrIcon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+        top.addView(settingsHdrBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         return top;
     }
@@ -358,11 +358,12 @@ public final class MainActivity extends Activity {
         View topSpacer = new View(this);
         container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 1.0f));
 
-        // Unclipped 188dp AI orb container balanced inside locked non-scrolling Home
+        // Unclipped 188dp-200dp Original Ribbon Orb balanced inside locked non-scrolling Home
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int maxFit = Math.round(screenH * 0.25f);
-        int orbBox = Math.max(dp(168), Math.min(dp(188), Math.min(Math.round(screenW * 0.48f), Math.max(dp(168), maxFit))));
+        int orbBox = Math.max(dp(188), Math.min(dp(200), Math.min(Math.round(screenW * 0.50f), Math.max(dp(188), maxFit))));
+        if (screenH < dp(720)) orbBox = Math.max(dp(168), Math.min(orbBox, maxFit));
         homeOrb = new OrbView(this);
         applyOrbPreferences(homeOrb);
         homeOrb.setOnClickListener(v -> startListeningFlow());
@@ -381,9 +382,9 @@ public final class MainActivity extends Activity {
         ui.gap(container, 8);
         homeStatusPill = ui.text(AutomationState.status(this), 11.5f, t.accentBlue);
         homeStatusPill.setGravity(Gravity.CENTER);
-        homeStatusPill.setPadding(dp(14), dp(8), dp(14), dp(8));
-        homeStatusPill.setMinimumHeight(dp(36));
-        homeStatusPill.setBackground(ui.waterDropCard(18));
+        homeStatusPill.setPadding(dp(14), dp(6), dp(14), dp(6));
+        homeStatusPill.setMinimumHeight(dp(32));
+        homeStatusPill.setBackground(ui.waterDropCard(16));
         Ui.clearShadow(homeStatusPill);
         Ui.attachPressEffect(homeStatusPill, prefs.flag("motion_enabled"));
         homeStatusPill.setClickable(true);
@@ -457,7 +458,10 @@ public final class MainActivity extends Activity {
         card.setOnClickListener(onClick);
 
         Ui.Icon ic = new Ui.Icon(this, iconType, t.textPrimary);
-        card.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        FrameLayout iconWell = new FrameLayout(this);
+        iconWell.setBackground(ui.shape(t.light ? 0x0E0F172A : 0x17FFFFFF, 19, 0));
+        iconWell.addView(ic, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        card.addView(iconWell, new LinearLayout.LayoutParams(dp(38), dp(38)));
         ui.gap(card, 9);
 
         TextView tvTitle = ui.text(title, 15.5f, t.textPrimary);
@@ -564,18 +568,53 @@ public final class MainActivity extends Activity {
         ui.gap(page, 10);
 
         LinearLayout glassContainer = ui.vertical();
-        glassContainer.setBackground(ui.colorfulGlassCard(22, 0));
-        glassContainer.setPadding(dp(12), dp(12), dp(12), dp(12));
+        glassContainer.setBackground(ui.glassCard(26));
+        Ui.clearShadow(glassContainer);
+        glassContainer.setPadding(dp(14), dp(14), dp(14), dp(12));
 
         chatScroll = new ScrollView(this);
         chatScroll.setVerticalScrollBarEnabled(false);
         chatScroll.setVerticalFadingEdgeEnabled(false);
         chatScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         chatScroll.setClipToPadding(false);
-        chatScroll.setPadding(0, 0, 0, dp(4));
+        chatScroll.setPadding(0, 0, 0, dp(6));
         chatList = ui.vertical();
         chatScroll.addView(chatList, new ScrollView.LayoutParams(-1, -2));
-        glassContainer.addView(chatScroll, new LinearLayout.LayoutParams(-1, -1));
+        glassContainer.addView(chatScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        // Quick Suggestion Pills pinned directly above the Chat input bar
+        HorizontalScrollView chipScroll = new HorizontalScrollView(this);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        chipScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout chipRow = ui.row();
+        String[][] quickPrompts = {
+                {"Summarize my day", "Summarize my day"},
+                {"Orb styles", "Show Ribbon Orb styles"},
+                {"Active triggers", "Check active triggers"}
+        };
+        for (int i = 0; i < quickPrompts.length; i++) {
+            final String prompt = quickPrompts[i][1];
+            TextView chip = ui.text(quickPrompts[i][0], 12, t.textPrimary);
+            chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(12), dp(7), dp(12), dp(7));
+            chip.setMinimumHeight(dp(34));
+            chip.setBackground(ui.waterDropDrawable(ui.shape(t.light ? 0x100F172A : 0x16FFFFFF, 999, t.border), 999));
+            chip.setClickable(true);
+            chip.setFocusable(true);
+            Ui.attachPressEffect(chip, prefs.flag("motion_enabled"));
+            chip.setOnClickListener(v -> {
+                composerInput.setText(prompt);
+                sendComposerMessage();
+            });
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+            if (i > 0) clp.leftMargin = dp(8);
+            chipRow.addView(chip, clp);
+        }
+        chipScroll.addView(chipRow);
+        LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(-1, -2);
+        csLp.topMargin = dp(10);
+        glassContainer.addView(chipScroll, csLp);
 
         page.addView(glassContainer, new LinearLayout.LayoutParams(-1, 0, 1f));
         lastChatCount = -1;
@@ -696,13 +735,12 @@ public final class MainActivity extends Activity {
         ui.gap(triggersView, 12);
 
         swShake = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_SHAKE));
-        LinearLayout shakeRow = buildTriggerRow("Shake for torch", ShakeTorchService.statusSummary(this), swShake, v -> {
+        LinearLayout shakeRow = buildTriggerRow("Shake for torch", null, swShake, v -> {
             prefs.set(TriggerEngine.KEY_SHAKE, swShake.isChecked());
             triggers.sync(resumed);
-            if (shakeSubText != null) shakeSubText.setText(ShakeTorchService.statusSummary(this));
             updateTriggerSummary();
         });
-        shakeSubText = (TextView) shakeRow.getTag(R.id.tag_sub);
+        shakeSubText = null;
         triggersView.addView(shakeRow, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(triggersView, 12);
 
@@ -930,33 +968,21 @@ public final class MainActivity extends Activity {
     private LinearLayout buildTriggerRow(String title, String sub, Ui.GlassSwitch sw, View.OnClickListener afterToggle) {
         ThemeTokens t = ui.theme;
         LinearLayout row = ui.row();
-        row.setPadding(dp(18), dp(18), dp(18), dp(18));
+        row.setPadding(dp(18), dp(15), dp(18), dp(15));
         row.setBackground(ui.waterDropCard(22));
         Ui.clearShadow(row);
         Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
-        row.setMinimumHeight(dp(64));
+        row.setMinimumHeight(dp(58));
         row.setClickable(true);
         row.setFocusable(true);
         row.setOnClickListener(v -> sw.setChecked(!sw.isChecked(), true));
 
-        LinearLayout words = ui.vertical();
         TextView tvTitle = ui.text(title, 15.5f, t.textPrimary);
         tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        words.addView(tvTitle);
-        TextView tvSub = null;
-        if (sub != null && !sub.isEmpty()) {
-            ui.gap(words, 3);
-            tvSub = ui.text(sub, 11, t.textMuted);
-            tvSub.setAlpha(0.45f);
-            tvSub.setSingleLine(true);
-            tvSub.setEllipsize(TextUtils.TruncateAt.END);
-            words.addView(tvSub);
-        }
-        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(tvTitle, new LinearLayout.LayoutParams(0, -2, 1f));
 
         sw.setOnToggleListener(checked -> afterToggle.onClick(sw));
         row.addView(sw);
-        if (tvSub != null) row.setTag(R.id.tag_sub, tvSub);
         return row;
     }
 
@@ -1051,18 +1077,18 @@ public final class MainActivity extends Activity {
     private LinearLayout buildComposer() {
         ThemeTokens t = ui.theme;
         LinearLayout bar = ui.row();
-        bar.setBackground(ui.glassComposer(28));
-        bar.setPadding(dp(8), dp(6), dp(6), dp(6));
+        bar.setBackground(ui.glassComposer(999));
+        bar.setPadding(dp(8), dp(4), dp(5), dp(4));
 
         plusIcon = ui.glyph("plus", t.textPrimary, this::showQuickCommandsSheet);
-        bar.addView(plusIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        bar.addView(plusIcon, new LinearLayout.LayoutParams(dp(40), dp(42)));
 
         composerInput = new EditText(this);
         composerInput.setBackgroundColor(Color.TRANSPARENT);
         composerInput.setHint("Type a message...");
         composerInput.setHintTextColor(t.textMuted);
         composerInput.setTextColor(t.textPrimary);
-        composerInput.setTextSize(15);
+        composerInput.setTextSize(14.5f);
         composerInput.setSingleLine(true);
         composerInput.setPadding(dp(4), 0, dp(6), 0);
         composerInput.setImeOptions(EditorInfo.IME_ACTION_SEND);
@@ -1073,18 +1099,18 @@ public final class MainActivity extends Activity {
             }
             return false;
         });
-        bar.addView(composerInput, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        bar.addView(composerInput, new LinearLayout.LayoutParams(0, dp(42), 1f));
 
         sendBtn = new FrameLayout(this);
-        sendBtn.setBackground(ui.waterDropDrawable(ui.shape(t.sendCircleBg, 24, 0), 24));
+        sendBtn.setBackground(ui.waterDropDrawable(ui.shape(t.sendCircleBg, 19, 0), 19));
         Ui.attachPressEffect(sendBtn, prefs.flag("motion_enabled"));
         sendBtn.setClickable(true);
         sendBtn.setFocusable(true);
         sendBtn.setContentDescription("Send message");
         sendBtn.setOnClickListener(v -> sendComposerMessage());
         sendIcon = new Ui.Icon(this, "send", t.sendCircleIcon);
-        sendBtn.addView(sendIcon, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
-        bar.addView(sendBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        sendBtn.addView(sendIcon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+        bar.addView(sendBtn, new LinearLayout.LayoutParams(dp(38), dp(38)));
 
         return bar;
     }
@@ -1092,11 +1118,11 @@ public final class MainActivity extends Activity {
     private LinearLayout buildBottomNav() {
         ThemeTokens t = ui.theme;
         LinearLayout dock = ui.row();
-        dock.setBackground(ui.glassNav(36));
+        dock.setBackground(ui.glassNav(33));
         Ui.clearShadow(dock);
         dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setPadding(dp(8), dp(6), dp(8), dp(6));
-        dock.setMinimumHeight(dp(64));
+        dock.setPadding(dp(8), dp(5), dp(8), dp(5));
+        dock.setMinimumHeight(dp(66));
         dock.setClipChildren(false);
         dock.setClipToPadding(false);
 
@@ -1162,7 +1188,7 @@ public final class MainActivity extends Activity {
                 }
             });
 
-            Ui.Icon ic = new Ui.Icon(this, icons[i], t.textPrimary);
+            Ui.Icon ic = new Ui.Icon(this, icons[i], t.textPrimary).setStrokeDp(2.0f);
             item.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
             ui.gap(item, 4);
 
@@ -1197,22 +1223,23 @@ public final class MainActivity extends Activity {
             if (useMotion) {
                 if (show) {
                     p.setVisibility(View.VISIBLE);
-                    p.setAlpha(0f);
-                    p.setScaleX(0.985f);
-                    p.setScaleY(0.985f);
-                    p.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240).start();
+                    Ui.springEnter(p, true);
                 } else if (p.getVisibility() == View.VISIBLE) {
-                    p.animate().alpha(0f).setDuration(180).withEndAction(() -> p.setVisibility(View.GONE)).start();
+                    p.animate().alpha(0f).setDuration(150).withEndAction(() -> p.setVisibility(View.GONE)).start();
                 }
             } else {
                 p.setVisibility(show ? View.VISIBLE : View.GONE);
                 p.setAlpha(show ? 1f : 0f);
+                p.setTranslationY(0f);
                 p.setScaleX(1f);
                 p.setScaleY(1f);
             }
         }
 
         composerDock.setVisibility((tab == TAB_HOME || tab == TAB_CHAT) ? View.VISIBLE : View.GONE);
+        if (composerInput != null) {
+            composerInput.setHint(tab == TAB_CHAT ? "Message AQEEL AI..." : "Type a message...");
+        }
         if (tab == TAB_CHAT) renderChatMessages();
         if (tab == TAB_TRIGGERS) {
             syncTriggerSwitches();
@@ -1235,12 +1262,8 @@ public final class MainActivity extends Activity {
                 v.animate().alpha(0f).setDuration(140).withEndAction(() -> v.setVisibility(View.GONE)).start();
             }
         }
-        listeningView.animate().cancel();
         listeningView.setVisibility(View.VISIBLE);
-        listeningView.setAlpha(0f);
-        listeningView.setScaleX(0.97f);
-        listeningView.setScaleY(0.97f);
-        listeningView.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).start();
+        Ui.springEnter(listeningView, prefs.flag("motion_enabled"));
         updateNavHighlights();
     }
 
