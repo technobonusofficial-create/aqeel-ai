@@ -243,7 +243,10 @@ public final class MainActivity extends Activity {
                 right = insets.getSystemWindowInsetRight();
                 bottom = insets.getSystemWindowInsetBottom();
             }
-            v.setPadding(left, top, right, bottom);
+            v.setPadding(left, 0, right, bottom);
+            if (headerWrap != null) {
+                headerWrap.setPadding(dp(16), dp(6) + top, dp(16), dp(10));
+            }
             if (navDock != null) navDock.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
             if (bottomWrap != null) bottomWrap.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
             if (composerDock != null && composerDock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
@@ -484,19 +487,27 @@ public final class MainActivity extends Activity {
     private LinearLayout makeFeatureCard(String iconType, String title, String sub, View.OnClickListener onClick) {
         ThemeTokens t = ui.theme;
         LinearLayout card = ui.vertical();
-        card.setPadding(dp(15), dp(14), dp(14), dp(14));
-        ui.applyLiquidCard(card, 22, true);
+        card.setPadding(dp(16), dp(15), dp(15), dp(15));
+        ui.applyHomeGlassCard(card, 24);
         Ui.attachPressEffect(card, prefs.flag("motion_enabled"));
-        card.setMinimumHeight(dp(84));
+        card.setMinimumHeight(dp(86));
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(onClick);
 
+        int wellColor = "obsidian".equals(t.id)
+                ? 0x22FFFFFF
+                : ThemeTokens.withAlpha(t.primaryAccent, t.light ? 0x18 : 0x26);
+        int wellRim = t.light ? 0xB8FFFFFF : 0x38FFFFFF;
         Ui.Icon ic = new Ui.Icon(this, iconType, t.textPrimary);
         FrameLayout iconWell = new FrameLayout(this);
-        iconWell.setBackground(ui.shape(t.light ? 0x0E0F172A : 0x17FFFFFF, 19, 0));
-        iconWell.addView(ic, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
-        card.addView(iconWell, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        GradientDrawable wellBg = new GradientDrawable();
+        wellBg.setShape(GradientDrawable.OVAL);
+        wellBg.setColor(wellColor);
+        wellBg.setStroke(Math.max(1, dp(0.8f)), wellRim);
+        iconWell.setBackground(wellBg);
+        iconWell.addView(ic, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+        card.addView(iconWell, new LinearLayout.LayoutParams(dp(40), dp(40)));
         ui.gap(card, 9);
 
         TextView tvTitle = ui.text(title, 15.5f, t.textPrimary);
@@ -815,22 +826,41 @@ public final class MainActivity extends Activity {
 
         List<CustomTriggerStore.Rule> rules = CustomTriggerStore.list(this);
         if (rules.isEmpty()) {
-            LinearLayout emptyCard = ui.vertical();
-            ui.applyLiquidCard(emptyCard, 22, false);
-            emptyCard.setPadding(dp(16), dp(16), dp(16), dp(16));
-            emptyCard.setGravity(Gravity.CENTER);
-            TextView createBtn = ui.text("Create Custom Trigger", 14.5f, t.textPrimary);
-            createBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            LinearLayout createBtn = ui.row();
             createBtn.setGravity(Gravity.CENTER);
-            createBtn.setMinimumHeight(dp(48));
-            createBtn.setPadding(dp(18), dp(12), dp(18), dp(12));
-            createBtn.setBackground(ui.waterDropDrawable(ui.shape(t.light ? 0x55FFFFFF : 0x1AFFFFFF, 16, t.border), 16));
+            createBtn.setMinimumHeight(dp(54));
+            createBtn.setPadding(dp(20), dp(14), dp(20), dp(14));
             createBtn.setClickable(true);
             createBtn.setFocusable(true);
+
+            int[] gradColors = "obsidian".equals(t.id)
+                    ? new int[]{0xFF2B3544, 0xFF1C2430}
+                    : new int[]{t.saveGradStart, t.saveGradEnd};
+            int btnTextColor = "obsidian".equals(t.id) ? 0xFFFFFFFF : t.saveText;
+            GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gradColors);
+            fill.setCornerRadius(dp(20));
+            Ui.GlassRimDrawable rim = new Ui.GlassRimDrawable(
+                    dp(20),
+                    Math.max(1f, dp(0.8f)),
+                    t.light ? 0x78FFFFFF : 0x44FFFFFF,
+                    0x18FFFFFF);
+            android.graphics.drawable.LayerDrawable btnSurface =
+                    new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{fill, rim});
+            createBtn.setBackground(ui.waterDropDrawable(btnSurface, 20));
+            ui.applyLiquidShadow(createBtn, 20);
             Ui.attachPressEffect(createBtn, prefs.flag("motion_enabled"));
             createBtn.setOnClickListener(v -> showTriggerEditor(null));
-            emptyCard.addView(createBtn, new LinearLayout.LayoutParams(-1, -2));
-            customTriggersList.addView(emptyCard, new LinearLayout.LayoutParams(-1, -2));
+
+            Ui.Icon addIc = new Ui.Icon(this, "plus", btnTextColor);
+            LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+            icLp.rightMargin = dp(8);
+            createBtn.addView(addIc, icLp);
+
+            TextView btnTv = ui.text("Create Custom Trigger", 15, btnTextColor);
+            btnTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            createBtn.addView(btnTv);
+
+            customTriggersList.addView(createBtn, new LinearLayout.LayoutParams(-1, -2));
             return;
         }
 

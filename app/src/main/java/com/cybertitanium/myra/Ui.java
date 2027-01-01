@@ -84,7 +84,7 @@ final class Ui {
     }
 
     /** Crisp 0.9dp directional TL->BR specular glass rim stroke (never dark or flat). */
-    private static final class GlassRimDrawable extends Drawable {
+    static final class GlassRimDrawable extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float radiusPx;
         private final float strokePx;
@@ -221,19 +221,47 @@ final class Ui {
     private Drawable liquidSurface(int fillColor, int bottomColor, int radiusDp, int strokeColor) {
         float density = c.getResources().getDisplayMetrics().density;
         float rPx = dp(radiusDp);
-        int fillTop = theme.light ? 0xADFFFFFF : 0x15FFFFFF;
-        int fillBot = theme.light ? 0x9CFFFFFF : 0x10FFFFFF;
+        int fillTop = theme.light ? 0xAAFFFFFF : 0x16FFFFFF;
+        int fillBot = theme.light ? 0x96FFFFFF : 0x10FFFFFF;
         GradientDrawable fill = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM, new int[]{fillTop, fillBot});
         fill.setCornerRadius(rPx);
 
-        int rimTL = theme.light ? 0xD9FFFFFF : 0x38FFFFFF;
-        int rimBR = theme.light ? 0x59FFFFFF : 0x0FFFFFFF;
-        GlassRimDrawable rim = new GlassRimDrawable(rPx, Math.max(1f, 0.9f * density), rimTL, rimBR);
+        int rimTL = theme.light ? 0xCCFFFFFF : 0x32FFFFFF;
+        int rimBR = theme.light ? 0x45FFFFFF : 0x0DFFFFFF;
+        GlassRimDrawable rim = new GlassRimDrawable(rPx, Math.max(1f, 0.85f * density), rimTL, rimBR);
         return new LayerDrawable(new Drawable[]{fill, rim});
     }
 
+    /** Elevated OriginOS 7 Liquid-Glass surface with theme-tinted frost, diagonal sheen, and 1dp specular rim. */
+    Drawable homeGlassCard(int radiusDp) {
+        float density = c.getResources().getDisplayMetrics().density;
+        float rPx = dp(radiusDp);
+        int baseTint = theme.light
+                ? ThemeTokens.blend(0xFFFFFFFF, theme.meshC1, 0.18f)
+                : ThemeTokens.blend(0xFFFFFFFF, theme.meshC2, 0.18f);
+        int fillTop = ThemeTokens.withAlpha(baseTint, theme.light ? 0xAA : 0x18);
+        int fillBot = ThemeTokens.withAlpha(baseTint, theme.light ? 0x94 : 0x0E);
+        GradientDrawable fill = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{fillTop, fillBot});
+        fill.setCornerRadius(rPx);
+
+        int sheenStart = theme.light ? 0x46FFFFFF : 0x20FFFFFF;
+        GradientDrawable sheen = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, new int[]{sheenStart, 0x00FFFFFF, 0x00FFFFFF});
+        sheen.setCornerRadius(rPx);
+
+        int rimTL = theme.light ? 0xE6FFFFFF : 0x42FFFFFF;
+        int rimBR = theme.light ? 0x48FFFFFF : 0x0BFFFFFF;
+        GlassRimDrawable rim = new GlassRimDrawable(rPx, Math.max(1f, 1.0f * density), rimTL, rimBR);
+        return new LayerDrawable(new Drawable[]{fill, sheen, rim});
+    }
+
     void applyLiquidShadow(View view, int radiusDp) {
+        applyLiquidShadowWithElevation(view, radiusDp, theme.light ? 7 : 10);
+    }
+
+    void applyLiquidShadowWithElevation(View view, int radiusDp, int elevDp) {
         if (view == null) return;
         final int rPx = dp(radiusDp);
         view.setOutlineProvider(new ViewOutlineProvider() {
@@ -241,10 +269,11 @@ final class Ui {
                 outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rPx);
             }
         });
-        view.setElevation(dp(theme.light ? 5 : 8));
+        view.setElevation(dp(elevDp));
         if (android.os.Build.VERSION.SDK_INT >= 28) {
-            view.setOutlineAmbientShadowColor(theme.light ? 0x12000000 : 0x52000000);
-            view.setOutlineSpotShadowColor(theme.light ? 0x18000000 : 0x66000000);
+            // Calibrated for Android's ~0.19 internal spot-shadow scale so floating glass shadows stay visible
+            view.setOutlineAmbientShadowColor(theme.light ? 0x45000000 : 0xB8000000);
+            view.setOutlineSpotShadowColor(theme.light ? 0x70000000 : 0xE6000000);
         }
     }
 
@@ -252,6 +281,12 @@ final class Ui {
         if (view == null) return;
         view.setBackground(interactive ? waterDropCard(radiusDp) : glassCard(radiusDp));
         applyLiquidShadow(view, radiusDp);
+    }
+
+    void applyHomeGlassCard(View view, int radiusDp) {
+        if (view == null) return;
+        view.setBackground(waterDropDrawable(homeGlassCard(radiusDp), radiusDp));
+        applyLiquidShadowWithElevation(view, radiusDp, theme.light ? 9 : 12);
     }
 
     android.graphics.drawable.Drawable glassCard(int radius) {
@@ -439,6 +474,8 @@ final class Ui {
     LinearLayout vertical() {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
+        l.setClipChildren(false);
+        l.setClipToPadding(false);
         return l;
     }
 
@@ -446,6 +483,8 @@ final class Ui {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setClipChildren(false);
+        l.setClipToPadding(false);
         return l;
     }
 
@@ -481,13 +520,26 @@ final class Ui {
         l.addView(v, new LinearLayout.LayoutParams(-1, h < 0 ? h : dp(h)));
     }
 
-    /** Sticky theme-matched frosted top header surface (zero dark scrim or shadow overlay). */
+    /** Sticky theme-matched frosted top header surface (zero black strip or dark scrim). */
     android.graphics.drawable.Drawable headerFadeBackdrop() {
-        int baseTint = ThemeTokens.blend(theme.background, theme.meshC1, theme.light ? 0.28f : 0.22f);
-        int fill = ThemeTokens.withAlpha(baseTint, theme.light ? 0xF0 : 0xEB);
-        GradientDrawable surface = new GradientDrawable();
-        surface.setColor(fill);
-        int borderColor = theme.light ? 0x1A0F172A : 0x22FFFFFF;
+        int topColor;
+        int botColor;
+        if ("crimson".equals(theme.id)) {
+            int deepRuby = ThemeTokens.blend(theme.meshC2, theme.background, 0.30f);
+            topColor = ThemeTokens.withAlpha(deepRuby, 0xEE);
+            botColor = ThemeTokens.withAlpha(ThemeTokens.blend(theme.meshC2, theme.background, 0.45f), 0xEA);
+        } else if (!theme.light) {
+            int slate = ThemeTokens.blend(theme.meshC2, theme.background, 0.48f);
+            topColor = ThemeTokens.withAlpha(slate, 0xEE);
+            botColor = ThemeTokens.withAlpha(ThemeTokens.blend(theme.meshC1, theme.background, 0.45f), 0xEA);
+        } else {
+            int soft = ThemeTokens.blend(theme.background, theme.meshC1, 0.32f);
+            topColor = ThemeTokens.withAlpha(soft, 0xF2);
+            botColor = ThemeTokens.withAlpha(soft, 0xF0);
+        }
+        GradientDrawable surface = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{topColor, botColor});
+        int borderColor = theme.light ? 0x1A0F172A : 0x26FFFFFF;
         GradientDrawable bottomLine = new GradientDrawable();
         bottomLine.setColor(borderColor);
         LayerDrawable ld = new LayerDrawable(new Drawable[]{surface, bottomLine});
