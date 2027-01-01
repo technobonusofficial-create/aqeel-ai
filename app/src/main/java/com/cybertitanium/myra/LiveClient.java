@@ -48,7 +48,7 @@ final class LiveClient implements AutoCloseable {
     String effectiveModel(){return effectiveModel;}
     void testOnly(){testMode=true;}
     void speakOnly(){speakOnly=true;}
-    boolean isAudioActive(){return !closed.get()&&(!playQueue.isEmpty()||mouthPose().energy>0.04f);}
+    boolean isAudioActive(){return !closed.get()&&(!playQueue.isEmpty()||mouthPose().open>0.04f);}
     boolean ready(){return ready&&!closed.get();}
     boolean muted(){return muted;}
     void setMuted(boolean value){muted=value; if(value&&ready()) send(obj("realtimeInput",obj("audioStreamEnd",true)));}

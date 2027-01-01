@@ -46,7 +46,7 @@ final class VoiceStudio {
     static float ttsEnergy() {
         LiveClient c = activeCloudClient;
         if (c != null && c.isAudioActive()) {
-            return Math.max(0.42f, Math.min(1.0f, c.mouthPose().energy));
+            return Math.max(0.42f, Math.min(1.0f, c.mouthPose().open));
         }
         if (currentEnergy <= 0f) return 0f;
         float t = (android.os.SystemClock.elapsedRealtime() - speakStartedAt) / 1000f;
@@ -173,6 +173,7 @@ final class VoiceStudio {
             }
 
             @Override public void onInterrupted() {}
+            @Override public void onTool(JSONObject call) {}
             @Override public void onCancel(JSONArray ids) {}
 
             @Override public void onError(String friendly) {
