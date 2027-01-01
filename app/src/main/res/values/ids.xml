@@ -2,4 +2,5 @@
     <item name="tag_title" type="id"/>
     <item name="tag_sub" type="id"/>
     <item name="tag_icon" type="id"/>
+    <item name="tag_glass_shadow" type="id"/>
 </resources>

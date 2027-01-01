@@ -82,10 +82,9 @@ final class SettingsPanels {
         container.setOverScrollMode(View.OVER_SCROLL_NEVER);
         container.setClipToPadding(false);
         container.setClipChildren(false);
-        container.setPadding(dp(16), dp(14), dp(16), dp(120));
-        root = ui.vertical();
-        root.setClipChildren(false);
-        root.setClipToPadding(false);
+        container.setPadding(0, 0, 0, 0);
+        root = ui.glassStageVertical();
+        root.setPadding(dp(16), dp(14), dp(16), dp(120));
         container.addView(root, new ScrollView.LayoutParams(-1, -2));
         render();
         return container;
@@ -368,41 +367,47 @@ final class SettingsPanels {
             swatchRow.addView(itemCol, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         inlineAppearance.addView(swatchRow, new LinearLayout.LayoutParams(-1, -2));
-        ui.gap(inlineAppearance, 12);
+        ui.gap(inlineAppearance, 14);
 
-        // Original Ribbon Orb style pills (Aura / Glass / Boond / Aqeel / Rings / Chrome)
-        TextView orbHdr = ui.text("Original Ribbon Orb Style", 12f, t.textSecondary);
+        // Clean 3x2 grid of Orb Style pills (100% inside card padding, zero horizontal overflow)
+        TextView orbHdr = ui.text("Orb Style", 13f, t.textPrimary);
+        orbHdr.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         inlineAppearance.addView(orbHdr);
-        ui.gap(inlineAppearance, 8);
+        ui.gap(inlineAppearance, 10);
         String activeOrbId = OrbView.resolveStyle(prefs.orbStyle());
-        HorizontalScrollView orbScroll = new HorizontalScrollView(activity);
-        orbScroll.setHorizontalScrollBarEnabled(false);
-        orbScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout orbRow = ui.row();
-        for (int idx = 0; idx < OrbView.STYLES.length; idx++) {
-            final String orbId = OrbView.STYLES[idx];
-            boolean sel = orbId.equals(activeOrbId);
-            TextView pill = ui.text(OrbView.STYLE_LABELS[idx], 12f, sel ? t.chipSelectedText : t.textPrimary);
-            pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            pill.setGravity(Gravity.CENTER);
-            pill.setMinimumHeight(dp(34));
-            pill.setMaxLines(1);
-            pill.setPadding(dp(14), dp(7), dp(14), dp(7));
-            pill.setBackground(ui.waterDropDrawable(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 999, sel ? 0 : t.border), 999));
-            pill.setClickable(true);
-            pill.setFocusable(true);
-            Ui.attachPressEffect(pill, prefs.flag("motion_enabled"));
-            pill.setOnClickListener(v -> {
-                prefs.setCommit("orb_style", orbId);
-                host.onOrbChanged();
-                render();
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            if (idx > 0) lp.leftMargin = dp(8);
-            orbRow.addView(pill, lp);
+        LinearLayout orbGrid = ui.vertical();
+        for (int r = 0; r < 2; r++) {
+            LinearLayout orbRow = ui.row();
+            for (int cIdx = 0; cIdx < 3; cIdx++) {
+                int idx = r * 3 + cIdx;
+                if (idx >= OrbView.STYLES.length) break;
+                final String orbId = OrbView.STYLES[idx];
+                boolean sel = orbId.equals(activeOrbId);
+                TextView pill = ui.text(OrbView.STYLE_LABELS[idx], 12.5f, sel ? t.chipSelectedText : t.textPrimary);
+                pill.setTypeface(Typeface.create("sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
+                pill.setGravity(Gravity.CENTER);
+                pill.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+                pill.setMinimumHeight(dp(39));
+                pill.setMaxLines(1);
+                pill.setSingleLine(true);
+                pill.setPadding(dp(8), dp(8), dp(8), dp(8));
+                pill.setBackground(ui.waterDropDrawable(ui.shape(sel ? t.chipSelectedFill : t.chipFill, 999, sel ? 0 : t.border), 999));
+                pill.setClickable(true);
+                pill.setFocusable(true);
+                Ui.attachPressEffect(pill, prefs.flag("motion_enabled"));
+                pill.setOnClickListener(v -> {
+                    prefs.setCommit("orb_style", orbId);
+                    host.onOrbChanged();
+                    render();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (cIdx > 0) lp.leftMargin = dp(8);
+                orbRow.addView(pill, lp);
+            }
+            orbGrid.addView(orbRow, new LinearLayout.LayoutParams(-1, -2));
+            if (r == 0) ui.gap(orbGrid, 8);
         }
-        orbScroll.addView(orbRow);
-        inlineAppearance.addView(orbScroll, new LinearLayout.LayoutParams(-1, -2));
+        inlineAppearance.addView(orbGrid, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(inlineAppearance, 12);
 
         // Borderless aligned Orb Size & Glass Blur sliders directly inside outer glass card

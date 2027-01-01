@@ -389,9 +389,7 @@ public final class MainActivity extends Activity {
     private LinearLayout buildHomeView() {
         ThemeTokens t = ui.theme;
         // Locked non-scrolling full-height Home screen fitting cleanly inside one viewport
-        LinearLayout container = ui.vertical();
-        container.setClipChildren(false);
-        container.setClipToPadding(false);
+        LinearLayout container = ui.glassStageVertical();
         container.setGravity(Gravity.CENTER_HORIZONTAL);
         container.setPadding(dp(16), dp(8), dp(16), dp(156));
 
@@ -425,7 +423,7 @@ public final class MainActivity extends Activity {
         homeStatusPill.setPadding(dp(14), dp(6), dp(14), dp(6));
         homeStatusPill.setMinimumHeight(dp(32));
         homeStatusPill.setBackground(ui.waterDropCard(16));
-        Ui.clearShadow(homeStatusPill);
+        ui.applyLiquidShadow(homeStatusPill, 16);
         Ui.attachPressEffect(homeStatusPill, prefs.flag("motion_enabled"));
         homeStatusPill.setClickable(true);
         homeStatusPill.setFocusable(true);
@@ -531,7 +529,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout buildChatView() {
         ThemeTokens t = ui.theme;
-        LinearLayout page = ui.vertical();
+        LinearLayout page = ui.glassStageVertical();
         page.setPadding(dp(16), dp(10), dp(16), dp(158));
 
         LinearLayout titleRow = ui.row();
@@ -744,11 +742,10 @@ public final class MainActivity extends Activity {
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setClipToPadding(false);
         sv.setClipChildren(false);
-        sv.setPadding(dp(16), dp(14), dp(16), dp(120));
+        sv.setPadding(0, 0, 0, 0);
 
-        triggersView = ui.vertical();
-        triggersView.setClipChildren(false);
-        triggersView.setClipToPadding(false);
+        triggersView = ui.glassStageVertical();
+        triggersView.setPadding(dp(16), dp(14), dp(16), dp(120));
         sv.addView(triggersView, new ScrollView.LayoutParams(-1, -2));
 
         LinearLayout titleRow = ui.row();
@@ -761,8 +758,7 @@ public final class MainActivity extends Activity {
         addBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
         addBtn.setMinimumHeight(dp(44));
         addBtn.setGravity(Gravity.CENTER);
-        addBtn.setBackground(ui.waterDropCard(22));
-        Ui.clearShadow(addBtn);
+        ui.applyLiquidCard(addBtn, 22, true);
         Ui.attachPressEffect(addBtn, prefs.flag("motion_enabled"));
         addBtn.setOnClickListener(v -> showTriggerEditor(null));
         titleRow.addView(addBtn);
