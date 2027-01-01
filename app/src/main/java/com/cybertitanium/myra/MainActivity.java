@@ -296,6 +296,15 @@ public final class MainActivity extends Activity {
         LinearLayout top = ui.row();
         top.setPadding(dp(4), dp(4), dp(2), dp(4));
 
+        ImageView brandLogo = new ImageView(this);
+        brandLogo.setImageResource(R.drawable.aqeel_brand_logo);
+        brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        brandLogo.setBackground(null);
+        brandLogo.setContentDescription("AQEEL AI Logo");
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(28), dp(28));
+        logoLp.rightMargin = dp(4);
+        top.addView(brandLogo, logoLp);
+
         brandView = new Ui.AqeelBrandView(this, t);
         brandView.setUserName(ProfileStore.rawDisplayName(this));
         top.addView(brandView, new LinearLayout.LayoutParams(0, dp(40), 1f));

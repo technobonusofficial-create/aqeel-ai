@@ -1,0 +1,50 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Soft Pearl #F3F6FC Base -->
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <linearGradient
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFF7FAFF"/>
+                <item android:offset="0.52" android:color="#FFF3F6FC"/>
+                <item android:offset="1.0" android:color="#FFEEF2FA"/>
+            </linearGradient>
+        </aapt:attr>
+    </path>
+    <!-- Soft Top-Left Ice Blue Pearl Glow -->
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <radialGradient
+                android:centerX="16"
+                android:centerY="16"
+                android:gradientRadius="82"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#CCE4EFFF"/>
+                <item android:offset="0.65" android:color="#44DCEBFF"/>
+                <item android:offset="1.0" android:color="#00DCEBFF"/>
+            </radialGradient>
+        </aapt:attr>
+    </path>
+    <!-- Soft Bottom-Right Warm Peach Pearl Glow -->
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <radialGradient
+                android:centerX="95"
+                android:centerY="88"
+                android:gradientRadius="78"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#CCFFE8D9"/>
+                <item android:offset="0.65" android:color="#44FFE5D0"/>
+                <item android:offset="1.0" android:color="#00FFE5D0"/>
+            </radialGradient>
+        </aapt:attr>
+    </path>
+</vector>
