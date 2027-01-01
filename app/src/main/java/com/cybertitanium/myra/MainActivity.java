@@ -217,6 +217,7 @@ public final class MainActivity extends Activity {
 
     private void buildUi() {
         rootFrame = new FrameLayout(this);
+        if (Build.VERSION.SDK_INT >= 29) rootFrame.setForceDarkAllowed(false);
         backdrop = ui.backdrop();
         rootFrame.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
@@ -539,7 +540,7 @@ public final class MainActivity extends Activity {
         titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
 
         FrameLayout searchToggle = new FrameLayout(this);
-        searchToggle.setBackground(ui.glassDetailRow(14));
+        ui.applyLiquidCard(searchToggle, 14, true);
         searchToggle.setClickable(true);
         searchToggle.setFocusable(true);
         searchToggle.setContentDescription("Search chat history");
@@ -563,7 +564,7 @@ public final class MainActivity extends Activity {
         stopSpeak.setGravity(Gravity.CENTER);
         stopSpeak.setMinimumHeight(dp(44));
         stopSpeak.setPadding(dp(12), dp(8), dp(12), dp(8));
-        stopSpeak.setBackground(ui.glassDetailRow(14));
+        ui.applyLiquidCard(stopSpeak, 14, true);
         stopSpeak.setOnClickListener(v -> VoiceStudio.stop());
         titleRow.addView(stopSpeak);
 
@@ -574,7 +575,7 @@ public final class MainActivity extends Activity {
         clearBtn.setGravity(Gravity.CENTER);
         clearBtn.setMinimumHeight(dp(44));
         clearBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
-        clearBtn.setBackground(ui.glassDetailRow(14));
+        ui.applyLiquidCard(clearBtn, 14, true);
         clearBtn.setOnClickListener(v -> ui.showGlassConfirm(
                 "Clear chat history?",
                 "Removes all saved local chat messages.",
@@ -833,21 +834,10 @@ public final class MainActivity extends Activity {
             createBtn.setClickable(true);
             createBtn.setFocusable(true);
 
-            int[] gradColors = "obsidian".equals(t.id)
-                    ? new int[]{0xFF2B3544, 0xFF1C2430}
-                    : new int[]{t.saveGradStart, t.saveGradEnd};
+            int startCol = "obsidian".equals(t.id) ? 0xFF2B3544 : t.saveGradStart;
+            int endCol = "obsidian".equals(t.id) ? 0xFF1C2430 : t.saveGradEnd;
             int btnTextColor = "obsidian".equals(t.id) ? 0xFFFFFFFF : t.saveText;
-            GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gradColors);
-            fill.setCornerRadius(dp(20));
-            Ui.GlassRimDrawable rim = new Ui.GlassRimDrawable(
-                    dp(20),
-                    Math.max(1f, dp(0.8f)),
-                    t.light ? 0x78FFFFFF : 0x44FFFFFF,
-                    0x18FFFFFF);
-            android.graphics.drawable.LayerDrawable btnSurface =
-                    new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{fill, rim});
-            createBtn.setBackground(ui.waterDropDrawable(btnSurface, 20));
-            ui.applyLiquidShadow(createBtn, 20);
+            ui.applyAccentGlassButton(createBtn, 20, startCol, endCol);
             Ui.attachPressEffect(createBtn, prefs.flag("motion_enabled"));
             createBtn.setOnClickListener(v -> showTriggerEditor(null));
 

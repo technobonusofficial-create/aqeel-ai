@@ -83,23 +83,43 @@ final class Ui {
         view.setOutlineProvider(null);
     }
 
-    /** Crisp 0.9dp directional TL->BR specular glass rim stroke (never dark or flat). */
-    static final class GlassRimDrawable extends Drawable {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Single-surface Liquid-Glass card Drawable: outside-only diffused shadow + 1 seamless fill + 1 crisp rim. */
+    static final class LiquidGlassCardDrawable extends Drawable {
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path cardPath = new Path();
+        private final RectF cardRect = new RectF();
+        private final RectF rimRect = new RectF();
+        private final RectF shadowRect = new RectF();
+
         private final float radiusPx;
         private final float strokePx;
-        private final int topLeftColor;
-        private final int bottomRightColor;
-        private final RectF rect = new RectF();
+        private final int fillColor;
+        private final int gradEndColor;
+        private final int rimTL, rimBR;
+        private final int shadowAlphaMax;
+        private final float shadowSpreadPx;
+        private final float shadowOffsetYPx;
         private int cachedW = -1, cachedH = -1;
 
-        GlassRimDrawable(float radiusPx, float strokePx, int topLeftColor, int bottomRightColor) {
+        LiquidGlassCardDrawable(float radiusPx, float strokePx,
+                                int fillColor, int gradEndColor,
+                                int rimTL, int rimBR,
+                                int shadowAlphaMax, float shadowSpreadPx, float shadowOffsetYPx) {
             this.radiusPx = radiusPx;
             this.strokePx = strokePx;
-            this.topLeftColor = topLeftColor;
-            this.bottomRightColor = bottomRightColor;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(strokePx);
+            this.fillColor = fillColor;
+            this.gradEndColor = gradEndColor;
+            this.rimTL = rimTL;
+            this.rimBR = rimBR;
+            this.shadowAlphaMax = shadowAlphaMax;
+            this.shadowSpreadPx = shadowSpreadPx;
+            this.shadowOffsetYPx = shadowOffsetYPx;
+            fillPaint.setStyle(Paint.Style.FILL);
+            rimPaint.setStyle(Paint.Style.STROKE);
+            rimPaint.setStrokeWidth(strokePx);
+            shadowPaint.setStyle(Paint.Style.FILL);
         }
 
         @Override
@@ -107,21 +127,62 @@ final class Ui {
             Rect b = getBounds();
             if (b.isEmpty()) return;
             int w = b.width(), h = b.height();
+            float r = Math.min(radiusPx, Math.min(w, h) * 0.5f);
+
             if (w != cachedW || h != cachedH) {
                 cachedW = w;
                 cachedH = h;
-                paint.setShader(new LinearGradient(
+                if (fillColor != gradEndColor) {
+                    fillPaint.setShader(new LinearGradient(
+                            b.left, b.top, b.right, b.bottom,
+                            fillColor, gradEndColor, Shader.TileMode.CLAMP));
+                } else {
+                    fillPaint.setShader(null);
+                    fillPaint.setColor(fillColor);
+                }
+                rimPaint.setShader(new LinearGradient(
                         b.left, b.top, b.right, b.bottom,
-                        topLeftColor, bottomRightColor, Shader.TileMode.CLAMP));
+                        rimTL, rimBR, Shader.TileMode.CLAMP));
             }
+
+            cardRect.set(b.left, b.top, b.right, b.bottom);
+            cardPath.reset();
+            cardPath.addRoundRect(cardRect, r, r, Path.Direction.CW);
+
+            // Soft diffused drop shadow clipped strictly OUTSIDE cardPath (zero bleed inside card!)
+            if (shadowAlphaMax > 0 && shadowSpreadPx > 0f) {
+                canvas.save();
+                canvas.clipOutPath(cardPath);
+                final int steps = 10;
+                for (int i = steps; i >= 1; i--) {
+                    float frac = (float) i / steps;
+                    float expand = frac * shadowSpreadPx;
+                    float falloff = 1f - frac;
+                    int alpha = Math.max(1, Math.round(shadowAlphaMax * (falloff * falloff) / 3.4f));
+                    shadowPaint.setColor(alpha << 24);
+                    shadowRect.set(
+                            cardRect.left - expand * 0.55f,
+                            cardRect.top + shadowOffsetYPx - expand * 0.30f,
+                            cardRect.right + expand * 0.55f,
+                            cardRect.bottom + shadowOffsetYPx + expand * 0.85f);
+                    float sr = r + expand * 0.60f;
+                    canvas.drawRoundRect(shadowRect, sr, sr, shadowPaint);
+                }
+                canvas.restore();
+            }
+
+            // Single seamless rounded glass fill
+            canvas.drawRoundRect(cardRect, r, r, fillPaint);
+
+            // Single delicate specular outer rim stroke
             float half = strokePx * 0.5f;
-            rect.set(b.left + half, b.top + half, b.right - half, b.bottom - half);
-            float r = Math.max(0f, radiusPx - half);
-            canvas.drawRoundRect(rect, r, r, paint);
+            rimRect.set(b.left + half, b.top + half, b.right - half, b.bottom - half);
+            float rimR = Math.max(0f, r - half);
+            canvas.drawRoundRect(rimRect, rimR, rimR, rimPaint);
         }
 
-        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
-        @Override public void setColorFilter(ColorFilter colorFilter) { paint.setColorFilter(colorFilter); }
+        @Override public void setAlpha(int alpha) { fillPaint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter colorFilter) { fillPaint.setColorFilter(colorFilter); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
@@ -217,76 +278,68 @@ final class Ui {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** True Liquid-Glass surface: frosted translucency + TL->BR specular rim border. */
+    /** Single-surface Liquid-Glass card: clean 0.72/0.07 fill, delicate rim, outside-only shadow. */
     private Drawable liquidSurface(int fillColor, int bottomColor, int radiusDp, int strokeColor) {
-        float density = c.getResources().getDisplayMetrics().density;
-        float rPx = dp(radiusDp);
-        int fillTop = theme.light ? 0xAAFFFFFF : 0x16FFFFFF;
-        int fillBot = theme.light ? 0x96FFFFFF : 0x10FFFFFF;
-        GradientDrawable fill = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{fillTop, fillBot});
-        fill.setCornerRadius(rPx);
-
-        int rimTL = theme.light ? 0xCCFFFFFF : 0x32FFFFFF;
-        int rimBR = theme.light ? 0x45FFFFFF : 0x0DFFFFFF;
-        GlassRimDrawable rim = new GlassRimDrawable(rPx, Math.max(1f, 0.85f * density), rimTL, rimBR);
-        return new LayerDrawable(new Drawable[]{fill, rim});
+        return createGlassDrawable(radiusDp, true);
     }
 
-    /** Elevated OriginOS 7 Liquid-Glass surface with theme-tinted frost, diagonal sheen, and 1dp specular rim. */
-    Drawable homeGlassCard(int radiusDp) {
+    private Drawable createGlassDrawable(int radiusDp, boolean withShadow) {
         float density = c.getResources().getDisplayMetrics().density;
-        float rPx = dp(radiusDp);
-        int baseTint = theme.light
-                ? ThemeTokens.blend(0xFFFFFFFF, theme.meshC1, 0.18f)
-                : ThemeTokens.blend(0xFFFFFFFF, theme.meshC2, 0.18f);
-        int fillTop = ThemeTokens.withAlpha(baseTint, theme.light ? 0xAA : 0x18);
-        int fillBot = ThemeTokens.withAlpha(baseTint, theme.light ? 0x94 : 0x0E);
-        GradientDrawable fill = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{fillTop, fillBot});
-        fill.setCornerRadius(rPx);
+        int fill = theme.light ? 0xB8FFFFFF : 0x13FFFFFF;
+        int rimTL = theme.light ? 0xD9FFFFFF : 0x28FFFFFF;
+        int rimBR = theme.light ? 0x66FFFFFF : 0x12FFFFFF;
+        int shadowAlpha = withShadow ? (theme.light ? 22 : 92) : 0;
+        return new LiquidGlassCardDrawable(
+                dp(radiusDp),
+                Math.max(1f, 0.85f * density),
+                fill, fill,
+                rimTL, rimBR,
+                shadowAlpha,
+                dp(11),
+                dp(5));
+    }
 
-        int sheenStart = theme.light ? 0x46FFFFFF : 0x20FFFFFF;
-        GradientDrawable sheen = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, new int[]{sheenStart, 0x00FFFFFF, 0x00FFFFFF});
-        sheen.setCornerRadius(rPx);
-
-        int rimTL = theme.light ? 0xE6FFFFFF : 0x42FFFFFF;
-        int rimBR = theme.light ? 0x48FFFFFF : 0x0BFFFFFF;
-        GlassRimDrawable rim = new GlassRimDrawable(rPx, Math.max(1f, 1.0f * density), rimTL, rimBR);
-        return new LayerDrawable(new Drawable[]{fill, sheen, rim});
+    /** Elevated OriginOS 7 Liquid-Glass card for Home grid (single seamless fill + outside-only shadow). */
+    Drawable homeGlassCard(int radiusDp) {
+        return createGlassDrawable(radiusDp, true);
     }
 
     void applyLiquidShadow(View view, int radiusDp) {
-        applyLiquidShadowWithElevation(view, radiusDp, theme.light ? 7 : 10);
+        // Never use native RenderNode elevation on translucent cards (it bleeds grey rectangles through the card)
+        clearShadow(view);
     }
 
     void applyLiquidShadowWithElevation(View view, int radiusDp, int elevDp) {
-        if (view == null) return;
-        final int rPx = dp(radiusDp);
-        view.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View v, Outline outline) {
-                outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rPx);
-            }
-        });
-        view.setElevation(dp(elevDp));
-        if (android.os.Build.VERSION.SDK_INT >= 28) {
-            // Calibrated for Android's ~0.19 internal spot-shadow scale so floating glass shadows stay visible
-            view.setOutlineAmbientShadowColor(theme.light ? 0x45000000 : 0xB8000000);
-            view.setOutlineSpotShadowColor(theme.light ? 0x70000000 : 0xE6000000);
-        }
+        clearShadow(view);
     }
 
     void applyLiquidCard(View view, int radiusDp, boolean interactive) {
         if (view == null) return;
+        clearShadow(view);
         view.setBackground(interactive ? waterDropCard(radiusDp) : glassCard(radiusDp));
-        applyLiquidShadow(view, radiusDp);
     }
 
     void applyHomeGlassCard(View view, int radiusDp) {
         if (view == null) return;
+        clearShadow(view);
         view.setBackground(waterDropDrawable(homeGlassCard(radiusDp), radiusDp));
-        applyLiquidShadowWithElevation(view, radiusDp, theme.light ? 9 : 12);
+    }
+
+    void applyAccentGlassButton(View view, int radiusDp, int startColor, int endColor) {
+        if (view == null) return;
+        clearShadow(view);
+        float density = c.getResources().getDisplayMetrics().density;
+        int rimTL = theme.light ? 0x80FFFFFF : 0x44FFFFFF;
+        int rimBR = 0x18FFFFFF;
+        Drawable bg = new LiquidGlassCardDrawable(
+                dp(radiusDp),
+                Math.max(1f, 0.85f * density),
+                startColor, endColor,
+                rimTL, rimBR,
+                theme.light ? 24 : 96,
+                dp(11),
+                dp(5));
+        view.setBackground(waterDropDrawable(bg, radiusDp));
     }
 
     android.graphics.drawable.Drawable glassCard(int radius) {
@@ -426,11 +479,11 @@ final class Ui {
     }
 
     android.graphics.drawable.Drawable glassComposer(int radius) {
-        return liquidSurface(theme.composerTop, theme.composerBottom, radius, theme.border);
+        return createGlassDrawable(radius, true);
     }
 
     android.graphics.drawable.Drawable glassNav(int radius) {
-        return liquidSurface(theme.navTop, theme.navBottom, radius, theme.border);
+        return createGlassDrawable(radius, false);
     }
 
     static void attachPressEffect(View view, boolean motionEnabled) {

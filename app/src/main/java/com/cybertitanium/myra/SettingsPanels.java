@@ -310,7 +310,7 @@ final class SettingsPanels {
         editProfileBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
         editProfileBtn.setMinimumHeight(dp(48));
         editProfileBtn.setGravity(Gravity.CENTER);
-        editProfileBtn.setBackground(ui.waterDropCard(18));
+        editProfileBtn.setBackground(ui.waterDropDrawable(ui.shape(t.light ? 0x58FFFFFF : 0x1EFFFFFF, 18, t.border), 18));
         Ui.clearShadow(editProfileBtn);
         Ui.attachPressEffect(editProfileBtn, prefs.flag("motion_enabled"));
         editProfileBtn.setOnClickListener(v -> showProfileSetupModal());
