@@ -34,6 +34,7 @@ final class SettingsPanels {
         void onOrbChanged();
         void onProfileChanged();
         void onTriggersChanged();
+        void onToggleBuiltInTrigger(String key, boolean enable);
         void onChatCleared();
         void onOpenCustomTriggers();
         void onPickProfilePhoto();
@@ -1751,13 +1752,20 @@ final class SettingsPanels {
         ThemeTokens t = ui.theme;
 
         LinearLayout trigCard = card("Built-in Triggers", null, 0);
-        toggleRow(trigCard, "Clap to wake", null, TriggerEngine.KEY_CLAP, true, on -> host.onTriggersChanged());
-        toggleRow(trigCard, "Night silence", null, TriggerEngine.KEY_NIGHT, true, on -> host.onTriggersChanged());
+        toggleRow(trigCard, "Clap to wake", null, TriggerEngine.KEY_CLAP, false, on -> {
+            host.onToggleBuiltInTrigger(TriggerEngine.KEY_CLAP, on);
+            render();
+        });
+        toggleRow(trigCard, "Night silence", null, TriggerEngine.KEY_NIGHT, false, on -> {
+            host.onToggleBuiltInTrigger(TriggerEngine.KEY_NIGHT, on);
+            render();
+        });
         rowAction(trigCard, "Manage Custom Voice Triggers (" + CustomTriggerStore.list(activity).size() + ")", host::onOpenCustomTriggers);
 
         LinearLayout shakeCard = card("Shake for Torch (Offline)", null, 2);
         toggleRow(shakeCard, "Enable Shake for Torch", null, TriggerEngine.KEY_SHAKE, false, on -> {
-            host.onTriggersChanged();
+            host.onToggleBuiltInTrigger(TriggerEngine.KEY_SHAKE, on);
+            render();
             refreshLive();
         });
         LinearLayout shStatBox = detailColumnBox();

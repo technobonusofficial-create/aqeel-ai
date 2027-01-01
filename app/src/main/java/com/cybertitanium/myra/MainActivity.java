@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
     static volatile MainActivity current;
     private static boolean splashShown = false;
 
-    static final int MIC = 10, CAM = 11, PROJECTION = 12, PERMISSIONS = 20, CONTACT_CALL = 21, PICK_PHOTO = 31, CAPTURE_PHOTO = 32, CAPTURE_CAM_PERM = 33;
+    static final int MIC = 10, CAM = 11, PROJECTION = 12, MIC_CLAP = 13, PERMISSIONS = 20, CONTACT_CALL = 21, PICK_PHOTO = 31, CAPTURE_PHOTO = 32, CAPTURE_CAM_PERM = 33;
     static final int TAB_HOME = 0, TAB_CHAT = 1, TAB_TRIGGERS = 2, TAB_SETTINGS = 3;
 
     final Handler main = new Handler(Looper.getMainLooper());
@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
     // Runtime state
     int currentTab = TAB_HOME;
     boolean listeningOverlay = false;
-    boolean requestingMic, assistantInvocation, resumed;
+    boolean requestingMic, assistantInvocation, resumed, pendingNightEnable;
     volatile CameraVision camera;
     long lastControlRefresh;
 
@@ -133,6 +133,9 @@ public final class MainActivity extends Activity {
                 triggers.sync(resumed);
                 syncTriggerSwitches();
                 updateTriggerSummary();
+            }
+            @Override public void onToggleBuiltInTrigger(String key, boolean enable) {
+                toggleBuiltInTrigger(key, enable);
             }
             @Override public void onChatCleared() {
                 lastChatCount = -1;
@@ -797,33 +800,22 @@ public final class MainActivity extends Activity {
 
         // Standalone single frosted glass cards (NO outer nested container border)
         swClap = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_CLAP));
-        triggersView.addView(buildTriggerRow("Clap to wake", null, swClap, v -> {
-            if (swClap.isChecked() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                swClap.setChecked(false, false);
-                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
-                return;
-            }
-            prefs.set(TriggerEngine.KEY_CLAP, swClap.isChecked());
-            triggers.sync(resumed);
-            updateTriggerSummary();
-        }), new LinearLayout.LayoutParams(-1, -2));
+        triggersView.addView(buildTriggerRow("Clap to wake", null, swClap, v ->
+                toggleBuiltInTrigger(TriggerEngine.KEY_CLAP, swClap.isChecked())),
+                new LinearLayout.LayoutParams(-1, -2));
         ui.gap(triggersView, 12);
 
         swShake = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_SHAKE));
-        LinearLayout shakeRow = buildTriggerRow("Shake for torch", null, swShake, v -> {
-            prefs.set(TriggerEngine.KEY_SHAKE, swShake.isChecked());
-            triggers.sync(resumed);
-            updateTriggerSummary();
-        });
+        LinearLayout shakeRow = buildTriggerRow("Shake for torch", null, swShake, v ->
+                toggleBuiltInTrigger(TriggerEngine.KEY_SHAKE, swShake.isChecked()));
         shakeSubText = null;
         triggersView.addView(shakeRow, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(triggersView, 12);
 
         swNight = new Ui.GlassSwitch(this, t, prefs.flag(TriggerEngine.KEY_NIGHT));
-        triggersView.addView(buildTriggerRow("Night silence", null, swNight, v -> {
-            prefs.set(TriggerEngine.KEY_NIGHT, swNight.isChecked());
-            updateTriggerSummary();
-        }), new LinearLayout.LayoutParams(-1, -2));
+        triggersView.addView(buildTriggerRow("Night silence", null, swNight, v ->
+                toggleBuiltInTrigger(TriggerEngine.KEY_NIGHT, swNight.isChecked())),
+                new LinearLayout.LayoutParams(-1, -2));
         ui.gap(triggersView, 12);
 
         // Custom Triggers rendered directly as standalone single glass cards (zero double borders)
@@ -834,10 +826,80 @@ public final class MainActivity extends Activity {
         return sv;
     }
 
+    private void toggleBuiltInTrigger(String key, boolean enable) {
+        prefs.set(TriggerEngine.KEY_USER_TOUCHED, true);
+        if (TriggerEngine.KEY_CLAP.equals(key)) {
+            if (enable && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                prefs.set(TriggerEngine.KEY_CLAP, false);
+                syncTriggerSwitches();
+                updateTriggerSummary();
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC_CLAP);
+                return;
+            }
+            prefs.set(TriggerEngine.KEY_CLAP, enable);
+            triggers.sync(resumed);
+            syncTriggerSwitches();
+            updateTriggerSummary();
+            toast(enable ? "Clap to wake enabled" : "Clap to wake disabled");
+            return;
+        }
+        if (TriggerEngine.KEY_SHAKE.equals(key)) {
+            if (enable && !TriggerEngine.hasFlashHardware(this)) {
+                prefs.set(TriggerEngine.KEY_SHAKE, false);
+                syncTriggerSwitches();
+                updateTriggerSummary();
+                toast("Flashlight hardware unavailable on this device");
+                return;
+            }
+            prefs.set(TriggerEngine.KEY_SHAKE, enable);
+            triggers.sync(resumed);
+            syncTriggerSwitches();
+            updateTriggerSummary();
+            toast(enable ? "Shake for torch enabled" : "Shake for torch disabled");
+            return;
+        }
+        if (TriggerEngine.KEY_NIGHT.equals(key)) {
+            if (enable && !TriggerEngine.hasNightPolicyAccess(this)) {
+                prefs.set(TriggerEngine.KEY_NIGHT, false);
+                syncTriggerSwitches();
+                updateTriggerSummary();
+                ui.showGlassConfirm(
+                        "Do Not Disturb Access Needed",
+                        "Allow AQEEL AI to manage Do Not Disturb so Night silence can mute notifications from 11:00 PM to 7:00 AM.",
+                        "Grant Access", "Cancel",
+                        () -> {
+                            pendingNightEnable = true;
+                            try {
+                                startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                            } catch (Exception e) {
+                                pendingNightEnable = false;
+                                toast("Open Do Not Disturb access in Android Settings.");
+                            }
+                        }, null);
+                return;
+            }
+            prefs.set(TriggerEngine.KEY_NIGHT, enable);
+            if (enable) TriggerEngine.scheduleNightSilence(this);
+            else TriggerEngine.cancelNightSilence(this);
+            syncTriggerSwitches();
+            updateTriggerSummary();
+            toast(enable ? "Night silence enabled" : "Night silence disabled");
+        }
+    }
+
     private void syncTriggerSwitches() {
-        if (swClap != null) swClap.setChecked(prefs.flag(TriggerEngine.KEY_CLAP), false);
-        if (swShake != null) swShake.setChecked(prefs.flag(TriggerEngine.KEY_SHAKE), false);
-        if (swNight != null) swNight.setChecked(prefs.flag(TriggerEngine.KEY_NIGHT), false);
+        if (swClap != null) {
+            swClap.setTheme(ui.theme);
+            swClap.setChecked(prefs.flag(TriggerEngine.KEY_CLAP), false);
+        }
+        if (swShake != null) {
+            swShake.setTheme(ui.theme);
+            swShake.setChecked(prefs.flag(TriggerEngine.KEY_SHAKE), false);
+        }
+        if (swNight != null) {
+            swNight.setTheme(ui.theme);
+            swNight.setChecked(prefs.flag(TriggerEngine.KEY_NIGHT), false);
+        }
     }
 
     private void renderCustomTriggers() {
@@ -1818,7 +1880,23 @@ public final class MainActivity extends Activity {
     public void onRequestPermissionsResult(int req, String[] names, int[] results) {
         super.onRequestPermissionsResult(req, names, results);
         if (req == MIC) requestingMic = false;
-        if (results.length == 0 || results[0] != PackageManager.PERMISSION_GRANTED) {
+        boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (req == MIC_CLAP) {
+            if (granted) {
+                prefs.set(TriggerEngine.KEY_USER_TOUCHED, true);
+                prefs.set(TriggerEngine.KEY_CLAP, true);
+                triggers.sync(resumed);
+                toast("Clap to wake enabled");
+            } else {
+                prefs.set(TriggerEngine.KEY_CLAP, false);
+                toast("Microphone permission required for Clap to wake");
+            }
+            syncTriggerSwitches();
+            updateTriggerSummary();
+            if (settingsPanels != null && currentTab == TAB_SETTINGS) settingsPanels.render();
+            return;
+        }
+        if (!granted) {
             toast("Permission is needed for this feature.");
             return;
         }
@@ -1833,9 +1911,26 @@ public final class MainActivity extends Activity {
         resumed = true;
         visible = true;
         current = this;
+        if (pendingNightEnable) {
+            pendingNightEnable = false;
+            if (TriggerEngine.hasNightPolicyAccess(this)) {
+                prefs.set(TriggerEngine.KEY_USER_TOUCHED, true);
+                prefs.set(TriggerEngine.KEY_NIGHT, true);
+                TriggerEngine.scheduleNightSilence(this);
+                toast("Night silence enabled");
+            } else {
+                prefs.set(TriggerEngine.KEY_NIGHT, false);
+                toast("Do Not Disturb access not granted");
+            }
+        } else if (prefs.flag(TriggerEngine.KEY_NIGHT) && TriggerEngine.hasNightPolicyAccess(this)) {
+            TriggerEngine.applyNightSilenceNow(this);
+        }
         AppCatalog.warm(this);
         installBundledWake();
         triggers.sync(true);
+        syncTriggerSwitches();
+        updateTriggerSummary();
+        if (settingsPanels != null && currentTab == TAB_SETTINGS) settingsPanels.render();
         main.removeCallbacks(tick);
         main.post(tick);
         if (assistantInvocation) {

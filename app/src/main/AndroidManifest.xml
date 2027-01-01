@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.microphone" android:required="true"/>
@@ -62,6 +64,12 @@
         </service>
         <receiver android:name=".WakeBootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+        </receiver>
+        <receiver android:name=".NightSilenceReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.cybertitanium.myra.NIGHT_SILENCE_START"/>
+                <action android:name="com.cybertitanium.myra.NIGHT_SILENCE_END"/>
+            </intent-filter>
         </receiver>
         <service android:name=".MyraService" android:exported="false" android:foregroundServiceType="microphone|mediaProjection"/>
         <service android:name=".ShakeTorchService" android:exported="false" android:foregroundServiceType="specialUse">

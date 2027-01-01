@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 final class Prefs {
     final SharedPreferences p;
     Prefs(Context c){p=c.getSharedPreferences("myra",Context.MODE_PRIVATE);}
+    Prefs(SharedPreferences p){this.p=p;}
     String get(String key,String d){return p.getString(key,d);}
     String themeId(){return get("ui_theme","pearl");}
     String orbStyle(){return get("orb_style","Aura");}

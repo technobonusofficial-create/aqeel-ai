@@ -84,11 +84,20 @@ public final class ShakeTorchService extends Service {
             if (nearPocket || cameraBusy || inCall()) return;
 
             float x = e.values[0], y = e.values[1], z = e.values[2];
-            double delta = Math.abs(Math.sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH);
-            if (delta < shakeThreshold()) return;
+            double mag = Math.sqrt(x * x + y * y + z * z);
+            double gForce = mag / SensorManager.GRAVITY_EARTH;
+            double delta = Math.abs(mag - SensorManager.GRAVITY_EARTH);
+            boolean strongSingle = gForce > 2.7;
+            if (!strongSingle && delta < shakeThreshold()) return;
 
             long now = SystemClock.elapsedRealtime();
             if (now - lastTriggerAt < cooldownMs()) return;
+            if (strongSingle) {
+                firstShakeAt = 0;
+                lastTriggerAt = now;
+                toggleTorch();
+                return;
+            }
             if (firstShakeAt == 0 || now - firstShakeAt > 900) {
                 firstShakeAt = now;
                 return;
@@ -148,8 +157,9 @@ public final class ShakeTorchService extends Service {
 
         promoteForeground();
         if (flashCameraId == null) {
+            new Prefs(this).set(TriggerEngine.KEY_SHAKE, false);
             lastStatus = "No flashlight hardware found";
-            updateNotification();
+            stopSelf();
             return START_NOT_STICKY;
         }
         if (sensorManager == null || (accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)) == null) {
@@ -216,9 +226,9 @@ public final class ShakeTorchService extends Service {
 
     private long cooldownMs() {
         try {
-            return Math.max(1000L, Math.min(5000L, Long.parseLong(new Prefs(this).get(KEY_COOLDOWN_MS, "1800"))));
+            return Math.max(800L, Math.min(5000L, Long.parseLong(new Prefs(this).get(KEY_COOLDOWN_MS, "1200"))));
         } catch (Exception e) {
-            return 1800L;
+            return 1200L;
         }
     }
 

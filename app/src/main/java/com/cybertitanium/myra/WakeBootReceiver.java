@@ -11,6 +11,11 @@ public final class WakeBootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent intent) {
         if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
         Prefs p = new Prefs(c);
+        TriggerEngine.initDefaults(p);
+
+        if (p.flag(TriggerEngine.KEY_NIGHT)) {
+            TriggerEngine.scheduleNightSilence(c);
+        }
 
         // Optional shake-for-torch boot re-arm (off by default)
         if (p.flag(ShakeTorchService.KEY_BOOT) && p.flag(TriggerEngine.KEY_SHAKE)) {

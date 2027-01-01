@@ -1,6 +1,9 @@
 package com.cybertitanium.myra;
 
 import android.Manifest;
+import android.app.AlarmManager;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -13,19 +16,29 @@ import android.hardware.camera2.CameraManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import java.util.Calendar;
 
 /**
  * Functional trigger engine for:
- * 1) Clap to wake (opt-in double-clap audio impulse detection when mic isn't busy)
- * 2) Shake for torch (opt-in accelerometer double-shake toggling device flashlight)
- * 3) Night silence (suppresses unsolicited audio/greetings between 23:00 and 06:00)
+ * 1) Clap to wake (opt-in double-clap audio impulse detection with screen wakeup)
+ * 2) Shake for torch (opt-in accelerometer gForce/double-shake toggling flashlight)
+ * 3) Night silence (opt-in DND policy & audio suppression from 23:00 to 07:00)
  */
 final class TriggerEngine {
     static final String KEY_CLAP = "trigger_clap_wake";
     static final String KEY_SHAKE = "trigger_shake_torch";
     static final String KEY_NIGHT = "trigger_night_silence";
+    static final boolean DEFAULT_CLAP = false;
+    static final boolean DEFAULT_SHAKE = false;
+    static final boolean DEFAULT_NIGHT = false;
+    static final String KEY_DEFAULTS_V2 = "triggers_defaults_v2_fixed";
+    static final String KEY_USER_TOUCHED = "triggers_user_touched";
+    static final String ACTION_NIGHT_START = "com.cybertitanium.myra.NIGHT_SILENCE_START";
+    static final String ACTION_NIGHT_END = "com.cybertitanium.myra.NIGHT_SILENCE_END";
+    private static final int NIGHT_REQ_START = 701;
+    private static final int NIGHT_REQ_END = 702;
 
     interface Listener {
         void onClapWake();
@@ -54,9 +67,44 @@ final class TriggerEngine {
     }
 
     static void initDefaults(Prefs prefs) {
-        if (!prefs.p.contains(KEY_CLAP)) prefs.set(KEY_CLAP, true);
-        if (!prefs.p.contains(KEY_SHAKE)) prefs.set(KEY_SHAKE, false);
-        if (!prefs.p.contains(KEY_NIGHT)) prefs.set(KEY_NIGHT, true);
+        if (!prefs.flag(KEY_DEFAULTS_V2)) {
+            if (!prefs.flag(KEY_USER_TOUCHED)) {
+                prefs.set(KEY_CLAP, DEFAULT_CLAP);
+                prefs.set(KEY_SHAKE, DEFAULT_SHAKE);
+                prefs.set(KEY_NIGHT, DEFAULT_NIGHT);
+            }
+            prefs.set(KEY_DEFAULTS_V2, true);
+        }
+        if (!prefs.p.contains(KEY_CLAP)) prefs.set(KEY_CLAP, DEFAULT_CLAP);
+        if (!prefs.p.contains(KEY_SHAKE)) prefs.set(KEY_SHAKE, DEFAULT_SHAKE);
+        if (!prefs.p.contains(KEY_NIGHT)) prefs.set(KEY_NIGHT, DEFAULT_NIGHT);
+    }
+
+    static boolean isNightWindowHour(int hourOfDay) {
+        return hourOfDay >= 23 || hourOfDay < 7;
+    }
+
+    static boolean hasFlashHardware(Context c) {
+        try {
+            PackageManager pm = c.getPackageManager();
+            if (pm != null && !pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) return false;
+            CameraManager cm = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
+            if (cm == null) return false;
+            for (String id : cm.getCameraIdList()) {
+                CameraCharacteristics ch = cm.getCameraCharacteristics(id);
+                if (Boolean.TRUE.equals(ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) return true;
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    static boolean hasNightPolicyAccess(Context c) {
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            return nm != null && nm.isNotificationPolicyAccessGranted();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     static int activeCount(Context c) {
@@ -73,8 +121,95 @@ final class TriggerEngine {
         Prefs p = new Prefs(c);
         initDefaults(p);
         if (!p.flag(KEY_NIGHT)) return false;
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        return hour >= 23 || hour < 6;
+        return isNightWindowHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY));
+    }
+
+    static void scheduleNightSilence(Context c) {
+        Prefs p = new Prefs(c);
+        if (!p.flag(KEY_NIGHT)) return;
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) {
+            long now = System.currentTimeMillis();
+            scheduleDailyAlarm(am, nextBoundaryMillis(23, 0, now), nightPendingIntent(c, ACTION_NIGHT_START, NIGHT_REQ_START));
+            scheduleDailyAlarm(am, nextBoundaryMillis(7, 0, now), nightPendingIntent(c, ACTION_NIGHT_END, NIGHT_REQ_END));
+        }
+        applyNightSilenceNow(c);
+    }
+
+    static void cancelNightSilence(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) {
+            am.cancel(nightPendingIntent(c, ACTION_NIGHT_START, NIGHT_REQ_START));
+            am.cancel(nightPendingIntent(c, ACTION_NIGHT_END, NIGHT_REQ_END));
+        }
+        applyNightSilenceNow(c);
+    }
+
+    static void handleNightAlarm(Context c, String action) {
+        Prefs p = new Prefs(c);
+        initDefaults(p);
+        applyNightSilenceNow(c);
+        if (!p.flag(KEY_NIGHT)) return;
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) {
+            long now = System.currentTimeMillis();
+            if (ACTION_NIGHT_START.equals(action)) {
+                scheduleDailyAlarm(am, nextBoundaryMillis(23, 0, now + 60_000L), nightPendingIntent(c, ACTION_NIGHT_START, NIGHT_REQ_START));
+            } else if (ACTION_NIGHT_END.equals(action)) {
+                scheduleDailyAlarm(am, nextBoundaryMillis(7, 0, now + 60_000L), nightPendingIntent(c, ACTION_NIGHT_END, NIGHT_REQ_END));
+            } else {
+                scheduleNightSilence(c);
+            }
+        }
+    }
+
+    static void applyNightSilenceNow(Context c) {
+        Prefs p = new Prefs(c);
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null || !nm.isNotificationPolicyAccessGranted()) {
+            if (!p.flag(KEY_NIGHT)) p.set("night_dnd_applied", false);
+            return;
+        }
+        try {
+            boolean shouldSilence = p.flag(KEY_NIGHT) && isNightQuietNow(c);
+            if (shouldSilence) {
+                if (!p.flag("night_dnd_applied")) {
+                    p.p.edit().putInt("night_prev_filter", nm.getCurrentInterruptionFilter()).apply();
+                    p.set("night_dnd_applied", true);
+                }
+                if (nm.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
+                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY);
+                }
+            } else if (p.flag("night_dnd_applied")) {
+                int prev = p.p.getInt("night_prev_filter", NotificationManager.INTERRUPTION_FILTER_ALL);
+                nm.setInterruptionFilter(prev);
+                p.set("night_dnd_applied", false);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static PendingIntent nightPendingIntent(Context c, String action, int reqCode) {
+        Intent i = new Intent(c, NightSilenceReceiver.class).setAction(action);
+        return PendingIntent.getBroadcast(c, reqCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static long nextBoundaryMillis(int hour, int minute, long afterMs) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(afterMs);
+        cal.set(Calendar.HOUR_OF_DAY, hour);
+        cal.set(Calendar.MINUTE, minute);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        if (cal.getTimeInMillis() <= afterMs) cal.add(Calendar.DAY_OF_YEAR, 1);
+        return cal.getTimeInMillis();
+    }
+
+    private static void scheduleDailyAlarm(AlarmManager am, long triggerMs, PendingIntent pi) {
+        try {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+        } catch (Exception ignored) {
+            am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+        }
     }
 
     boolean isTorchOn() { return torchOn; }
@@ -83,7 +218,9 @@ final class TriggerEngine {
         initDefaults(prefs);
         // Shake for torch: run dedicated offline ShakeTorchService when enabled (supports background/screen-off where OS permits)
         if (prefs.flag(KEY_SHAKE)) {
-            if (activityVisible && ShakeTorchService.instance == null) {
+            if (!hasFlashHardware(app)) {
+                prefs.set(KEY_SHAKE, false);
+            } else if (activityVisible && ShakeTorchService.instance == null) {
                 try {
                     app.startForegroundService(new Intent(app, ShakeTorchService.class).setAction(ShakeTorchService.ACTION_START));
                 } catch (Exception ignored) {
@@ -92,11 +229,17 @@ final class TriggerEngine {
             }
         } else {
             stopShake();
-            if (ShakeTorchService.instance != null) {
-                try {
+            try {
+                if (ShakeTorchService.instance != null) {
                     app.startService(new Intent(app, ShakeTorchService.class).setAction(ShakeTorchService.ACTION_STOP));
-                } catch (Exception ignored) {}
-            }
+                } else {
+                    app.stopService(new Intent(app, ShakeTorchService.class));
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (prefs.flag(KEY_NIGHT)) {
+            applyNightSilenceNow(app);
         }
 
         // Clap to wake: only listen when enabled, permission granted, and neither WakeEngine nor LiveClient holds the mic
@@ -136,10 +279,19 @@ final class TriggerEngine {
         public void onSensorChanged(SensorEvent event) {
             if (event == null || event.values == null || event.values.length < 3) return;
             float x = event.values[0], y = event.values[1], z = event.values[2];
-            double g = Math.sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH;
-            if (Math.abs(g) < 13.5) return;
+            double mag = Math.sqrt(x * x + y * y + z * z);
+            double gForce = mag / SensorManager.GRAVITY_EARTH;
+            double delta = Math.abs(mag - SensorManager.GRAVITY_EARTH);
+            boolean strongSingle = gForce > 2.7;
+            if (!strongSingle && delta < 13.5) return;
             long now = SystemClock.elapsedRealtime();
-            if (now - lastTorchAt < 1400) return;
+            if (now - lastTorchAt < 900) return;
+            if (strongSingle) {
+                firstShakeAt = 0;
+                lastTorchAt = now;
+                toggleTorch();
+                return;
+            }
             if (firstShakeAt == 0 || now - firstShakeAt > 900) {
                 firstShakeAt = now;
                 return;
@@ -216,6 +368,7 @@ final class TriggerEngine {
             byte[] buf = new byte[1280]; // 40ms frames
             long firstClapAt = 0;
             boolean waitQuiet = false;
+            double noiseFloor = 550.0;
             while (clapRunning) {
                 int n = rec.read(buf, 0, buf.length);
                 if (n <= 0) continue;
@@ -230,22 +383,25 @@ final class TriggerEngine {
                 long now = SystemClock.elapsedRealtime();
 
                 if (waitQuiet) {
-                    if (rms < 1600) waitQuiet = false;
+                    if (rms < Math.max(1500.0, noiseFloor * 1.8)) waitQuiet = false;
                     continue;
                 }
-                boolean impulse = peak > 18500 && rms > 2600;
+                boolean impulse = peak > Math.max(14500.0, noiseFloor * 4.5) && rms > Math.max(2000.0, noiseFloor * 2.4);
                 if (impulse) {
                     waitQuiet = true;
-                    if (firstClapAt == 0 || now - firstClapAt > 850) {
+                    if (firstClapAt == 0 || now - firstClapAt > 900) {
                         firstClapAt = now;
-                    } else if (now - firstClapAt >= 160) {
+                    } else if (now - firstClapAt >= 200) {
                         firstClapAt = 0;
-                        if (!isNightQuietNow(app) && listener != null) {
-                            clapRunning = false;
+                        clapRunning = false;
+                        wakeDeviceScreen();
+                        if (listener != null) {
                             ControlLane.ui.post(listener::onClapWake);
-                            break;
                         }
+                        break;
                     }
+                } else {
+                    noiseFloor = noiseFloor * 0.94 + Math.min(rms, 1800.0) * 0.06;
                 }
             }
         } catch (Throwable ignored) {
@@ -257,5 +413,19 @@ final class TriggerEngine {
                 try { rec.release(); } catch (Exception ignored) {}
             }
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void wakeDeviceScreen() {
+        try {
+            PowerManager pm = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
+            if (pm != null && !pm.isInteractive()) {
+                PowerManager.WakeLock wl = pm.newWakeLock(
+                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                        "aqeel:clap_wake");
+                wl.setReferenceCounted(false);
+                wl.acquire(3500L);
+            }
+        } catch (Exception ignored) {}
     }
 }
