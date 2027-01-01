@@ -79,6 +79,8 @@ final class IdentityResponder {
 
     private static final Pattern ASSIST_NAME_BN = Pattern.compile(
             "(?is)^(?:(?:hey|hello|হ্যালো|হেলো)\\s+)?(?:(?:aqeel|akil|আকিল)[,، ]+)?(?:তোমার নাম (?:কী|কি)|আপনার নাম (?:কী|কি)|তুমি কে|আপনি কে)[?।! ]*$");
+    private static final Pattern ASSIST_NAME_BN_LATIN = Pattern.compile(
+            "(?is)^(?:(?:hey|hello)\\s+)?(?:(?:aqeel|akil)[, ]+)?(?:tumi ke|tomar naam ki|tumar nam ki|tumi k)[?!. ]*$");
     private static final Pattern ASSIST_NAME_EN = Pattern.compile(
             "(?is)^(?:(?:hey|hello)\\s+)?(?:(?:aqeel|akil)[, ]+)?(?:what(?:'?s| is) your name|who are you|tell me your name)[?!. ]*$");
     private static final Pattern ASSIST_NAME_HI = Pattern.compile(
@@ -120,6 +122,7 @@ final class IdentityResponder {
         String s = raw.trim();
         if (s.isEmpty() || s.length() > 140) return false;
         return ASSIST_NAME_BN.matcher(s).find()
+                || ASSIST_NAME_BN_LATIN.matcher(s).find()
                 || ASSIST_NAME_EN.matcher(s).find()
                 || ASSIST_NAME_HI.matcher(s).find()
                 || ASSIST_NAME_HINGLISH.matcher(s).find();
@@ -145,19 +148,21 @@ final class IdentityResponder {
     }
 
     static String match(String raw) {
-        return match(null, raw, false, "", ProfileStore.DEFAULT_ASSISTANT_NAME);
+        return match(null, raw, false, "", ProfileStore.DEFAULT_ASSISTANT_NAME, PersonalityMode.MODE_PRO);
     }
 
     static String match(Context c, String raw) {
         String prof = c == null ? "" : ProfileStore.rawDisplayName(c);
         String asst = c == null ? ProfileStore.DEFAULT_ASSISTANT_NAME : ProfileStore.assistantName(c);
-        return match(c, raw, false, prof, asst);
+        String mode = c == null ? PersonalityMode.MODE_PRO : PersonalityMode.activeId(new Prefs(c));
+        return match(c, raw, false, prof, asst, mode);
     }
 
     static String speechReply(Context c, String raw) {
         String prof = c == null ? "" : ProfileStore.rawDisplayName(c);
         String asst = c == null ? ProfileStore.DEFAULT_ASSISTANT_NAME : ProfileStore.assistantName(c);
-        return match(c, raw, true, prof, asst);
+        String mode = c == null ? PersonalityMode.MODE_PRO : PersonalityMode.activeId(new Prefs(c));
+        return match(c, raw, true, prof, asst, mode);
     }
 
     /** Pure JVM overload for deterministic unit tests without Android Context. */
@@ -165,10 +170,19 @@ final class IdentityResponder {
         return match(null, raw, false,
                 profileName == null ? "" : profileName.trim(),
                 (assistantName == null || assistantName.trim().isEmpty())
-                        ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName.trim());
+                        ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName.trim(),
+                PersonalityMode.MODE_PRO);
     }
 
-    private static String match(Context c, String raw, boolean forSpeech, String profileName, String assistantName) {
+    static String matchWithProfilesAndMode(String raw, String profileName, String assistantName, String modeId) {
+        return match(null, raw, false,
+                profileName == null ? "" : profileName.trim(),
+                (assistantName == null || assistantName.trim().isEmpty())
+                        ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName.trim(),
+                PersonalityMode.resolveId(modeId));
+    }
+
+    private static String match(Context c, String raw, boolean forSpeech, String profileName, String assistantName, String modeId) {
         if (raw == null) return null;
         String s = raw.trim();
         if (s.isEmpty()) return null;
@@ -177,7 +191,7 @@ final class IdentityResponder {
             return answerUserName(s, profileName);
         }
         if (isAssistantNameQuestion(s)) {
-            return answerAssistantName(s, assistantName);
+            return answerAssistantName(s, assistantName, modeId);
         }
         if (!isDeveloperQuestion(s)) return null;
 
@@ -228,10 +242,24 @@ final class IdentityResponder {
                 : "Your profile name isn't set yet. What should I call you, or you can save it in Settings → Profile?";
     }
 
-    private static String answerAssistantName(String s, String assistantName) {
+    private static String answerAssistantName(String s, String assistantName, String modeId) {
+        if (PersonalityMode.MODE_GF.equals(modeId)) {
+            if (ASSIST_NAME_BN.matcher(s).find() || ASSIST_NAME_BN_LATIN.matcher(s).find()
+                    || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
+                return "আমি সাঞ্জিদা (SANJIDA)! তোমার কথাই তো ভাবছিলাম, বলো না কী হয়েছে? ❤️";
+            }
+            if (ASSIST_NAME_HI.matcher(s).find() || s.matches("(?s).*[\\u0900-\\u097F].*")) {
+                return "मैं संजीदा (SANJIDA) हूँ! बस तुम्हारा ही इंतज़ार कर रही थी, बोलो ना क्या बात है? ❤️";
+            }
+            if (ASSIST_NAME_HINGLISH.matcher(s).find()) {
+                return "Main SANJIDA hoon! Bas tumhara hi intezaar kar rahi thi, bolo na kya chahiye? ❤️";
+            }
+            return "I'm SANJIDA! Always right here for you — tell me what's on your mind? ❤️";
+        }
         String name = (assistantName == null || assistantName.isEmpty())
                 ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName;
-        if (ASSIST_NAME_BN.matcher(s).find() || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
+        if (ASSIST_NAME_BN.matcher(s).find() || ASSIST_NAME_BN_LATIN.matcher(s).find()
+                || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
             return "আমার নাম " + name + " — AQEEL AI ভয়েস অ্যাসিস্ট্যান্ট। আমাকে তৈরি করেছেন মোহাম্মদ আকিল আখতার।";
         }
         if (ASSIST_NAME_HI.matcher(s).find() || s.matches("(?s).*[\\u0900-\\u097F].*")) {

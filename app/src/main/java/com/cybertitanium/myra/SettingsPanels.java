@@ -27,7 +27,7 @@ import java.util.*;
  */
 final class SettingsPanels {
     static final int HUB = 0, VOICE = 1, API = 2, WAKE = 3, PHONE = 4, AUTO = 5,
-            PRIVACY = 6, APPEAR = 7, ABOUT = 8, ADVANCED = 9, LEGAL = 10, PROFILE = 11, THEMES = 12;
+            PRIVACY = 6, APPEAR = 7, ABOUT = 8, ADVANCED = 9, LEGAL = 10, PROFILE = 11, THEMES = 12, PERSONALITY = 13;
 
     interface Host {
         void onThemeChanged();
@@ -225,6 +225,7 @@ final class SettingsPanels {
         }
         switch (currentSubpage) {
             case PROFILE: renderProfile(); break;
+            case PERSONALITY: renderPersonality(); break;
             case VOICE: renderVoice(); break;
             case API: renderApi(); break;
             case WAKE: renderWake(); break;
@@ -427,6 +428,7 @@ final class SettingsPanels {
                 }, false);
 
         // 3. Headline-only slim standalone frosted glass cards for all remaining Settings categories
+        hubRow(root, "heart", "Personality & Mood", null, PERSONALITY, false);
         hubRow(root, "speaker", "Voice & Speech", null, VOICE, false);
         hubRow(root, "key", "AI & API", null, API, false);
         hubRow(root, "wave", "Wake Word & Identity", null, WAKE, false);
@@ -1154,6 +1156,12 @@ final class SettingsPanels {
         }, "Close");
     }
 
+    // ---- DEDICATED PERSONALITY & MOOD TAB ----
+    private void renderPersonality() {
+        subHeader("Personality & Mood");
+        addPersonalityCard();
+    }
+
     // ---- 3. AI & API ----
     private void renderApi() {
         subHeader("AI & API");
@@ -1258,8 +1266,6 @@ final class SettingsPanels {
                     apiResultTv.setText("API key removed from Android Keystore.");
                     host.onToast("API key cleared from Keystore.");
                 }));
-
-        addPersonalityCard();
     }
 
     private void testApi(EditText keyEt, EditText modelEt) {
@@ -1312,8 +1318,6 @@ final class SettingsPanels {
         subHeader("Wake Word & Identity");
         ThemeTokens t = ui.theme;
         WakeWords.Config cfg = WakeWords.buildConfig(activity);
-
-        addPersonalityCard();
 
         // Card 1: Assistant Name (separated from Profile name & Wake Phrase)
         LinearLayout idCard = card("Assistant Name", null, 1);

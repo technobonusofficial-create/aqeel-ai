@@ -1383,7 +1383,9 @@ public final class MainActivity extends Activity {
         // -1) Explicit local developer identity intent (never forwarded to cloud services)
         String identityReply = IdentityResponder.match(this, text);
         if (identityReply != null) {
-            ChatStore.add(this, false, identityReply, "Akil AI");
+            String badge = (PersonalityMode.MODE_GF.equals(PersonalityMode.activeId(prefs))
+                    && !IdentityResponder.isDeveloperQuestion(text)) ? "SANJIDA" : "Akil AI";
+            ChatStore.add(this, false, identityReply, badge);
             renderChatMessages();
             String spokenOut = IdentityResponder.speechReply(this, text);
             if (spokenOut != null && prefs.flag("sound_enabled") && !TriggerEngine.isNightQuietNow(this)) {
@@ -1420,7 +1422,8 @@ public final class MainActivity extends Activity {
         GeminiTextClient.ask(this, text, new GeminiTextClient.Callback() {
             @Override public void onReply(String reply) {
                 chatThinking = false;
-                ChatStore.add(MainActivity.this, false, reply, "AQEEL");
+                String senderLabel = PersonalityMode.MODE_GF.equals(PersonalityMode.activeId(prefs)) ? "SANJIDA" : "AQEEL";
+                ChatStore.add(MainActivity.this, false, reply, senderLabel);
                 renderChatMessages();
                 if (prefs.flag("sound_enabled") && !TriggerEngine.isNightQuietNow(MainActivity.this)) {
                     VoiceStudio.speak(MainActivity.this, reply, null);

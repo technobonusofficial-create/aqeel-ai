@@ -1405,6 +1405,15 @@ final class Ui {
                     p.setStyle(Paint.Style.FILL);
                     c.drawCircle(x, y - s * 0.20f, Math.max(1.5f, s * 0.06f), p);
                     break;
+                case "heart": {
+                    Path hq = new Path();
+                    hq.moveTo(x, y + s * 0.38f);
+                    hq.cubicTo(x - s * 0.56f, y + s * 0.04f, x - s * 0.48f, y - s * 0.42f, x, y - s * 0.16f);
+                    hq.cubicTo(x + s * 0.48f, y - s * 0.42f, x + s * 0.56f, y + s * 0.04f, x, y + s * 0.38f);
+                    hq.close();
+                    c.drawPath(hq, p);
+                    break;
+                }
                 case "key":
                     c.drawCircle(x - s * 0.16f, y, s * 0.20f, p);
                     c.drawLine(x + s * 0.04f, y, x + s * 0.42f, y, p);
