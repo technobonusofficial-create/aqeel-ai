@@ -1258,6 +1258,8 @@ final class SettingsPanels {
                     apiResultTv.setText("API key removed from Android Keystore.");
                     host.onToast("API key cleared from Keystore.");
                 }));
+
+        addPersonalityCard();
     }
 
     private void testApi(EditText keyEt, EditText modelEt) {
@@ -1310,6 +1312,8 @@ final class SettingsPanels {
         subHeader("Wake Word & Identity");
         ThemeTokens t = ui.theme;
         WakeWords.Config cfg = WakeWords.buildConfig(activity);
+
+        addPersonalityCard();
 
         // Card 1: Assistant Name (separated from Profile name & Wake Phrase)
         LinearLayout idCard = card("Assistant Name", null, 1);
@@ -2108,6 +2112,41 @@ final class SettingsPanels {
         }
         ui.gap(c, 10);
         return c;
+    }
+
+    private void addPersonalityCard() {
+        ThemeTokens t = ui.theme;
+        String activeMode = PersonalityMode.activeId(prefs);
+        LinearLayout pCard = card("Personality Mode", null, 0);
+        for (int i = 0; i < PersonalityMode.IDS.length; i++) {
+            final String modeId = PersonalityMode.IDS[i];
+            boolean sel = modeId.equals(activeMode);
+            LinearLayout item = ui.row();
+            item.setMinimumHeight(dp(48));
+            item.setPadding(dp(14), dp(12), dp(14), dp(12));
+            item.setBackground(ui.waterDropDrawable(
+                    ui.shape(sel ? t.chipSelectedFill : t.chipFill, 16, sel ? 0 : t.border), 16));
+            item.setClickable(true);
+            item.setFocusable(true);
+            Ui.attachPressEffect(item, prefs.flag("motion_enabled"));
+
+            TextView lbl = ui.text(PersonalityMode.LABELS[i], 14, sel ? t.chipSelectedText : t.textPrimary);
+            lbl.setTypeface(Typeface.create("sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
+            item.addView(lbl, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            if (sel) {
+                item.addView(new Ui.Icon(activity, "check", t.chipSelectedText),
+                        new LinearLayout.LayoutParams(dp(18), dp(18)));
+            }
+            item.setOnClickListener(v -> {
+                PersonalityMode.save(prefs, modeId);
+                MyraService.notifyPersonalityChanged(activity);
+                host.onToast("Personality: " + PersonalityMode.labelFor(modeId));
+                render();
+            });
+            pCard.addView(item, new LinearLayout.LayoutParams(-1, -2));
+            if (i < PersonalityMode.IDS.length - 1) ui.gap(pCard, 8);
+        }
     }
 
     private LinearLayout detailRowBox() {

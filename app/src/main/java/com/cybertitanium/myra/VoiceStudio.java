@@ -68,8 +68,11 @@ final class VoiceStudio {
         for (int i = 0; i < raw.length(); ) {
             int cp = raw.codePointAt(i);
             i += Character.charCount(cp);
-            if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D) continue;
-            if ((cp >= 0x1F000 && cp <= 0x1FAFF) || (cp >= 0x2600 && cp <= 0x27BF)) continue;
+            if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D || cp == 0x20E3) continue;
+            if ((cp >= 0x1F000 && cp <= 0x1FAFF)
+                    || (cp >= 0x2600 && cp <= 0x27BF)
+                    || (cp >= 0x231A && cp <= 0x23FF)
+                    || (cp >= 0x2B00 && cp <= 0x2BFF)) continue;
             out.appendCodePoint(cp);
         }
         return out.toString().replaceAll(" {2,}", " ").trim();
