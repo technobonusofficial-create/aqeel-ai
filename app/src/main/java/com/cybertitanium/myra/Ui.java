@@ -368,6 +368,27 @@ final class Ui {
         view.setBackground(waterDropDrawable(bg, radiusDp));
     }
 
+    /** Design #04 Translucent Squircle Dock backdrop: 0.72f frosted theme surface + 1dp specular rim. */
+    Drawable headerSquircleDockDrawable() {
+        float density = c.getResources().getDisplayMetrics().density;
+        int base;
+        if ("crimson".equals(theme.id)) {
+            base = ThemeTokens.blend(theme.meshC2, theme.background, 0.35f);
+        } else if (!theme.light) {
+            base = ThemeTokens.blend(theme.meshC2, theme.background, 0.45f);
+        } else {
+            base = theme.surface;
+        }
+        int fill = ThemeTokens.withAlpha(base, 0xB8);
+        int rimTL = theme.light ? 0xD9FFFFFF : 0x29FFFFFF;
+        int rimBR = theme.light ? 0x80FFFFFF : 0x14FFFFFF;
+        return new LiquidGlassCardDrawable(
+                dp(22),
+                Math.max(1f, 1.0f * density),
+                fill, fill,
+                rimTL, rimBR);
+    }
+
     GlassStageLayout glassStageVertical() {
         return new GlassStageLayout(c, theme.light);
     }
@@ -517,12 +538,16 @@ final class Ui {
     }
 
     static void attachPressEffect(View view, boolean motionEnabled) {
+        attachPressEffect(view, motionEnabled, 0.96f);
+    }
+
+    static void attachPressEffect(View view, boolean motionEnabled, float downScale) {
         if (!motionEnabled || view == null) return;
         view.setOnTouchListener((v, event) -> {
             int a = event.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 v.animate().cancel();
-                v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(110)
+                v.animate().scaleX(downScale).scaleY(downScale).setDuration(110)
                         .setInterpolator(new DecelerateInterpolator()).start();
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 v.animate().cancel();

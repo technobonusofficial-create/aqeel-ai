@@ -248,19 +248,34 @@ final class SettingsPanels {
         root.addView(title);
         ui.gap(root, 10);
 
-        // 1. Upgraded Profile Card at top of Settings (large circular avatar with soft accent ring + bold User Name + AQEEL AI frosted pill + Edit button)
+        // 1. Upgraded Profile Card at top of Settings (68dp premium avatar, bold uppercase title, AQEEL AI badge, squircle Edit box)
         LinearLayout profileCard = ui.row();
-        profileCard.setPadding(dp(18), dp(15), dp(18), dp(15));
+        profileCard.setPadding(dp(18), dp(16), dp(16), dp(16));
         ui.applyLiquidCard(profileCard, 22, true);
         Ui.attachPressEffect(profileCard, prefs.flag("motion_enabled"));
         profileCard.setClickable(true);
         profileCard.setFocusable(true);
         profileCard.setOnClickListener(v -> showProfileSetupModal());
 
+        FrameLayout avatarHalo = new FrameLayout(activity);
+        avatarHalo.setClipChildren(false);
+        avatarHalo.setClipToPadding(false);
+        View haloGlow = new View(activity);
+        int haloAccent = "obsidian".equals(t.id)
+                ? 0x26FFFFFF
+                : ThemeTokens.withAlpha(t.primaryAccent, t.light ? 0x24 : 0x36);
+        GradientDrawable haloBg = new GradientDrawable();
+        haloBg.setShape(GradientDrawable.OVAL);
+        haloBg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        haloBg.setGradientRadius(dp(39));
+        haloBg.setColors(new int[]{haloAccent, 0x00000000});
+        haloGlow.setBackground(haloBg);
+        avatarHalo.addView(haloGlow, new FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER));
+
         FrameLayout avatarWrap = new FrameLayout(activity);
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setShape(GradientDrawable.OVAL);
-        ringBg.setStroke(dp(1.5f), t.light ? 0xD9FFFFFF : 0x38FFFFFF);
+        ringBg.setStroke(dp(2f), t.light ? 0xEBFFFFFF : 0x48FFFFFF);
         ringBg.setColor(0x00000000);
         avatarWrap.setBackground(ringBg);
         avatarWrap.setPadding(dp(2), dp(2), dp(2), dp(2));
@@ -268,24 +283,29 @@ final class SettingsPanels {
         avatarWrap.setFocusable(true);
         avatarWrap.setContentDescription("Change profile photo");
         avatarWrap.setOnClickListener(v -> showProfilePhotoMenu());
-        avatarWrap.addView(buildAvatarView(52), new FrameLayout.LayoutParams(-1, -1));
-        profileCard.addView(avatarWrap, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        avatarWrap.addView(buildAvatarView(68), new FrameLayout.LayoutParams(-1, -1));
+        avatarHalo.addView(avatarWrap, new FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER));
+        profileCard.addView(avatarHalo, new LinearLayout.LayoutParams(dp(74), dp(74)));
 
         LinearLayout pWords = ui.vertical();
         pWords.setPadding(dp(14), 0, dp(8), 0);
         boolean hasName = ProfileStore.hasDisplayName(activity);
-        TextView pName = ui.text(hasName ? ProfileStore.displayName(activity) : "Set your profile name", 17f, hasName ? t.textPrimary : t.textSecondary);
+        TextView pName = ui.text(
+                hasName ? ProfileStore.displayName(activity).toUpperCase(Locale.ROOT) : "SET YOUR PROFILE NAME",
+                14.5f,
+                hasName ? t.textPrimary : t.textPrimary);
         pName.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        pName.setLetterSpacing(0.04f);
         pName.setMaxLines(1);
         pName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         pWords.addView(pName);
-        ui.gap(pWords, 4);
+        ui.gap(pWords, 6);
 
         LinearLayout badgeRow = ui.row();
         TextView badge = ui.text("AQEEL AI", 10f, t.textPrimary);
         badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         badge.setLetterSpacing(0.08f);
-        badge.setPadding(dp(8), dp(2), dp(8), dp(2));
+        badge.setPadding(dp(9), dp(3), dp(9), dp(3));
         GradientDrawable bBg = new GradientDrawable();
         bBg.setColor(t.light ? 0x160F172A : 0x24FFFFFF);
         bBg.setCornerRadius(dp(999));
@@ -303,14 +323,21 @@ final class SettingsPanels {
         pWords.addView(badgeRow, new LinearLayout.LayoutParams(-1, -2));
         profileCard.addView(pWords, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView editProfileBtn = ui.text("Edit", 13, t.textPrimary);
+        int editBgCol = "obsidian".equals(t.id)
+                ? 0x22FFFFFF
+                : ThemeTokens.withAlpha(t.primaryAccent, t.light ? 0x1F : 0x2A);
+        int editRimCol = "obsidian".equals(t.id)
+                ? t.border
+                : ThemeTokens.withAlpha(t.primaryAccent, t.light ? 0x45 : 0x55);
+        int editTxtCol = t.light ? t.accentBlue : 0xFFFFFFFF;
+        TextView editProfileBtn = ui.text("Edit", 13, editTxtCol);
         editProfileBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        editProfileBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
-        editProfileBtn.setMinimumHeight(dp(48));
+        editProfileBtn.setPadding(dp(16), dp(9), dp(16), dp(9));
+        editProfileBtn.setMinimumHeight(dp(38));
         editProfileBtn.setGravity(Gravity.CENTER);
-        editProfileBtn.setBackground(ui.waterDropDrawable(ui.shape(t.light ? 0x58FFFFFF : 0x1EFFFFFF, 18, t.border), 18));
+        editProfileBtn.setBackground(ui.waterDropDrawable(ui.shape(editBgCol, 14, editRimCol), 14));
         Ui.clearShadow(editProfileBtn);
-        Ui.attachPressEffect(editProfileBtn, prefs.flag("motion_enabled"));
+        Ui.attachPressEffect(editProfileBtn, prefs.flag("motion_enabled"), 0.94f);
         editProfileBtn.setOnClickListener(v -> showProfileSetupModal());
         profileCard.addView(editProfileBtn);
 
@@ -454,7 +481,7 @@ final class SettingsPanels {
         }
         ThemeTokens t = ui.theme;
         int labelColor = "pearl".equals(t.id) ? t.textPrimary : 0xFFFFFFFF;
-        TextView initTv = ui.text(ProfileStore.initials(activity), sizeDp > 56 ? 26 : 16, labelColor);
+        TextView initTv = ui.text(ProfileStore.initials(activity), sizeDp >= 64 ? 24 : (sizeDp > 56 ? 26 : 16), labelColor);
         initTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         initTv.setGravity(Gravity.CENTER);
         initTv.setBackground(new Ui.LiquidAvatarDrawable(activity, t));
@@ -710,8 +737,23 @@ final class SettingsPanels {
         statusTv.setVisibility(View.GONE);
         modal.addView(statusTv);
 
-        ui.gap(modal, 6);
-        TextView savePill = ui.text("Save Profile", 15, t.light ? 0xFFFFFFFF : t.saveText);
+        ui.gap(modal, 8);
+        LinearLayout actionRow = ui.row();
+
+        TextView cancelPill = ui.text("Cancel", 14.5f, t.textPrimary);
+        cancelPill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        cancelPill.setGravity(Gravity.CENTER);
+        cancelPill.setClickable(true);
+        cancelPill.setFocusable(true);
+        cancelPill.setBackground(ui.waterDropDrawable(
+                ui.shape(t.light ? 0x120F172A : 0x18FFFFFF, 999, t.border), 999));
+        Ui.attachPressEffect(cancelPill, prefs.flag("motion_enabled"), 0.94f);
+        cancelPill.setOnClickListener(v -> dlg.dismiss());
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        cLp.rightMargin = dp(8);
+        actionRow.addView(cancelPill, cLp);
+
+        TextView savePill = ui.text("Save", 14.5f, t.light ? 0xFFFFFFFF : t.saveText);
         savePill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         savePill.setGravity(Gravity.CENTER);
         savePill.setClickable(true);
@@ -721,7 +763,7 @@ final class SettingsPanels {
         pillBg.setCornerRadius(dp(999));
         savePill.setBackground(ui.waterDropDrawable(pillBg, 999));
         savePill.setElevation(dp(6));
-        Ui.attachPressEffect(savePill, prefs.flag("motion_enabled"));
+        Ui.attachPressEffect(savePill, prefs.flag("motion_enabled"), 0.94f);
         savePill.setOnClickListener(v -> {
             String cleanFull = ProfileStore.sanitizeName(nameEt.getText().toString(), 40);
             String cleanNick = ProfileStore.sanitizeName(nickEt.getText().toString(), 24);
@@ -741,7 +783,8 @@ final class SettingsPanels {
                 statusTv.setVisibility(View.VISIBLE);
             }
         });
-        modal.addView(savePill, new LinearLayout.LayoutParams(-1, dp(48)));
+        actionRow.addView(savePill, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        modal.addView(actionRow, new LinearLayout.LayoutParams(-1, -2));
 
         FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(modalW, -2, Gravity.CENTER);
         overlay.addView(modal, cardLp);
@@ -768,8 +811,17 @@ final class SettingsPanels {
             }
         });
         profileModalDialog = dlg;
+        overlay.setAlpha(0f);
+        modal.setScaleX(0.92f);
+        modal.setScaleY(0.92f);
+        modal.setTranslationY(dp(18));
+        modal.setAlpha(0f);
         dlg.show();
-        Ui.springEnter(modal, prefs.flag("motion_enabled"));
+        overlay.animate().alpha(1f).setDuration(220).start();
+        modal.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f)
+                .setDuration(320)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.05f))
+                .start();
     }
 
     private void renderProfile() {

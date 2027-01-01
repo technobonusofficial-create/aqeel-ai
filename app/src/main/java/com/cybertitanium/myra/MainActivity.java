@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     Ui.BackdropView backdrop;
     LinearLayout headerWrap, headerBar, bottomWrap, composerDock, navDock;
     Ui.AqeelBrandView brandView;
+    TextView headerSubtitleTv;
     FrameLayout bellBtn;
     Ui.Icon bellIcon;
     View bellDot;
@@ -246,7 +247,7 @@ public final class MainActivity extends Activity {
             }
             v.setPadding(left, 0, right, bottom);
             if (headerWrap != null) {
-                headerWrap.setPadding(dp(16), dp(6) + top, dp(16), dp(10));
+                headerWrap.setPadding(dp(14), dp(8) + top, dp(14), dp(6));
             }
             if (navDock != null) navDock.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
             if (bottomWrap != null) bottomWrap.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
@@ -283,12 +284,12 @@ public final class MainActivity extends Activity {
         stageHost.addView(settingsView, new FrameLayout.LayoutParams(-1, -1));
         stageHost.addView(listeningView, new FrameLayout.LayoutParams(-1, -1));
 
-        headerWrap = ui.vertical();
-        headerWrap.setBackground(ui.headerFadeBackdrop());
+        headerWrap = ui.glassStageVertical();
+        headerWrap.setBackground(null);
         Ui.clearShadow(headerWrap);
-        headerWrap.setPadding(dp(16), dp(6), dp(16), dp(10));
+        headerWrap.setPadding(dp(14), dp(8), dp(14), dp(6));
         headerBar = buildHeader();
-        headerWrap.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(52)));
+        headerWrap.addView(headerBar, new LinearLayout.LayoutParams(-1, -2));
         headerWrap.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or_, ob) -> {
             int hh = v.getHeight();
             if (hh > 0 && stageHost != null && stageHost.getLayoutParams() instanceof FrameLayout.LayoutParams) {
@@ -322,53 +323,82 @@ public final class MainActivity extends Activity {
         showTab(currentTab, false);
     }
 
+    /** Design #04 Translucent Squircle Dock top header bar. */
     private LinearLayout buildHeader() {
         ThemeTokens t = ui.theme;
-        LinearLayout top = ui.row();
-        top.setPadding(dp(4), dp(4), dp(2), dp(4));
+        LinearLayout dock = ui.row();
+        dock.setBackground(ui.waterDropDrawable(ui.headerSquircleDockDrawable(), 22));
+        ui.applyLiquidShadow(dock, 22);
+        dock.setPadding(dp(14), dp(10), dp(14), dp(10));
+
+        // Left: 36dp squircle white logo badge (12dp radius)
+        FrameLayout logoBadge = new FrameLayout(this);
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setColor(0xFFFFFFFF);
+        badgeBg.setCornerRadius(dp(12));
+        badgeBg.setStroke(Math.max(1, dp(0.75f)), 0x1E0F172A);
+        logoBadge.setBackground(badgeBg);
+        logoBadge.setPadding(dp(5), dp(5), dp(5), dp(5));
 
         ImageView brandLogo = new ImageView(this);
         brandLogo.setImageResource(R.drawable.aqeel_brand_logo);
         brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         brandLogo.setBackground(null);
         brandLogo.setContentDescription("AQEEL AI Logo");
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(28), dp(28));
-        logoLp.rightMargin = dp(6);
-        top.addView(brandLogo, logoLp);
+        logoBadge.addView(brandLogo, new FrameLayout.LayoutParams(-1, -1));
+        dock.addView(logoBadge, new LinearLayout.LayoutParams(dp(36), dp(36)));
 
-        brandView = new Ui.AqeelBrandView(this, t);
-        brandView.setUserName(ProfileStore.rawDisplayName(this));
-        top.addView(brandView, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        View logoGap = new View(this);
+        dock.addView(logoGap, new LinearLayout.LayoutParams(dp(10), 1));
+
+        // Left Title Stack: AQEEL AI + active subtitle
+        LinearLayout titleStack = ui.vertical();
+        TextView titleTv = ui.text("AQEEL AI", 15f, t.textPrimary);
+        titleTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        titleTv.setLetterSpacing(-0.02f);
+        titleTv.setMaxLines(1);
+        titleStack.addView(titleTv);
+
+        headerSubtitleTv = ui.text(headerSubtitleText(), 10.5f, t.textSecondary);
+        headerSubtitleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        headerSubtitleTv.setMaxLines(1);
+        titleStack.addView(headerSubtitleTv);
+        dock.addView(titleStack, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        int btnBgColor = "obsidian".equals(t.id)
+                ? 0x24FFFFFF
+                : ThemeTokens.withAlpha(t.primaryAccent, t.light ? 0x1F : 0x28);
+        int btnIconColor = t.light ? t.accentBlue : ("obsidian".equals(t.id) ? 0xFFFFFFFF : t.primaryAccent);
 
         bellBtn = new FrameLayout(this);
-        bellBtn.setBackground(ui.waterDropCard(21));
+        bellBtn.setBackground(ui.waterDropDrawable(ui.shape(btnBgColor, 12, 0), 12));
         Ui.clearShadow(bellBtn);
-        Ui.attachPressEffect(bellBtn, prefs.flag("motion_enabled"));
+        Ui.attachPressEffect(bellBtn, prefs.flag("motion_enabled"), 0.94f);
         bellBtn.setClickable(true);
         bellBtn.setFocusable(true);
         bellBtn.setContentDescription("Notifications and Control Center");
         bellBtn.setOnClickListener(v -> showControlNotificationSheet());
 
-        bellIcon = new Ui.Icon(this, "bell", t.textPrimary);
-        bellBtn.addView(bellIcon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+        bellIcon = new Ui.Icon(this, "bell", btnIconColor);
+        bellBtn.addView(bellIcon, new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER));
 
         bellDot = new View(this);
         bellDot.setBackground(ui.shape(t.primaryAccent, 4, 0));
-        FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dp(7), dp(7), Gravity.TOP | Gravity.END);
-        dotLp.topMargin = dp(8);
-        dotLp.rightMargin = dp(8);
+        FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dp(6), dp(6), Gravity.TOP | Gravity.END);
+        dotLp.topMargin = dp(7);
+        dotLp.rightMargin = dp(7);
         bellDot.setVisibility(View.GONE);
         bellBtn.addView(bellDot, dotLp);
 
-        top.addView(bellBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        dock.addView(bellBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
 
         View hdrGap = new View(this);
-        top.addView(hdrGap, new LinearLayout.LayoutParams(dp(8), 1));
+        dock.addView(hdrGap, new LinearLayout.LayoutParams(dp(8), 1));
 
         settingsHdrBtn = new FrameLayout(this);
-        settingsHdrBtn.setBackground(ui.waterDropCard(21));
+        settingsHdrBtn.setBackground(ui.waterDropDrawable(ui.shape(btnBgColor, 12, 0), 12));
         Ui.clearShadow(settingsHdrBtn);
-        Ui.attachPressEffect(settingsHdrBtn, prefs.flag("motion_enabled"));
+        Ui.attachPressEffect(settingsHdrBtn, prefs.flag("motion_enabled"), 0.94f);
         settingsHdrBtn.setClickable(true);
         settingsHdrBtn.setFocusable(true);
         settingsHdrBtn.setContentDescription("Open Settings");
@@ -379,11 +409,19 @@ public final class MainActivity extends Activity {
                 showTab(TAB_SETTINGS, prefs.flag("motion_enabled"));
             }
         });
-        settingsHdrIcon = new Ui.Icon(this, "sliders", t.textPrimary);
-        settingsHdrBtn.addView(settingsHdrIcon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
-        top.addView(settingsHdrBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        settingsHdrIcon = new Ui.Icon(this, "sliders", btnIconColor);
+        settingsHdrBtn.addView(settingsHdrIcon, new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER));
+        dock.addView(settingsHdrBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
 
-        return top;
+        return dock;
+    }
+
+    private String headerSubtitleText() {
+        String mode = PersonalityMode.activeId(prefs);
+        if (PersonalityMode.MODE_GF.equals(mode)) return "SANJIDA";
+        if (PersonalityMode.MODE_FRIENDLY.equals(mode)) return "Bestie";
+        if (PersonalityMode.MODE_PRO.equals(mode)) return "Pro";
+        return "Liquid Glass";
     }
 
     private LinearLayout buildHomeView() {
@@ -391,7 +429,7 @@ public final class MainActivity extends Activity {
         // Locked non-scrolling full-height Home screen fitting cleanly inside one viewport
         LinearLayout container = ui.glassStageVertical();
         container.setGravity(Gravity.CENTER_HORIZONTAL);
-        container.setPadding(dp(16), dp(8), dp(16), dp(156));
+        container.setPadding(dp(16), dp(8), dp(16), dp(98));
 
         View topSpacer = new View(this);
         container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 1.0f));
@@ -1054,30 +1092,29 @@ public final class MainActivity extends Activity {
 
     private LinearLayout buildListeningView() {
         ThemeTokens t = ui.theme;
-        LinearLayout page = ui.vertical();
-        page.setClipChildren(false);
-        page.setClipToPadding(false);
+        LinearLayout page = ui.glassStageVertical();
         page.setGravity(Gravity.CENTER_HORIZONTAL);
-        page.setPadding(dp(16), dp(10), dp(16), dp(8));
+        page.setPadding(dp(16), dp(8), dp(16), dp(8));
+
+        // Centered middle host fills available space so the Orb sits dead-center vertically
+        LinearLayout middleHost = ui.vertical();
+        middleHost.setGravity(Gravity.CENTER);
 
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int bigSize = Math.max(dp(210), Math.min(dp(240), Math.min(Math.round(screenW * 0.64f), Math.round(screenH * 0.36f))));
         listenOrb = new OrbView(this);
         applyOrbPreferences(listenOrb);
-        LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(bigSize, bigSize);
-        orbLp.topMargin = dp(8);
-        page.addView(listenOrb, orbLp);
+        middleHost.addView(listenOrb, new LinearLayout.LayoutParams(bigSize, bigSize));
 
         listenCameraPreview = new ImageView(this);
         listenCameraPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
         listenCameraPreview.setVisibility(View.GONE);
         LinearLayout.LayoutParams camLp = new LinearLayout.LayoutParams(dp(140), dp(86));
-        camLp.topMargin = dp(6);
-        page.addView(listenCameraPreview, camLp);
+        camLp.topMargin = dp(8);
+        middleHost.addView(listenCameraPreview, camLp);
 
-        View spacer = new View(this);
-        page.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
+        page.addView(middleHost, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         LinearLayout card = ui.row();
         card.setPadding(dp(18), dp(16), dp(16), dp(16));
@@ -1126,7 +1163,7 @@ public final class MainActivity extends Activity {
         card.addView(listenStopBtn, stopLp);
 
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
-        cardLp.bottomMargin = dp(108);
+        cardLp.bottomMargin = dp(98);
         page.addView(card, cardLp);
 
         return page;
@@ -1294,10 +1331,11 @@ public final class MainActivity extends Activity {
             }
         }
 
-        composerDock.setVisibility((tab == TAB_HOME || tab == TAB_CHAT) ? View.VISIBLE : View.GONE);
+        composerDock.setVisibility(tab == TAB_CHAT ? View.VISIBLE : View.GONE);
         if (composerInput != null) {
-            composerInput.setHint(tab == TAB_CHAT ? "Message AQEEL AI..." : "Type a message...");
+            composerInput.setHint("Message AQEEL AI...");
         }
+        if (headerSubtitleTv != null) headerSubtitleTv.setText(headerSubtitleText());
         if (tab == TAB_CHAT) renderChatMessages();
         if (tab == TAB_TRIGGERS) {
             syncTriggerSwitches();
@@ -1476,6 +1514,10 @@ public final class MainActivity extends Activity {
 
     private void refresh() {
         MyraService s = MyraService.instance;
+        String subTxt = headerSubtitleText();
+        if (headerSubtitleTv != null && !subTxt.equals(headerSubtitleTv.getText().toString())) {
+            headerSubtitleTv.setText(subTxt);
+        }
         boolean live = s != null && s.live != null;
         boolean ready = live && s.live.ready();
         boolean wake = s != null && s.armed;
