@@ -62,11 +62,10 @@ final class SettingsPanels {
     private android.app.Dialog profileModalDialog;
     private FrameLayout modalAvatarSlot;
     private TextView apiResultTv, wakeStatusTv, wakeBtnTv, wakeTestTv, shakeStatusTv,
-            controlTv, assistTv, busyTv, ttsLabelTv, diagTv;
+            controlTv, assistTv, busyTv, diagTv;
     private ProgressBar wakeBar;
     private LiveClient apiProbe;
     private WakeEngine wakeTestEngine;
-    private List<VoiceStudio.TtsVoiceInfo> discoveredTts = new ArrayList<>();
 
     SettingsPanels(Activity activity, Ui ui, Prefs prefs, Host host) {
         this.activity = activity;
@@ -217,7 +216,6 @@ final class SettingsPanels {
         controlTv = null;
         assistTv = null;
         busyTv = null;
-        ttsLabelTv = null;
         diagTv = null;
 
         if (profileModalDialog != null && profileModalDialog.isShowing() && modalAvatarSlot != null) {
@@ -1098,62 +1096,19 @@ final class SettingsPanels {
             langBox.addView(chip, lp);
         }
         cloudCard.addView(langBox);
-
-        LinearLayout ttsCard = card("Offline / Local TTS Engine", null, 2);
-        LinearLayout infoBox = detailColumnBox();
-        ttsLabelTv = ui.text("Scanning installed Android TTS voices…", 12.5f, t.textSecondary);
-        infoBox.addView(ttsLabelTv);
-        ui.gap(infoBox, 8);
-        infoBox.addView(ui.pill("Choose Local / Cloud TTS Voice", this::showTtsPicker));
-        ttsCard.addView(infoBox);
-        ui.gap(ttsCard, 8);
-
-        addSlider(ttsCard, "Speed", 50, 200, Math.round(VoiceStudio.speed(prefs) * 100f),
-                v -> String.format(Locale.US, "%.2fx", v / 100f),
-                v -> prefs.set("tts_speed", String.format(Locale.US, "%.2f", v / 100f)));
-        addSlider(ttsCard, "Pitch", 60, 150, Math.round(VoiceStudio.pitch(prefs) * 100f),
-                v -> String.format(Locale.US, "%.2fx", v / 100f),
-                v -> prefs.set("tts_pitch", String.format(Locale.US, "%.2f", v / 100f)));
-        addSlider(ttsCard, "Volume", 0, 100, Math.round(VoiceStudio.volume(prefs) * 100f),
-                v -> v + "%",
-                v -> prefs.set("tts_volume", String.format(Locale.US, "%.2f", v / 100f)));
+        ui.gap(cloudCard, 10);
 
         LinearLayout btnRow = detailRowBox();
-        TextView prev = ui.pill("Preview Voice", () -> { host.onToast("Playing voice preview…"); VoiceStudio.preview(activity, null); });
-        TextView stop = ui.pill("Stop Speech", VoiceStudio::stop);
+        TextView prev = ui.pill("Preview Voice", () -> {
+            host.onToast("Playing cloud voice preview…");
+            VoiceStudio.preview(activity, null);
+        });
+        TextView stop = ui.pill("Stop Voice", VoiceStudio::stop);
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, -2, 1f); b1.rightMargin = dp(6);
         LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, -2, 1f); b2.leftMargin = dp(6);
         btnRow.addView(prev, b1);
         btnRow.addView(stop, b2);
-        ttsCard.addView(btnRow);
-
-        discoverTts();
-    }
-
-    private void discoverTts() {
-        VoiceStudio.discoverTtsVoices(activity, prefs.get("language", "en"), (voices, msg) -> {
-            discoveredTts = voices;
-            if (ttsLabelTv != null) {
-                String saved = prefs.get("tts_voice", "");
-                ttsLabelTv.setText(saved.isEmpty() ? msg : "Active TTS voice: " + saved + " (" + voices.size() + " found)");
-            }
-        });
-    }
-
-    private void showTtsPicker() {
-        if (discoveredTts.isEmpty()) {
-            host.onToast("Still scanning device TTS voices…");
-            discoverTts();
-            return;
-        }
-        String[] labels = new String[discoveredTts.size()];
-        for (int i = 0; i < discoveredTts.size(); i++) labels[i] = discoveredTts.get(i).label;
-        ui.showGlassMenu("Installed Android TTS Voices", labels, i -> {
-            VoiceStudio.TtsVoiceInfo info = discoveredTts.get(i);
-            prefs.set("tts_voice", info.id);
-            if (ttsLabelTv != null) ttsLabelTv.setText("Active TTS voice: " + info.label);
-            VoiceStudio.preview(activity, null);
-        }, "Close");
+        cloudCard.addView(btnRow);
     }
 
     // ---- DEDICATED PERSONALITY & MOOD TAB ----

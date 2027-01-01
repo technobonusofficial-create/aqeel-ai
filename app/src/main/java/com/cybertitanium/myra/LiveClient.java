@@ -29,7 +29,7 @@ final class LiveClient implements AutoCloseable {
     private volatile long quietUntil;
     private volatile int attemptId;
     private String apiKey,modelName,voiceName,systemText;
-    private boolean useSearch, testMode;
+    private boolean useSearch, testMode, speakOnly;
     private int retries;
     private volatile String effectiveModel="";
     private volatile AudioRecord record;
@@ -47,6 +47,8 @@ final class LiveClient implements AutoCloseable {
     void allowNextReply(){quietUntil=0;}
     String effectiveModel(){return effectiveModel;}
     void testOnly(){testMode=true;}
+    void speakOnly(){speakOnly=true;}
+    boolean isAudioActive(){return !closed.get()&&(!playQueue.isEmpty()||mouthPose().energy>0.04f);}
     boolean ready(){return ready&&!closed.get();}
     boolean muted(){return muted;}
     void setMuted(boolean value){muted=value; if(value&&ready()) send(obj("realtimeInput",obj("audioStreamEnd",true)));}
@@ -64,7 +66,7 @@ final class LiveClient implements AutoCloseable {
                 "generationConfig",obj("responseModalities",arr("AUDIO"),"speechConfig",obj("voiceConfig",obj("prebuiltVoiceConfig",obj("voiceName",voice)))),
                 "systemInstruction",obj("parts",arr(obj("text",systemText))),
                 "inputAudioTranscription",obj(),"outputAudioTranscription",obj());
-        if(!testMode)try{
+        if(!testMode&&!speakOnly)try{
             JSONArray tools=arr(obj("functionDeclarations",arr(PhoneActions.declaration())));
             if(search)tools.put(obj("googleSearch",obj()));setup.put("tools",tools);
         }catch(JSONException ignored){}
@@ -124,6 +126,7 @@ final class LiveClient implements AutoCloseable {
             if(root.has("error")){JSONObject e=root.optJSONObject("error");problem(attemptId,e==null?0:e.optInt("code"),e==null?"API error":e.optString("status")+" "+e.optString("message"));return;}
             if(root.has("setupComplete")&&!ready){
                 ready=true;if(testMode){post(()->listener.onReady());return;}startPlayback();post(()->listener.onReady());
+                if(speakOnly)return;
                 byte[] clip=initialWakeAudio;initialWakeAudio=null;
                 if(clip!=null&&clip.length>0){
                     // Buffered wake utterance is sent in order before the normal live microphone stream.

@@ -17,20 +17,32 @@ public class PersonalityModeTest {
         assertEquals("Pro Assistant Mode \u26A1", PersonalityMode.labelFor("pro"));
     }
 
-    @Test public void gfModeNeverClaimsToBeRoboticAssistant() {
-        String textSys = PersonalityMode.buildTextSystemInstruction("gf", "Akil", "Akil", "bn", "");
-        assertTrue(textSys.contains("SANJIDA"));
-        assertFalse(textSys.contains("AQEEL AI, a helpful personal Android assistant"));
+    @Test public void allThreeModesNeverCreditGoogleAndIncludeCreatorKnowledgeBase() {
+        for (String m : PersonalityMode.IDS) {
+            String textSys = PersonalityMode.buildTextSystemInstruction(m, "Akil", "Akil", "bn", "");
+            assertTrue(textSys.contains("NEVER say 'Google', 'Gemini'"));
+            assertTrue(textSys.contains("মোহাম্মদ আকিল আখতার"));
+            assertTrue(textSys.contains("১৪ মে ২০২৫"));
+            assertTrue(textSys.contains("AKIVO"));
+            assertTrue(textSys.contains("Khwab e Ishq"));
+            assertTrue(textSys.contains("@Techno_Bonus"));
+            assertTrue(textSys.contains("@akilbhaiofficial"));
+            assertTrue(textSys.contains("এই বিষয়ে আমার কাছে নিশ্চিত তথ্য নেই। অনুমান করে বলতে চাই না।"));
 
-        String liveSys = PersonalityMode.buildLiveSystemInstruction("gf", "Akil", "", "bn", "", "");
-        assertTrue(liveSys.contains("You are SANJIDA"));
-        assertFalse(liveSys.contains("You are AQEEL AI"));
-        assertFalse(liveSys.contains("personal AI voice assistant"));
-        assertTrue(liveSys.contains("NEVER say literal '{{userName}}'"));
+            String liveSys = PersonalityMode.buildLiveSystemInstruction(m, "Akil", "", "bn", "", "");
+            assertTrue(liveSys.contains("NEVER say 'Google', 'Gemini'"));
+            assertTrue(liveSys.contains(PersonalityMode.CREATOR_INTRO_BN));
+        }
 
-        String wakeBn = PersonalityMode.wakeGreetingInstruction("gf", "bn", "Akil");
-        assertTrue(wakeBn.contains("SANJIDA"));
-        assertTrue(wakeBn.contains("আমি আছি তো"));
+        String gfLive = PersonalityMode.buildLiveSystemInstruction("gf", "Akil", "", "bn", "", "");
+        assertTrue(gfLive.contains("SANJIDA"));
+        assertFalse(gfLive.contains("You are AQEEL AI"));
+        assertFalse(gfLive.contains("personal AI voice assistant"));
+        assertTrue(gfLive.contains("NEVER say literal '{{userName}}'"));
+
+        String proLive = PersonalityMode.buildLiveSystemInstruction("pro", "Akil", "Akil", "en", "", "");
+        assertTrue(proLive.contains("Pro Assistant Mode"));
+        assertTrue(proLive.contains("Mohammad Akil Akhtar"));
     }
 
     @Test public void identityResponderRespectsGfModeForSelfQuestionsButPreservesDeveloperBio() {

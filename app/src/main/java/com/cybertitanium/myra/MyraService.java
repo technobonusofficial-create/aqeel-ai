@@ -18,7 +18,7 @@ public final class MyraService extends Service {
     Prefs prefs; volatile LiveClient live; WakeEngine wake; ScreenShare screen; android.speech.SpeechRecognizer fallbackRecognizer;
     boolean armed,stopping,foreground,locked,actionDone,callPaused; volatile boolean sharing,stopCameraRequested;
     String state="Ready",caption="",userCaption="",lastStatus="",lastRoute="No voice command yet",queuedText,typedRequest="",livePersonalityMode="";
-    long conversationId,lastActivity,nextCheckIn,lastTranscript; int wakeGeneration,wakeRetries;
+    long conversationId,lastActivity,nextCheckIn,lastTranscript; int wakeGeneration,wakeRetries,cloudReconnectRetries;
     final TranscriptBuffer input=new TranscriptBuffer(); final StringBuilder output=new StringBuilder();
     boolean transcriptFinal,turnEnding,toolAcknowledged; long turnEpoch,turnEndedAt;
     final Set<String> canceledTools=new HashSet<>();
@@ -128,7 +128,7 @@ public final class MyraService extends Service {
         AudioManager am=getSystemService(AudioManager.class);am.setMode(AudioManager.MODE_IN_COMMUNICATION);am.setSpeakerphoneOn(true);
         live=new LiveClient(new LiveClient.Listener(){
             boolean current(){return token==conversationId&&!stopping;}
-            @Override public void onReady(){if(!current())return;prefs.set("last_api_error","");state="Listening";notifyStatus();String q=queuedText;queuedText=null;
+            @Override public void onReady(){if(!current())return;cloudReconnectRetries=0;prefs.set("last_api_error","");state="Listening";notifyStatus();String q=queuedText;queuedText=null;
                 if(q!=null){if(q.startsWith("Greet ")||q.startsWith("Say:"))live.text(q);else submit(q);}
                 else if(wakeAudio==null||wakeAudio.length==0){
                     String lang=prefs.get("language","en");
@@ -145,8 +145,7 @@ public final class MyraService extends Service {
                     (!text.startsWith(input.text())||(!finished&&text.equals(input.text()))))))resetTurn();
                 lastActivity=SystemClock.elapsedRealtime();lastTranscript=lastActivity;
                 input.add(text);userCaption=input.text();transcriptFinal|=finished;
-                if(transcriptFinal&&!actionDone&&IdentityResponder.match(MyraService.this,input.text())!=null&&live!=null)live.quietAction();
-                else if(transcriptFinal&&!actionDone&&parseUser(input.text())==null&&live!=null)live.allowNextReply();
+                if(transcriptFinal&&!actionDone&&parseUser(input.text())==null&&live!=null)live.allowNextReply();
                 long epoch=turnEpoch;
                 // The input transcript and the model's tool/turn streams arrive independently.
                 // Act on a final utterance, or a settled completed turn; never on an unfinished fragment.
@@ -164,7 +163,17 @@ public final class MyraService extends Service {
             }}
             @Override public void onInterrupted(){if(current()&&actionDone){resetTurn();}}
             @Override public void onCancel(JSONArray ids){if(current()&&ids!=null)for(int n=0;n<ids.length();n++)canceledTools.add(ids.optString(n));}
-            @Override public void onError(String error){if(!current())return;prefs.set("last_api_error",error);caption=error;lastStatus=error;endLive();stopScreen();state=error;notifyStatus();if(initial==null&&!callPaused)main.postDelayed(MyraService.this::startFallback,500);else if(armed)main.postDelayed(()->{if(armed&&!stopping&&live==null)startWake();},1000);}
+            @Override public void onError(String error){if(!current())return;prefs.set("last_api_error",error);caption="Reconnecting voice...";lastStatus=error;endLive();stopScreen();
+                if(initial==null&&!callPaused&&cloudReconnectRetries<2&&!GeminiErrors.terminal(0,error)){
+                    cloudReconnectRetries++;
+                    state="Reconnecting voice...";notifyStatus();
+                    android.widget.Toast.makeText(getApplicationContext(),"Reconnecting voice...",android.widget.Toast.LENGTH_SHORT).show();
+                    main.postDelayed(()->{if(!stopping&&!locked&&!callPaused&&live==null)startLive(null);},1500);
+                }else{
+                    cloudReconnectRetries=0;state=error;caption=error;notifyStatus();
+                    if(armed)main.postDelayed(()->{if(armed&&!stopping&&live==null)startWake();},1200);
+                }
+            }
         });
         String preferred=prefs.get("language","en");
         String assistantName=ProfileStore.assistantName(this);
@@ -237,16 +246,6 @@ public final class MyraService extends Service {
         if(actionDone||spoken==null||spoken.trim().isEmpty())return false;
         if(isStop(spoken)){prefs.set("manual_pause",true);stopAll();return true;}
         if(control(spoken)){actionDone=true;notifyStatus();return true;}
-        String identity=IdentityResponder.match(this,spoken);
-        if(identity!=null){
-            actionDone=true;lastRoute="Voice · identity";userCaption=spoken;caption=identity;lastStatus="Identity response";
-            ChatStore.add(this,true,spoken,"Voice");ChatStore.add(this,false,identity,"Akil AI");
-            endLive();stopWake();stopFallback();
-            String spokenOut=IdentityResponder.speechReply(this,spoken);
-            if(spokenOut!=null)VoiceStudio.speak(this,spokenOut,()->{if(armed&&!stopping)startWake();});
-            else if(armed&&!stopping)startWake();
-            notifyStatus();return true;
-        }
         DirectCommand c=parseUser(spoken);if(c==null)return false;
         actionDone=true;lastRoute="Voice · "+c.action;lastStatus=applyDirect(c);caption=lastStatus;notifyStatus();return true;
     }
@@ -295,16 +294,6 @@ public final class MyraService extends Service {
     void submit(String text){
         if(isStop(text)){prefs.set("manual_pause",true);stopAll();return;}
         if(control(text)){notifyStatus();return;}
-        String identity=IdentityResponder.match(this,text);
-        if(identity!=null){
-            userCaption=text;caption=identity;lastRoute="Typed · identity";lastStatus="Identity response";
-            ChatStore.add(this,false,identity,"Akil AI");
-            endLive();stopWake();stopFallback();
-            String spokenOut=IdentityResponder.speechReply(this,text);
-            if(spokenOut!=null)VoiceStudio.speak(this,spokenOut,()->{if(armed&&!stopping)startWake();});
-            else if(armed&&!stopping)startWake();
-            notifyStatus();return;
-        }
         DirectCommand c=parseUser(text);
         if(c!=null){
             userCaption=text;lastRoute="Typed · "+c.action;lastStatus=applyDirect(c);caption=lastStatus;lastActivity=SystemClock.elapsedRealtime();

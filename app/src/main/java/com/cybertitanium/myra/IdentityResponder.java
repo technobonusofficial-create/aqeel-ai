@@ -209,6 +209,7 @@ final class IdentityResponder {
 
         if (!custom.isEmpty() && !shortMode) return applyAssistantName(custom, assistantName);
         if (BN_IDENTITY.matcher(s).find() || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
+            if (c != null && !shortMode) return PersonalityMode.CREATOR_INTRO_BN;
             return applyAssistantName(shortMode ? BENGALI_SHORT : BENGALI_RESPONSE, assistantName);
         }
         if (HI_IDENTITY.matcher(s).find() || s.matches("(?s).*[\\u0900-\\u097F].*")) {

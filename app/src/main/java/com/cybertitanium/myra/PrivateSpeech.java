@@ -1,12 +1,9 @@
 package com.cybertitanium.myra;
 
 import android.content.Context;
-import android.speech.tts.TextToSpeech;
 
-/** Backward-compatible local speech wrapper delegating to VoiceStudio controls. */
+/** Backward-compatible speech wrapper delegating exclusively to Cloud VoiceStudio. */
 final class PrivateSpeech {
-    static TextToSpeech speech;
-
     static boolean isSpeaking() {
         return VoiceStudio.isSpeaking();
     }
