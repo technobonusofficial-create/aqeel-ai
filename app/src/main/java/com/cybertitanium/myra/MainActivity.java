@@ -37,7 +37,8 @@ public final class MainActivity extends Activity {
     // Root & chrome
     FrameLayout rootFrame, rootPage, stageHost;
     Ui.BackdropView backdrop;
-    LinearLayout headerWrap, headerBar, bottomWrap, composerDock, navDock;
+    LinearLayout headerWrap, headerBar, bottomWrap, composerDock;
+    Ui.DynamicMorphingNavDock navDock;
     Ui.AqeelBrandView brandView;
     TextView headerSubtitleTv;
     FrameLayout bellBtn;
@@ -74,21 +75,12 @@ public final class MainActivity extends Activity {
     Ui.GlassSwitch swClap, swShake, swNight;
     TextView shakeSubText;
 
-    // Nav bar widgets
-    LinearLayout[] navItems = new LinearLayout[4];
-    Ui.Icon[] navIcons = new Ui.Icon[4];
-    TextView[] navLabels = new TextView[4];
-    FrameLayout micFab;
-    View micHalo;
-    Ui.Icon micFabIcon;
-
     // Runtime state
     int currentTab = TAB_HOME;
     boolean listeningOverlay = false;
     boolean requestingMic, assistantInvocation, resumed;
     volatile CameraVision camera;
     long lastControlRefresh;
-    float micPulsePhase = 0f;
 
     final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -253,13 +245,13 @@ public final class MainActivity extends Activity {
             if (bottomWrap != null) bottomWrap.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
             if (composerDock != null && composerDock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) composerDock.getLayoutParams();
-                int nextBottom = dp(imeOpen ? 8 : 96);
+                int nextBottom = dp(imeOpen ? 8 : 110);
                 if (clp.bottomMargin != nextBottom) {
                     clp.bottomMargin = nextBottom;
                     composerDock.setLayoutParams(clp);
                 }
             }
-            if (chatView != null) chatView.setPadding(dp(16), dp(10), dp(16), dp(imeOpen ? 72 : 158));
+            if (chatView != null) chatView.setPadding(dp(16), dp(10), dp(16), dp(imeOpen ? 72 : 172));
             return insets;
         });
         rootPage.requestApplyInsets();
@@ -305,8 +297,8 @@ public final class MainActivity extends Activity {
         bottomWrap = ui.vertical();
         bottomWrap.setClipChildren(false);
         bottomWrap.setClipToPadding(false);
-        bottomWrap.setBackground(ui.bottomDockFadeBackdrop());
-        bottomWrap.setPadding(dp(16), dp(16), dp(16), dp(8));
+        bottomWrap.setBackground(null);
+        bottomWrap.setPadding(dp(12), dp(2), dp(12), dp(8));
 
         navDock = buildBottomNav();
         bottomWrap.addView(navDock, new LinearLayout.LayoutParams(-1, -2));
@@ -317,7 +309,7 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams compLp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         compLp.leftMargin = dp(16);
         compLp.rightMargin = dp(16);
-        compLp.bottomMargin = dp(96);
+        compLp.bottomMargin = dp(110);
         rootPage.addView(composerDock, compLp);
 
         showTab(currentTab, false);
@@ -429,7 +421,7 @@ public final class MainActivity extends Activity {
         // Locked non-scrolling full-height Home screen fitting cleanly inside one viewport
         LinearLayout container = ui.glassStageVertical();
         container.setGravity(Gravity.CENTER_HORIZONTAL);
-        container.setPadding(dp(16), dp(8), dp(16), dp(98));
+        container.setPadding(dp(16), dp(8), dp(16), dp(110));
 
         View topSpacer = new View(this);
         container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 1.0f));
@@ -568,7 +560,7 @@ public final class MainActivity extends Activity {
     private LinearLayout buildChatView() {
         ThemeTokens t = ui.theme;
         LinearLayout page = ui.glassStageVertical();
-        page.setPadding(dp(16), dp(10), dp(16), dp(158));
+        page.setPadding(dp(16), dp(10), dp(16), dp(172));
 
         LinearLayout titleRow = ui.row();
         TextView title = ui.text("Chat", 25, t.textPrimary);
@@ -1163,7 +1155,7 @@ public final class MainActivity extends Activity {
         card.addView(listenStopBtn, stopLp);
 
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
-        cardLp.bottomMargin = dp(98);
+        cardLp.bottomMargin = dp(112);
         page.addView(card, cardLp);
 
         return page;
@@ -1210,104 +1202,39 @@ public final class MainActivity extends Activity {
         return bar;
     }
 
-    private LinearLayout buildBottomNav() {
-        ThemeTokens t = ui.theme;
-        LinearLayout dock = ui.row();
-        dock.setBackground(ui.glassNav(33));
-        Ui.clearShadow(dock);
-        dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setPadding(dp(8), dp(5), dp(8), dp(5));
-        dock.setMinimumHeight(dp(66));
-        dock.setClipChildren(false);
-        dock.setClipToPadding(false);
-
-        String[] names = {"Home", "Chat", "Triggers", "Settings"};
-        String[] icons = {"home", "chat", "bolt", "sliders"};
-
-        for (int i = 0; i < 4; i++) {
-            if (i == 2) {
-                FrameLayout fabWrap = new FrameLayout(this);
-                fabWrap.setClipChildren(false);
-                fabWrap.setClipToPadding(false);
-
-                micHalo = new View(this);
-                GradientDrawable haloBg = new GradientDrawable();
-                haloBg.setShape(GradientDrawable.OVAL);
-                haloBg.setColor(t.accentRedGlow);
-                haloBg.setStroke(dp(2), ThemeTokens.withAlpha(t.primaryAccent, 0xCC));
-                micHalo.setBackground(haloBg);
-                micHalo.setAlpha(0.26f);
-                fabWrap.addView(micHalo, new FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER));
-
-                micFab = new FrameLayout(this);
-                GradientDrawable micGrad = new GradientDrawable(
-                        GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{ThemeTokens.blend(t.primaryAccent, 0xFFFFFFFF, 0.16f), t.primaryAccent, ThemeTokens.blend(t.primaryAccent, 0xFF000000, 0.22f)}
-                );
-                micGrad.setShape(GradientDrawable.OVAL);
-                micGrad.setStroke(dp(1), 0x4DFFFFFF);
-                micFab.setBackground(micGrad);
-                Ui.clearShadow(micFab);
-                Ui.attachPressEffect(micFab, prefs.flag("motion_enabled"));
-                micFab.setClickable(true);
-                micFab.setFocusable(true);
-                micFab.setContentDescription("Voice Microphone");
-                micFab.setOnClickListener(v -> {
+    private Ui.DynamicMorphingNavDock buildBottomNav() {
+        return new Ui.DynamicMorphingNavDock(this, ui, prefs.flag("motion_enabled"), activeDockIndex(), dockIdx -> {
+            Runnable perform = () -> {
+                if (dockIdx == 0) showTab(TAB_HOME, true);
+                else if (dockIdx == 1) showTab(TAB_CHAT, true);
+                else if (dockIdx == 2) {
                     if (listeningOverlay) stopListeningFlow();
                     else startListeningFlow();
-                });
-
-                micFabIcon = new Ui.Icon(this, "mic", 0xFFFFFFFF);
-                micFab.addView(micFabIcon, new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
-                fabWrap.addView(micFab, new FrameLayout.LayoutParams(dp(62), dp(62), Gravity.CENTER));
-
-                LinearLayout.LayoutParams fabLp = new LinearLayout.LayoutParams(dp(74), dp(64));
-                fabLp.topMargin = -dp(18);
-                dock.addView(fabWrap, fabLp);
+                } else if (dockIdx == 3) showTab(TAB_TRIGGERS, true);
+                else if (dockIdx == 4) showTab(TAB_SETTINGS, true);
+            };
+            if (currentTab == TAB_SETTINGS && dockIdx != 4 && settingsPanels != null) {
+                settingsPanels.confirmLeaveIfDirty(perform);
+            } else {
+                perform.run();
             }
+        });
+    }
 
-            final int idx = i;
-            LinearLayout item = ui.vertical();
-            item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(dp(52));
-            item.setPadding(dp(2), dp(6), dp(2), dp(6));
-            item.setClickable(true);
-            item.setFocusable(true);
-            Ui.attachPressEffect(item, prefs.flag("motion_enabled"));
-            item.setContentDescription(names[i]);
-            item.setOnClickListener(v -> {
-                if (currentTab == TAB_SETTINGS && idx != TAB_SETTINGS && settingsPanels != null) {
-                    settingsPanels.confirmLeaveIfDirty(() -> showTab(idx, true));
-                } else {
-                    showTab(idx, true);
-                }
-            });
-
-            Ui.Icon ic = new Ui.Icon(this, icons[i], t.textPrimary).setStrokeDp(2.0f);
-            item.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
-            ui.gap(item, 4);
-
-            TextView lbl = ui.text(names[i], 11.5f, t.textPrimary);
-            lbl.setGravity(Gravity.CENTER);
-            lbl.setMaxLines(1);
-            lbl.setSingleLine(true);
-            lbl.setEllipsize(TextUtils.TruncateAt.END);
-            item.addView(lbl, new LinearLayout.LayoutParams(-1, -2));
-
-            navItems[i] = item;
-            navIcons[i] = ic;
-            navLabels[i] = lbl;
-            dock.addView(item, new LinearLayout.LayoutParams(0, dp(52), 1f));
-        }
-
-        return dock;
+    private int activeDockIndex() {
+        if (listeningOverlay) return 2;
+        if (currentTab == TAB_HOME) return 0;
+        if (currentTab == TAB_CHAT) return 1;
+        if (currentTab == TAB_TRIGGERS) return 3;
+        if (currentTab == TAB_SETTINGS) return 4;
+        return 0;
     }
 
     private void showTab(int tab, boolean animate) {
         currentTab = tab;
         listeningOverlay = false;
         if (backdrop != null) backdrop.setListening(false);
-        if (micFabIcon != null) micFabIcon.setType("mic");
+        if (navDock != null) navDock.setVoiceActive(false);
 
         boolean useMotion = animate && prefs.flag("motion_enabled");
         View[] panels = {homeView, chatView, triggersScroll, settingsView, listeningView};
@@ -1342,13 +1269,13 @@ public final class MainActivity extends Activity {
             renderCustomTriggers();
         }
         if (tab == TAB_SETTINGS && settingsPanels != null) settingsPanels.render();
-        updateNavHighlights();
+        updateNavHighlights(animate);
     }
 
     private void enterListeningView() {
         listeningOverlay = true;
         if (backdrop != null) backdrop.setListening(true);
-        if (micFabIcon != null) micFabIcon.setType("eq");
+        if (navDock != null) navDock.setVoiceActive(true);
         composerDock.setVisibility(View.GONE);
 
         View[] tabs = {homeView, chatView, triggersScroll, settingsView};
@@ -1360,22 +1287,16 @@ public final class MainActivity extends Activity {
         }
         listeningView.setVisibility(View.VISIBLE);
         Ui.springEnter(listeningView, prefs.flag("motion_enabled"));
-        updateNavHighlights();
+        updateNavHighlights(true);
     }
 
     private void updateNavHighlights() {
-        ThemeTokens t = ui.theme;
-        int activeColor = t.light ? 0xFF101828 : 0xFFFFFFFF;
-        int inactiveColor = t.light ? 0x8C101828 : 0x8CFFFFFF;
-        for (int i = 0; i < 4; i++) {
-            boolean active = !listeningOverlay && i == currentTab;
-            navItems[i].setBackground(ui.waterDropDrawable(
-                    active ? ui.glassActivePill(22) : new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
-                    22));
-            int c = active ? activeColor : inactiveColor;
-            navIcons[i].setTint(c);
-            navLabels[i].setTextColor(c);
-            navLabels[i].setTypeface(Typeface.create(active ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        updateNavHighlights(prefs.flag("motion_enabled"));
+    }
+
+    private void updateNavHighlights(boolean animate) {
+        if (navDock != null) {
+            navDock.setActiveTab(activeDockIndex(), animate);
         }
     }
 
@@ -1540,23 +1461,8 @@ public final class MainActivity extends Activity {
         }
 
         boolean activeVoiceUi = listeningOverlay || ready || orbState == OrbView.State.SPEAKING;
-        if (micFabIcon != null) {
-            String targetType = activeVoiceUi ? "eq" : "mic";
-            if (!targetType.equals(micFabIcon.type)) micFabIcon.setType(targetType);
-        }
-
-        if (micHalo != null) {
-            if (activeVoiceUi && prefs.flag("motion_enabled")) {
-                micPulsePhase = (micPulsePhase + 0.055f) % 1.0f;
-                float rippleScale = 1.0f + micPulsePhase * (0.42f + micLvl * 0.16f + ttsLvl * 0.16f);
-                micHalo.setScaleX(rippleScale);
-                micHalo.setScaleY(rippleScale);
-                micHalo.setAlpha((1.0f - micPulsePhase) * 0.68f);
-            } else {
-                micHalo.setScaleX(1.0f);
-                micHalo.setScaleY(1.0f);
-                micHalo.setAlpha(activeVoiceUi ? 0.50f : 0.24f);
-            }
+        if (navDock != null) {
+            navDock.setVoiceActive(activeVoiceUi);
         }
 
         if (listeningOverlay && listenTitle != null && listenSub != null) {

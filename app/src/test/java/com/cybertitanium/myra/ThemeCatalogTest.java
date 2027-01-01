@@ -59,4 +59,17 @@ public class ThemeCatalogTest {
         assertEquals("Rings", OrbView.resolveStyle("Rings"));
         assertEquals("Chrome", OrbView.resolveStyle("chrome"));
     }
+
+    @Test public void morphingNavSphereColorsCoverAllThemesDistinctly() {
+        Set<String> seen = new LinkedHashSet<>();
+        for (ThemeTokens t : ThemeTokens.ALL) {
+            int[] c = Ui.navSphereColors(t);
+            assertEquals(4, c.length);
+            String sig = c[0] + ":" + c[1] + ":" + c[2] + ":" + c[3];
+            assertTrue("Duplicate nav sphere colors for " + t.name, seen.add(sig));
+        }
+        assertArrayEquals(new int[]{0xFF93C5FD, 0xFF2563EB, 0xFF0044CC, 0xFF0066FF}, Ui.navSphereColors(ThemeTokens.byName("Pearl")));
+        assertArrayEquals(new int[]{0xFFFDA4AF, 0xFFF43F5E, 0xFFBE123C, 0xFFE11D48}, Ui.navSphereColors(ThemeTokens.byName("Blossom")));
+        assertArrayEquals(new int[]{0xFF6EE7B7, 0xFF10B981, 0xFF047857, 0xFF059669}, Ui.navSphereColors(ThemeTokens.byName("Mint")));
+    }
 }

@@ -537,6 +537,434 @@ final class Ui {
         return createGlassDrawable(radius);
     }
 
+    /** Active 3D spherical bubble gradient colors per theme: {lightHighlight, midGlow, deepBase, accentLabel}. */
+    static int[] navSphereColors(ThemeTokens t) {
+        String id = t != null && t.id != null ? t.id : "pearl";
+        if ("blossom".equals(id)) return new int[]{0xFFFDA4AF, 0xFFF43F5E, 0xFFBE123C, 0xFFE11D48};
+        if ("mint".equals(id)) return new int[]{0xFF6EE7B7, 0xFF10B981, 0xFF047857, 0xFF059669};
+        if ("crimson".equals(id)) return new int[]{0xFFFCA5A5, 0xFFFF2E4C, 0xFF9F1239, 0xFFFF2E4C};
+        if ("obsidian".equals(id)) return new int[]{0xFF7DD3FC, 0xFF0EA5E9, 0xFF0369A1, 0xFF38BDF8};
+        return new int[]{0xFF93C5FD, 0xFF2563EB, 0xFF0044CC, 0xFF0066FF};
+    }
+
+    interface MorphTabListener {
+        void onTabSelected(int dockIndex);
+    }
+
+    /**
+     * OriginOS 7 Dynamic Morphing Liquid Glass Dock:
+     * 5 tabs (Home, Chat, Voice, Triggers, Settings) with damped spring dome morphing,
+     * sliding 56dp 3D glossy spherical bubble, and upward lifted white icon.
+     */
+    static final class DynamicMorphingNavDock extends FrameLayout {
+        private static final String[] NAMES = {"Home", "Chat", "Voice", "Triggers", "Settings"};
+        private static final String[] ICONS = {"home", "chat", "mic", "bolt", "sliders"};
+        private static final float DAMPING_RATIO = 0.72f;
+        private static final float STIFFNESS = 280f;
+
+        private Ui ui;
+        private boolean motionEnabled;
+        private int activeTab;
+        private boolean voiceActive;
+        private final MorphTabListener listener;
+
+        private final FrameLayout[] tabSlots = new FrameLayout[5];
+        private final Icon[] tabIcons = new Icon[5];
+        private final TextView[] tabLabels = new TextView[5];
+
+        private final Path capsulePath = new Path();
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint spherePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint sphereRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint specularPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        private float animatedX = -1f;
+        private float targetX = -1f;
+        private float velocityX = 0f;
+        private long lastFrameNs = 0L;
+        private boolean springRunning = false;
+        private float cachedWidth = -1f;
+        private boolean shaderDirty = true;
+
+        private final float d;
+        private final float topHeadroom;
+        private final float capsuleH;
+        private final float bottomPad;
+        private final float sidePad;
+        private final float innerPad;
+        private final float domeHalfW;
+        private final float domeLift;
+        private final float sphereRadius;
+        private final float liftDelta;
+
+        private final Runnable springTick = new Runnable() {
+            @Override
+            public void run() {
+                springRunning = false;
+                if (cachedWidth <= 0f || targetX < 0f) return;
+                long now = System.nanoTime();
+                float dt = lastFrameNs == 0L ? (1f / 60f) : Math.min(0.032f, Math.max(0.004f, (now - lastFrameNs) / 1_000_000_000f));
+                lastFrameNs = now;
+
+                float damping = 2f * DAMPING_RATIO * (float) Math.sqrt(STIFFNESS);
+                float disp = animatedX - targetX;
+                float accel = -STIFFNESS * disp - damping * velocityX;
+                velocityX += accel * dt;
+                animatedX += velocityX * dt;
+
+                if (Math.abs(animatedX - targetX) < 0.35f && Math.abs(velocityX) < 5f) {
+                    animatedX = targetX;
+                    velocityX = 0f;
+                    lastFrameNs = 0L;
+                    applyTabTransforms();
+                    invalidate();
+                    return;
+                }
+                applyTabTransforms();
+                invalidate();
+                scheduleSpringFrame();
+            }
+        };
+
+        DynamicMorphingNavDock(Context ctx, Ui ui, boolean motionEnabled, int initialTab, MorphTabListener listener) {
+            super(ctx);
+            this.ui = ui;
+            this.motionEnabled = motionEnabled;
+            this.activeTab = Math.max(0, Math.min(4, initialTab));
+            this.listener = listener;
+            this.d = ctx.getResources().getDisplayMetrics().density;
+
+            this.topHeadroom = 36f * d;
+            this.capsuleH = 68f * d;
+            this.bottomPad = 8f * d;
+            this.sidePad = 3f * d;
+            this.innerPad = 8f * d;
+            this.domeHalfW = 54f * d;
+            this.domeLift = 28f * d;
+            this.sphereRadius = 28f * d; // 56dp glossy sphere
+            this.liftDelta = 24f * d;
+
+            setWillNotDraw(false);
+            setClipChildren(false);
+            setClipToPadding(false);
+
+            rimPaint.setStyle(Paint.Style.STROKE);
+            rimPaint.setStrokeWidth(1.8f * d);
+            rimPaint.setStrokeCap(Paint.Cap.ROUND);
+            rimPaint.setStrokeJoin(Paint.Join.ROUND);
+
+            sphereRimPaint.setStyle(Paint.Style.STROKE);
+            sphereRimPaint.setStrokeWidth(Math.max(1f, 1.1f * d));
+
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setClipChildren(false);
+            row.setClipToPadding(false);
+            row.setPadding(Math.round(sidePad + innerPad), 0, Math.round(sidePad + innerPad), 0);
+
+            int totalH = Math.round(topHeadroom + capsuleH + bottomPad);
+            for (int i = 0; i < 5; i++) {
+                final int idx = i;
+                FrameLayout slot = new FrameLayout(ctx);
+                slot.setClipChildren(false);
+                slot.setClipToPadding(false);
+                slot.setClickable(true);
+                slot.setFocusable(true);
+                slot.setContentDescription(NAMES[i] + (i == 2 ? " Microphone" : " Tab"));
+                slot.setOnClickListener(v -> {
+                    if (this.listener != null) this.listener.onTabSelected(idx);
+                });
+
+                Icon ic = new Icon(ctx, ICONS[i], 0xFF64748B).setStrokeDp(2.0f);
+                FrameLayout.LayoutParams icLp = new FrameLayout.LayoutParams(Math.round(24f * d), Math.round(24f * d));
+                icLp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+                icLp.topMargin = Math.round(topHeadroom + 14f * d);
+                slot.addView(ic, icLp);
+
+                TextView lbl = new TextView(ctx);
+                lbl.setText(NAMES[i]);
+                lbl.setTextSize(10.8f);
+                lbl.setIncludeFontPadding(false);
+                lbl.setGravity(Gravity.CENTER);
+                lbl.setMaxLines(1);
+                lbl.setSingleLine(true);
+                lbl.setEllipsize(TextUtils.TruncateAt.END);
+                FrameLayout.LayoutParams lblLp = new FrameLayout.LayoutParams(-1, -2);
+                lblLp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+                lblLp.topMargin = Math.round(topHeadroom + 44f * d);
+                slot.addView(lbl, lblLp);
+
+                tabSlots[i] = slot;
+                tabIcons[i] = ic;
+                tabLabels[i] = lbl;
+                row.addView(slot, new LinearLayout.LayoutParams(0, totalH, 1f));
+            }
+            addView(row, new LayoutParams(-1, totalH));
+        }
+
+        void setThemeAndMotion(Ui ui, boolean motionEnabled) {
+            this.ui = ui;
+            this.motionEnabled = motionEnabled;
+            this.shaderDirty = true;
+            applyTabTransforms();
+            invalidate();
+        }
+
+        void setActiveTab(int index, boolean animate) {
+            int clamped = Math.max(0, Math.min(4, index));
+            boolean changed = clamped != activeTab;
+            activeTab = clamped;
+            if (cachedWidth > 0f) {
+                targetX = tabCx(activeTab);
+                if (!animate || !motionEnabled) {
+                    removeCallbacks(springTick);
+                    springRunning = false;
+                    animatedX = targetX;
+                    velocityX = 0f;
+                    lastFrameNs = 0L;
+                    applyTabTransforms();
+                    invalidate();
+                } else if (changed || Math.abs(animatedX - targetX) > 0.5f) {
+                    lastFrameNs = 0L;
+                    scheduleSpringFrame();
+                }
+            }
+            applyTabTransforms();
+            invalidate();
+        }
+
+        void setVoiceActive(boolean active) {
+            if (this.voiceActive == active) return;
+            this.voiceActive = active;
+            String nextType = active ? "eq" : "mic";
+            if (!nextType.equals(tabIcons[2].type)) {
+                tabIcons[2].setType(nextType);
+            }
+            invalidate();
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int w = MeasureSpec.getSize(widthMeasureSpec);
+            int h = Math.round(topHeadroom + capsuleH + bottomPad);
+            super.onMeasure(
+                    MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            cachedWidth = w;
+            shaderDirty = true;
+            if (w > 0) {
+                targetX = tabCx(activeTab);
+                if (animatedX < 0f || !motionEnabled) {
+                    animatedX = targetX;
+                    velocityX = 0f;
+                }
+                applyTabTransforms();
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            removeCallbacks(springTick);
+            springRunning = false;
+            super.onDetachedFromWindow();
+        }
+
+        private void scheduleSpringFrame() {
+            if (springRunning) return;
+            springRunning = true;
+            postOnAnimation(springTick);
+        }
+
+        private float tabWidth() {
+            float usable = Math.max(5f, (cachedWidth - sidePad * 2f) - innerPad * 2f);
+            return usable / 5f;
+        }
+
+        private float tabCx(int index) {
+            return sidePad + innerPad + (index + 0.5f) * tabWidth();
+        }
+
+        private void applyTabTransforms() {
+            if (cachedWidth <= 0f || animatedX < 0f) return;
+            ThemeTokens t = ui.theme;
+            int[] sphereCols = navSphereColors(t);
+            int accentColor = sphereCols[3];
+            int inactiveColor = t.light ? 0xFF64748B : 0x8CE2E8F0;
+            float tabW = Math.max(24f * d, tabWidth());
+
+            for (int i = 0; i < 5; i++) {
+                float dist = Math.abs(animatedX - tabCx(i));
+                float raw = Math.max(0f, Math.min(1f, 1f - dist / (tabW * 0.92f)));
+                float p = raw * raw * (3f - 2f * raw);
+
+                tabIcons[i].setTranslationY(-liftDelta * p);
+                float sc = 1f + 0.12f * p;
+                tabIcons[i].setScaleX(sc);
+                tabIcons[i].setScaleY(sc);
+                tabIcons[i].setTint(ThemeTokens.blend(inactiveColor, 0xFFFFFFFF, p));
+                tabIcons[i].setShadow(p > 0.25f ? p * 0.34f : 0f);
+
+                tabLabels[i].setTextColor(ThemeTokens.blend(inactiveColor, accentColor, p));
+                boolean isBold = p > 0.55f;
+                tabLabels[i].setTypeface(Typeface.create(isBold ? "sans-serif-medium" : "sans-serif",
+                        isBold ? Typeface.BOLD : Typeface.NORMAL));
+            }
+        }
+
+        private void buildCapsulePath(float cx) {
+            capsulePath.reset();
+            float left = sidePad;
+            float right = cachedWidth - sidePad;
+            float cTop = topHeadroom;
+            float cBot = cTop + capsuleH;
+            float r = capsuleH * 0.5f;
+
+            capsulePath.moveTo(left, cTop + r);
+            int steps = 112;
+            float span = Math.max(1f, right - left);
+            float fadeW = r * 0.48f;
+            for (int s = 1; s <= steps; s++) {
+                float x = left + span * (s / (float) steps);
+                float baseY;
+                if (x < left + r) {
+                    float dx = (left + r) - x;
+                    baseY = cTop + r - (float) Math.sqrt(Math.max(0f, r * r - dx * dx));
+                } else if (x > right - r) {
+                    float dx = x - (right - r);
+                    baseY = cTop + r - (float) Math.sqrt(Math.max(0f, r * r - dx * dx));
+                } else {
+                    baseY = cTop;
+                }
+
+                float dist = Math.abs(x - cx);
+                float y = baseY;
+                if (dist < domeHalfW) {
+                    float u = dist / domeHalfW;
+                    float bell = 0.5f * (1f + (float) Math.cos(Math.PI * u));
+                    float edgeDist = Math.min(x - left, right - x);
+                    float edgeFade = edgeDist >= fadeW ? 1f
+                            : 0.5f * (1f - (float) Math.cos(Math.PI * (edgeDist / Math.max(1f, fadeW))));
+                    y = baseY - domeLift * bell * edgeFade;
+                }
+                capsulePath.lineTo(x, y);
+            }
+            capsulePath.arcTo(new RectF(right - 2f * r, cTop, right, cBot), 0f, 90f, false);
+            capsulePath.lineTo(left + r, cBot);
+            capsulePath.arcTo(new RectF(left, cTop, left + 2f * r, cBot), 90f, 90f, false);
+            capsulePath.close();
+        }
+
+        private void ensureCapsuleShaders() {
+            if (!shaderDirty) return;
+            shaderDirty = false;
+            ThemeTokens t = ui.theme;
+            float cTop = topHeadroom - domeLift;
+            float cBot = topHeadroom + capsuleH;
+
+            if (t.light) {
+                int topGlass = ThemeTokens.blend(0xBCFFFFFF, t.meshC1, 0.14f);
+                int midGlass = 0x9EFFFFFF;
+                int botGlass = ThemeTokens.blend(0x74FFFFFF, t.meshC2, 0.12f);
+                fillPaint.setShader(new LinearGradient(0f, cTop, 0f, cBot,
+                        new int[]{topGlass, midGlass, botGlass},
+                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+                rimPaint.setShader(new LinearGradient(0f, cTop, 0f, cBot,
+                        new int[]{0xF2FFFFFF, 0xCCFFFFFF, 0x85FFFFFF},
+                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+            } else {
+                int topDark = ThemeTokens.withAlpha(ThemeTokens.blend(t.meshC2, 0xFFFFFFFF, 0.18f), 0xCC);
+                int botDark = ThemeTokens.withAlpha(t.background, 0xC4);
+                fillPaint.setShader(new LinearGradient(0f, cTop, 0f, cBot,
+                        new int[]{topDark, botDark}, null, Shader.TileMode.CLAMP));
+                rimPaint.setShader(new LinearGradient(0f, cTop, 0f, cBot,
+                        new int[]{0x66FFFFFF, 0x26FFFFFF}, null, Shader.TileMode.CLAMP));
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (cachedWidth <= 0f) return;
+            if (animatedX < 0f) {
+                animatedX = tabCx(activeTab);
+                targetX = animatedX;
+                applyTabTransforms();
+            }
+
+            ensureCapsuleShaders();
+            float cx = animatedX;
+            buildCapsulePath(cx);
+
+            ThemeTokens t = ui.theme;
+            int[] sc = navSphereColors(t);
+
+            // 1. Soft diffused drop shadow outside capsule silhouette (zero black bar bleed)
+            int shColor = t.light ? ThemeTokens.blend(0xFF0F172A, sc[2], 0.24f) : 0xFF000000;
+            shadowPaint.setStyle(Paint.Style.FILL);
+            for (int k = 3; k >= 1; k--) {
+                shadowPaint.setColor(ThemeTokens.withAlpha(shColor, t.light ? (4 + (4 - k) * 3) : (10 + (4 - k) * 6)));
+                canvas.save();
+                canvas.translate(0f, k * 1.6f * d);
+                canvas.drawPath(capsulePath, shadowPaint);
+                canvas.restore();
+            }
+
+            // 2. Frosted Liquid-Glass Capsule + 1.8dp white specular rim
+            canvas.drawPath(capsulePath, fillPaint);
+            canvas.drawPath(capsulePath, rimPaint);
+
+            // 3. Sliding 56dp 3D Glossy Spherical Bubble centered in the dome arch
+            float sphereCy = topHeadroom + 2f * d;
+            float pulse = (voiceActive && activeTab == 2 && motionEnabled)
+                    ? (0.5f + 0.5f * (float) Math.sin(SystemClock.elapsedRealtime() / 240.0))
+                    : 0f;
+            float glowR = sphereRadius + (10f + 5f * pulse) * d;
+            glowPaint.setShader(new RadialGradient(cx, sphereCy + 2f * d, glowR,
+                    new int[]{
+                            ThemeTokens.withAlpha(sc[1], Math.round(92 + 40 * pulse)),
+                            ThemeTokens.withAlpha(sc[2], 0x24),
+                            0x00000000
+                    },
+                    new float[]{0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, sphereCy + 2f * d, glowR, glowPaint);
+
+            spherePaint.setShader(new RadialGradient(
+                    cx - 8f * d, sphereCy - 10f * d, sphereRadius * 1.68f,
+                    new int[]{sc[0], sc[1], sc[2]},
+                    new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, sphereCy, sphereRadius, spherePaint);
+
+            sphereRimPaint.setColor(t.light ? 0x66FFFFFF : 0x52FFFFFF);
+            canvas.drawCircle(cx, sphereCy, sphereRadius - 0.6f * d, sphereRimPaint);
+
+            // Top specular highlight crescent (white @ 78% -> 5% -> 0%)
+            float specCx = cx - 5f * d;
+            float specCy = sphereCy - 11f * d;
+            specularPaint.setShader(new RadialGradient(
+                    specCx, specCy, sphereRadius * 0.72f,
+                    new int[]{0xC7FFFFFF, 0x26FFFFFF, 0x0DFFFFFF, 0x00FFFFFF},
+                    new float[]{0f, 0.55f, 0.80f, 1f}, Shader.TileMode.CLAMP));
+            canvas.save();
+            canvas.clipPath(capsulePath);
+            canvas.drawOval(new RectF(
+                    cx - sphereRadius * 0.68f, sphereCy - sphereRadius * 0.88f,
+                    cx + sphereRadius * 0.54f, sphereCy - sphereRadius * 0.08f), specularPaint);
+            canvas.restore();
+
+            if (voiceActive && activeTab == 2 && motionEnabled && isShown()) {
+                postInvalidateOnAnimation();
+            }
+        }
+    }
+
     static void attachPressEffect(View view, boolean motionEnabled) {
         attachPressEffect(view, motionEnabled, 0.96f);
     }
@@ -1218,6 +1646,7 @@ final class Ui {
         String type;
         int color;
         float strokeDp = 1.75f;
+        float shadowAlpha = 0f;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         Icon(Context c, String t) {
@@ -1246,6 +1675,12 @@ final class Ui {
             invalidate();
         }
 
+        void setShadow(float alpha) {
+            if (Math.abs(this.shadowAlpha - alpha) < 0.02f) return;
+            this.shadowAlpha = alpha;
+            invalidate();
+        }
+
         @Override
         protected void onDraw(Canvas c) {
             super.onDraw(c);
@@ -1257,6 +1692,12 @@ final class Ui {
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStyle(Paint.Style.STROKE);
+            if (shadowAlpha > 0.01f) {
+                p.setShadowLayer(2.2f * d, 0f, 1.4f * d,
+                        ThemeTokens.withAlpha(0xFF0F172A, Math.round(shadowAlpha * 255f)));
+            } else {
+                p.clearShadowLayer();
+            }
 
             switch (type) {
                 case "wave": {
