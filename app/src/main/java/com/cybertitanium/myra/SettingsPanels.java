@@ -81,8 +81,11 @@ final class SettingsPanels {
         container.setVerticalFadingEdgeEnabled(false);
         container.setOverScrollMode(View.OVER_SCROLL_NEVER);
         container.setClipToPadding(false);
-        container.setPadding(dp(16), dp(96), dp(16), dp(120));
+        container.setClipChildren(false);
+        container.setPadding(dp(16), dp(14), dp(16), dp(120));
         root = ui.vertical();
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
         container.addView(root, new ScrollView.LayoutParams(-1, -2));
         render();
         return container;
@@ -250,8 +253,7 @@ final class SettingsPanels {
         // 1. Upgraded Profile Card at top of Settings (large circular avatar with soft accent ring + bold User Name + AQEEL AI frosted pill + Edit button)
         LinearLayout profileCard = ui.row();
         profileCard.setPadding(dp(18), dp(15), dp(18), dp(15));
-        profileCard.setBackground(ui.waterDropCard(22));
-        Ui.clearShadow(profileCard);
+        ui.applyLiquidCard(profileCard, 22, true);
         Ui.attachPressEffect(profileCard, prefs.flag("motion_enabled"));
         profileCard.setClickable(true);
         profileCard.setFocusable(true);
@@ -260,8 +262,8 @@ final class SettingsPanels {
         FrameLayout avatarWrap = new FrameLayout(activity);
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setShape(GradientDrawable.OVAL);
-        ringBg.setStroke(dp(2), 0xE0FFFFFF);
-        ringBg.setColor(t.tint);
+        ringBg.setStroke(dp(1.5f), t.light ? 0xD9FFFFFF : 0x38FFFFFF);
+        ringBg.setColor(Color.TRANSPARENT);
         avatarWrap.setBackground(ringBg);
         avatarWrap.setPadding(dp(2), dp(2), dp(2), dp(2));
         avatarWrap.setClickable(true);
@@ -342,7 +344,6 @@ final class SettingsPanels {
                 glowRing.setColor(ThemeTokens.withAlpha(t.primaryAccent, 0x26));
                 glowRing.setStroke(dp(2.5f), t.primaryAccent);
                 ringWrap.setBackground(glowRing);
-                ringWrap.setPadding(dp(4), dp(4), dp(4), dp(4));
             }
             View swatchCircle = new View(activity);
             GradientDrawable circBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -351,14 +352,18 @@ final class SettingsPanels {
             circBg.setStroke(dp(1), t.light ? 0x44101828 : 0x55FFFFFF);
             swatchCircle.setBackground(circBg);
             ringWrap.addView(swatchCircle, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
-            itemCol.addView(ringWrap, new LinearLayout.LayoutParams(-2, dp(52)));
+            LinearLayout.LayoutParams ringLp = new LinearLayout.LayoutParams(dp(52), dp(52));
+            ringLp.gravity = Gravity.CENTER_HORIZONTAL;
+            itemCol.addView(ringWrap, ringLp);
 
-            ui.gap(itemCol, 4);
+            ui.gap(itemCol, 8);
             TextView lbl = ui.text(item.name, 10.5f, sel ? t.textPrimary : t.textSecondary);
             lbl.setTypeface(Typeface.create(sel ? "sans-serif" : "sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
+            lbl.setGravity(Gravity.CENTER);
+            lbl.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
             lbl.setMaxLines(1);
             lbl.setSingleLine(true);
-            itemCol.addView(lbl);
+            itemCol.addView(lbl, new LinearLayout.LayoutParams(-1, -2));
 
             swatchRow.addView(itemCol, new LinearLayout.LayoutParams(0, -2, 1f));
         }
@@ -442,18 +447,12 @@ final class SettingsPanels {
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             return iv;
         }
-        TextView initTv = ui.text(ProfileStore.initials(activity), sizeDp > 56 ? 26 : 16, 0xFFFFFFFF);
+        ThemeTokens t = ui.theme;
+        int labelColor = "pearl".equals(t.id) ? t.textPrimary : 0xFFFFFFFF;
+        TextView initTv = ui.text(ProfileStore.initials(activity), sizeDp > 56 ? 26 : 16, labelColor);
         initTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         initTv.setGravity(Gravity.CENTER);
-        ThemeTokens t = ui.theme;
-        int deep = ThemeTokens.blend(t.primaryAccent, 0xFF0F172A, 0.38f);
-        GradientDrawable avBg = new GradientDrawable();
-        avBg.setShape(GradientDrawable.OVAL);
-        avBg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        avBg.setGradientRadius(dp(sizeDp * 0.72f));
-        avBg.setGradientCenter(0.32f, 0.28f);
-        avBg.setColors(new int[]{0xFF38BDF8, t.primaryAccent, deep});
-        initTv.setBackground(avBg);
+        initTv.setBackground(new Ui.LiquidAvatarDrawable(activity, t));
         return initTv;
     }
 
@@ -591,20 +590,21 @@ final class SettingsPanels {
         outer.setClipChildren(false);
         outer.setClipToPadding(false);
 
-        // Soft accent glow halo behind 96dp circular avatar
+        // Soft theme-matched halo behind 96dp circular avatar (neutral graphite glow on Obsidian, accent on others)
+        int haloColor = "obsidian".equals(t.id) ? 0x30FFFFFF : ThemeTokens.withAlpha(t.primaryAccent, 0x42);
         View glow = new View(activity);
         GradientDrawable glowBg = new GradientDrawable();
         glowBg.setShape(GradientDrawable.OVAL);
         glowBg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         glowBg.setGradientRadius(dp(58));
-        glowBg.setColors(new int[]{ThemeTokens.withAlpha(t.primaryAccent, 0x42), 0x00000000});
+        glowBg.setColors(new int[]{haloColor, 0x00000000});
         glow.setBackground(glowBg);
         outer.addView(glow, new FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER));
 
         FrameLayout avatarFrame = new FrameLayout(activity);
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setShape(GradientDrawable.OVAL);
-        ringBg.setColor(t.tint);
+        ringBg.setColor(Color.TRANSPARENT);
         ringBg.setStroke(dp(3), 0xFFFFFFFF);
         avatarFrame.setBackground(ringBg);
         avatarFrame.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -921,8 +921,7 @@ final class SettingsPanels {
         LinearLayout row = ui.row();
         row.setMinimumHeight(dp(56));
         row.setPadding(dp(18), dp(15), dp(18), dp(15));
-        row.setBackground(ui.waterDropCard(22));
-        Ui.clearShadow(row);
+        ui.applyLiquidCard(row, 22, true);
         Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
         row.setClickable(true);
         row.setFocusable(true);
@@ -2087,8 +2086,7 @@ final class SettingsPanels {
         ThemeTokens t = ui.theme;
         LinearLayout c = ui.vertical();
         c.setPadding(dp(18), dp(15), dp(18), dp(15));
-        c.setBackground(ui.glassCard(22));
-        Ui.clearShadow(c);
+        ui.applyLiquidCard(c, 22, false);
         root.addView(c, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(root, 12);
 

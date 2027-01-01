@@ -7,6 +7,7 @@ import android.graphics.*;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
@@ -82,15 +83,175 @@ final class Ui {
         view.setOutlineProvider(null);
     }
 
-    /** Clean frosted Liquid Glass card: flat fill, slim 0.9dp specular border, zero dark bottom border/shadow. */
-    private GradientDrawable liquidSurface(int fillColor, int bottomColor, int radiusDp, int strokeColor) {
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                fillColor == bottomColor ? new int[]{fillColor, fillColor} : new int[]{fillColor, bottomColor});
-        d.setCornerRadius(dp(radiusDp));
+    /** Crisp 0.9dp directional TL->BR specular glass rim stroke (never dark or flat). */
+    private static final class GlassRimDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float radiusPx;
+        private final float strokePx;
+        private final int topLeftColor;
+        private final int bottomRightColor;
+        private final RectF rect = new RectF();
+        private int cachedW = -1, cachedH = -1;
+
+        GlassRimDrawable(float radiusPx, float strokePx, int topLeftColor, int bottomRightColor) {
+            this.radiusPx = radiusPx;
+            this.strokePx = strokePx;
+            this.topLeftColor = topLeftColor;
+            this.bottomRightColor = bottomRightColor;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(strokePx);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            if (b.isEmpty()) return;
+            int w = b.width(), h = b.height();
+            if (w != cachedW || h != cachedH) {
+                cachedW = w;
+                cachedH = h;
+                paint.setShader(new LinearGradient(
+                        b.left, b.top, b.right, b.bottom,
+                        topLeftColor, bottomRightColor, Shader.TileMode.CLAMP));
+            }
+            float half = strokePx * 0.5f;
+            rect.set(b.left + half, b.top + half, b.right - half, b.bottom - half);
+            float r = Math.max(0f, radiusPx - half);
+            canvas.drawRoundRect(rect, r, r, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter colorFilter) { paint.setColorFilter(colorFilter); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    /** Theme-matched circular liquid-glass avatar surface with top-crescent sheen and zero hardcoded blue. */
+    static final class LiquidAvatarDrawable extends Drawable {
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] colors;
+        private final int rimTL, rimBR;
+        private final float strokePx;
+        private int cachedW = -1, cachedH = -1;
+
+        LiquidAvatarDrawable(Context c, ThemeTokens t) {
+            float density = c.getResources().getDisplayMetrics().density;
+            this.strokePx = Math.max(1f, 0.9f * density);
+            this.colors = avatarColorsFor(t);
+            this.rimTL = t.light ? 0xD9FFFFFF : 0x44FFFFFF;
+            this.rimBR = t.light ? 0x59FFFFFF : 0x14FFFFFF;
+            rimPaint.setStyle(Paint.Style.STROKE);
+            rimPaint.setStrokeWidth(strokePx);
+        }
+
+        private static int[] avatarColorsFor(ThemeTokens t) {
+            if ("blossom".equals(t.id)) {
+                return new int[]{
+                        ThemeTokens.blend(t.primaryAccent, 0xFFFFFFFF, 0.42f),
+                        t.primaryAccent,
+                        ThemeTokens.blend(t.primaryAccent, 0xFF9D174D, 0.28f)
+                };
+            }
+            if ("mint".equals(t.id)) {
+                return new int[]{
+                        ThemeTokens.blend(t.meshC1, 0xFFFFFFFF, 0.16f),
+                        t.primaryAccent,
+                        ThemeTokens.blend(t.primaryAccent, 0xFF065F46, 0.30f)
+                };
+            }
+            if ("crimson".equals(t.id)) {
+                return new int[]{
+                        ThemeTokens.blend(t.primaryAccent, 0xFFFF8A9B, 0.26f),
+                        t.primaryAccent,
+                        t.meshC2
+                };
+            }
+            if ("obsidian".equals(t.id)) {
+                return new int[]{0xFF4B5563, 0xFF272D36, 0xFF111418};
+            }
+            // Pearl (Default): Soft iridescent pearl-silver / icy white liquid gradient
+            return new int[]{
+                    0xFFF8FAFF,
+                    ThemeTokens.blend(t.meshC1, 0xFFE2E8F0, 0.42f),
+                    ThemeTokens.blend(t.meshC3, t.secondaryAccent, 0.45f)
+            };
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            if (b.isEmpty()) return;
+            int w = b.width(), h = b.height();
+            float cx = b.exactCenterX(), cy = b.exactCenterY();
+            float r = Math.min(w, h) * 0.5f;
+            if (w != cachedW || h != cachedH) {
+                cachedW = w;
+                cachedH = h;
+                fillPaint.setShader(new LinearGradient(
+                        b.left, b.top, b.right, b.bottom,
+                        colors, new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
+                sheenPaint.setShader(new LinearGradient(
+                        cx, b.top, cx, b.top + h * 0.58f,
+                        0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+                rimPaint.setShader(new LinearGradient(
+                        b.left, b.top, b.right, b.bottom,
+                        rimTL, rimBR, Shader.TileMode.CLAMP));
+            }
+            canvas.drawCircle(cx, cy, r - strokePx * 0.5f, fillPaint);
+
+            // Subtle top-crescent liquid glass sheen (opacity 0.18)
+            canvas.save();
+            Path clipPath = new Path();
+            clipPath.addCircle(cx, cy, Math.max(1f, r - strokePx), Path.Direction.CW);
+            canvas.clipPath(clipPath);
+            RectF crescent = new RectF(cx - r * 0.82f, b.top - r * 0.08f, cx + r * 0.82f, b.top + r * 0.92f);
+            canvas.drawOval(crescent, sheenPaint);
+            canvas.restore();
+
+            canvas.drawCircle(cx, cy, Math.max(1f, r - strokePx * 0.5f), rimPaint);
+        }
+
+        @Override public void setAlpha(int alpha) { fillPaint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter colorFilter) { fillPaint.setColorFilter(colorFilter); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    /** True Liquid-Glass surface: frosted translucency + TL->BR specular rim border. */
+    private Drawable liquidSurface(int fillColor, int bottomColor, int radiusDp, int strokeColor) {
         float density = c.getResources().getDisplayMetrics().density;
-        d.setStroke(Math.max(1, Math.round(0.9f * density)), strokeColor);
-        return d;
+        float rPx = dp(radiusDp);
+        int fillTop = theme.light ? 0xADFFFFFF : 0x15FFFFFF;
+        int fillBot = theme.light ? 0x9CFFFFFF : 0x10FFFFFF;
+        GradientDrawable fill = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{fillTop, fillBot});
+        fill.setCornerRadius(rPx);
+
+        int rimTL = theme.light ? 0xD9FFFFFF : 0x38FFFFFF;
+        int rimBR = theme.light ? 0x59FFFFFF : 0x0FFFFFFF;
+        GlassRimDrawable rim = new GlassRimDrawable(rPx, Math.max(1f, 0.9f * density), rimTL, rimBR);
+        return new LayerDrawable(new Drawable[]{fill, rim});
+    }
+
+    void applyLiquidShadow(View view, int radiusDp) {
+        if (view == null) return;
+        final int rPx = dp(radiusDp);
+        view.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline outline) {
+                outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rPx);
+            }
+        });
+        view.setElevation(dp(theme.light ? 5 : 8));
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            view.setOutlineAmbientShadowColor(theme.light ? 0x12000000 : 0x52000000);
+            view.setOutlineSpotShadowColor(theme.light ? 0x18000000 : 0x66000000);
+        }
+    }
+
+    void applyLiquidCard(View view, int radiusDp, boolean interactive) {
+        if (view == null) return;
+        view.setBackground(interactive ? waterDropCard(radiusDp) : glassCard(radiusDp));
+        applyLiquidShadow(view, radiusDp);
     }
 
     android.graphics.drawable.Drawable glassCard(int radius) {
@@ -320,14 +481,21 @@ final class Ui {
         l.addView(v, new LinearLayout.LayoutParams(-1, h < 0 ? h : dp(h)));
     }
 
-    /** Soft frosted backdrop fading downward from top header bar so scrolled content tucks smoothly beneath it. */
+    /** Sticky theme-matched frosted top header surface (zero dark scrim or shadow overlay). */
     android.graphics.drawable.Drawable headerFadeBackdrop() {
-        int base = theme.background;
-        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{
-                ThemeTokens.withAlpha(base, theme.light ? 0xEB : 0xDC),
-                ThemeTokens.withAlpha(base, theme.light ? 0xC4 : 0xAC),
-                ThemeTokens.withAlpha(base, 0x00)
-        });
+        int baseTint = ThemeTokens.blend(theme.background, theme.meshC1, theme.light ? 0.28f : 0.22f);
+        int fill = ThemeTokens.withAlpha(baseTint, theme.light ? 0xF0 : 0xEB);
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(fill);
+        int borderColor = theme.light ? 0x1A0F172A : 0x22FFFFFF;
+        GradientDrawable bottomLine = new GradientDrawable();
+        bottomLine.setColor(borderColor);
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{surface, bottomLine});
+        int lineH = Math.max(1, dp(0.75f));
+        ld.setLayerInset(1, 0, 0, 0, 0);
+        ld.setLayerGravity(1, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
+        ld.setLayerHeight(1, lineH);
+        return ld;
     }
 
     /** Soft frosted backdrop fading upward from bottom dock so scrolled content tucks smoothly beneath it. */

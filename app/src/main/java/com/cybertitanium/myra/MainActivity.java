@@ -226,32 +226,46 @@ public final class MainActivity extends Activity {
         rootFrame.addView(rootPage, new FrameLayout.LayoutParams(-1, -1));
         setContentView(rootFrame);
 
-        if (Build.VERSION.SDK_INT >= 30) {
-            rootPage.setOnApplyWindowInsetsListener((v, insets) -> {
+        rootPage.setOnApplyWindowInsetsListener((v, insets) -> {
+            int left = 0, top = 0, right = 0, bottom = 0;
+            boolean imeOpen = false;
+            if (Build.VERSION.SDK_INT >= 30) {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 Insets ime = insets.getInsets(WindowInsets.Type.ime());
-                boolean imeOpen = ime.bottom > bars.bottom + dp(64);
-                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
-                if (navDock != null) navDock.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
-                if (bottomWrap != null) bottomWrap.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
-                if (composerDock != null && composerDock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-                    FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) composerDock.getLayoutParams();
-                    int nextBottom = dp(imeOpen ? 8 : 96);
-                    if (clp.bottomMargin != nextBottom) {
-                        clp.bottomMargin = nextBottom;
-                        composerDock.setLayoutParams(clp);
-                    }
+                imeOpen = ime.bottom > bars.bottom + dp(64);
+                left = bars.left;
+                top = bars.top;
+                right = bars.right;
+                bottom = Math.max(bars.bottom, ime.bottom);
+            } else {
+                left = insets.getSystemWindowInsetLeft();
+                top = insets.getSystemWindowInsetTop();
+                right = insets.getSystemWindowInsetRight();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(left, top, right, bottom);
+            if (navDock != null) navDock.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
+            if (bottomWrap != null) bottomWrap.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
+            if (composerDock != null && composerDock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) composerDock.getLayoutParams();
+                int nextBottom = dp(imeOpen ? 8 : 96);
+                if (clp.bottomMargin != nextBottom) {
+                    clp.bottomMargin = nextBottom;
+                    composerDock.setLayoutParams(clp);
                 }
-                if (chatView != null) chatView.setPadding(dp(16), dp(74), dp(16), dp(imeOpen ? 72 : 158));
-                return insets;
-            });
-        }
+            }
+            if (chatView != null) chatView.setPadding(dp(16), dp(10), dp(16), dp(imeOpen ? 72 : 158));
+            return insets;
+        });
+        rootPage.requestApplyInsets();
 
-        // Edge-to-edge stage behind frosted header & frosted bottom dock
+        // Strictly clipped below sticky header so scrolled cards NEVER bleed behind status bar or header
         stageHost = new FrameLayout(this);
-        stageHost.setClipChildren(false);
-        stageHost.setClipToPadding(false);
-        rootPage.addView(stageHost, new FrameLayout.LayoutParams(-1, -1));
+        stageHost.setClipChildren(true);
+        stageHost.setClipToPadding(true);
+        FrameLayout.LayoutParams stageLp = new FrameLayout.LayoutParams(-1, -1);
+        stageLp.topMargin = dp(68);
+        rootPage.addView(stageHost, stageLp);
 
         homeView = buildHomeView();
         chatView = buildChatView();
@@ -267,9 +281,20 @@ public final class MainActivity extends Activity {
 
         headerWrap = ui.vertical();
         headerWrap.setBackground(ui.headerFadeBackdrop());
-        headerWrap.setPadding(dp(16), dp(8), dp(16), dp(14));
+        Ui.clearShadow(headerWrap);
+        headerWrap.setPadding(dp(16), dp(6), dp(16), dp(10));
         headerBar = buildHeader();
-        headerWrap.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(56)));
+        headerWrap.addView(headerBar, new LinearLayout.LayoutParams(-1, dp(52)));
+        headerWrap.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or_, ob) -> {
+            int hh = v.getHeight();
+            if (hh > 0 && stageHost != null && stageHost.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) stageHost.getLayoutParams();
+                if (slp.topMargin != hh) {
+                    slp.topMargin = hh;
+                    stageHost.setLayoutParams(slp);
+                }
+            }
+        });
         rootPage.addView(headerWrap, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         bottomWrap = ui.vertical();
@@ -364,7 +389,7 @@ public final class MainActivity extends Activity {
         container.setClipChildren(false);
         container.setClipToPadding(false);
         container.setGravity(Gravity.CENTER_HORIZONTAL);
-        container.setPadding(dp(16), dp(68), dp(16), dp(156));
+        container.setPadding(dp(16), dp(8), dp(16), dp(156));
 
         View topSpacer = new View(this);
         container.addView(topSpacer, new LinearLayout.LayoutParams(1, 0, 1.0f));
@@ -460,8 +485,7 @@ public final class MainActivity extends Activity {
         ThemeTokens t = ui.theme;
         LinearLayout card = ui.vertical();
         card.setPadding(dp(15), dp(14), dp(14), dp(14));
-        card.setBackground(ui.waterDropCard(22));
-        Ui.clearShadow(card);
+        ui.applyLiquidCard(card, 22, true);
         Ui.attachPressEffect(card, prefs.flag("motion_enabled"));
         card.setMinimumHeight(dp(84));
         card.setClickable(true);
@@ -496,7 +520,7 @@ public final class MainActivity extends Activity {
     private LinearLayout buildChatView() {
         ThemeTokens t = ui.theme;
         LinearLayout page = ui.vertical();
-        page.setPadding(dp(16), dp(74), dp(16), dp(158));
+        page.setPadding(dp(16), dp(10), dp(16), dp(158));
 
         LinearLayout titleRow = ui.row();
         TextView title = ui.text("Chat", 25, t.textPrimary);
@@ -579,8 +603,7 @@ public final class MainActivity extends Activity {
         ui.gap(page, 10);
 
         LinearLayout glassContainer = ui.vertical();
-        glassContainer.setBackground(ui.glassCard(26));
-        Ui.clearShadow(glassContainer);
+        ui.applyLiquidCard(glassContainer, 26, false);
         glassContainer.setPadding(dp(14), dp(14), dp(14), dp(12));
 
         chatScroll = new ScrollView(this);
@@ -708,9 +731,12 @@ public final class MainActivity extends Activity {
         sv.setVerticalFadingEdgeEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setClipToPadding(false);
-        sv.setPadding(dp(16), dp(96), dp(16), dp(120));
+        sv.setClipChildren(false);
+        sv.setPadding(dp(16), dp(14), dp(16), dp(120));
 
         triggersView = ui.vertical();
+        triggersView.setClipChildren(false);
+        triggersView.setClipToPadding(false);
         sv.addView(triggersView, new ScrollView.LayoutParams(-1, -2));
 
         LinearLayout titleRow = ui.row();
@@ -784,28 +810,34 @@ public final class MainActivity extends Activity {
         LinearLayout hdr = ui.row();
         hdr.setPadding(dp(4), 0, dp(4), 0);
         hdr.addView(ui.text("Custom Automations", 15, t.textPrimary), new LinearLayout.LayoutParams(0, -2, 1f));
-        hdr.addView(ui.text("Voice & text rules", 11.5f, t.textMuted));
         customTriggersList.addView(hdr);
         ui.gap(customTriggersList, 10);
 
         List<CustomTriggerStore.Rule> rules = CustomTriggerStore.list(this);
         if (rules.isEmpty()) {
             LinearLayout emptyCard = ui.vertical();
-            emptyCard.setBackground(ui.glassCard(22));
-            emptyCard.setPadding(dp(18), dp(18), dp(18), dp(18));
-            Ui.clearShadow(emptyCard);
-            emptyCard.addView(ui.text("No custom triggers yet. Tap “+ New” to create a phrase → action rule.", 13, t.textSecondary));
-            ui.gap(emptyCard, 12);
-            emptyCard.addView(ui.pill("Create Custom Trigger", () -> showTriggerEditor(null)));
+            ui.applyLiquidCard(emptyCard, 22, false);
+            emptyCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+            emptyCard.setGravity(Gravity.CENTER);
+            TextView createBtn = ui.text("Create Custom Trigger", 14.5f, t.textPrimary);
+            createBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            createBtn.setGravity(Gravity.CENTER);
+            createBtn.setMinimumHeight(dp(48));
+            createBtn.setPadding(dp(18), dp(12), dp(18), dp(12));
+            createBtn.setBackground(ui.waterDropDrawable(ui.shape(t.light ? 0x55FFFFFF : 0x1AFFFFFF, 16, t.border), 16));
+            createBtn.setClickable(true);
+            createBtn.setFocusable(true);
+            Ui.attachPressEffect(createBtn, prefs.flag("motion_enabled"));
+            createBtn.setOnClickListener(v -> showTriggerEditor(null));
+            emptyCard.addView(createBtn, new LinearLayout.LayoutParams(-1, -2));
             customTriggersList.addView(emptyCard, new LinearLayout.LayoutParams(-1, -2));
             return;
         }
 
         for (CustomTriggerStore.Rule rule : rules) {
             LinearLayout card = ui.vertical();
-            card.setBackground(ui.glassCard(22));
+            ui.applyLiquidCard(card, 22, true);
             card.setPadding(dp(18), dp(18), dp(18), dp(18));
-            Ui.clearShadow(card);
             Ui.attachPressEffect(card, prefs.flag("motion_enabled"));
 
             LinearLayout top = ui.row();
@@ -980,8 +1012,7 @@ public final class MainActivity extends Activity {
         ThemeTokens t = ui.theme;
         LinearLayout row = ui.row();
         row.setPadding(dp(18), dp(15), dp(18), dp(15));
-        row.setBackground(ui.waterDropCard(22));
-        Ui.clearShadow(row);
+        ui.applyLiquidCard(row, 22, true);
         Ui.attachPressEffect(row, prefs.flag("motion_enabled"));
         row.setMinimumHeight(dp(58));
         row.setClickable(true);
@@ -1011,7 +1042,7 @@ public final class MainActivity extends Activity {
         page.setClipChildren(false);
         page.setClipToPadding(false);
         page.setGravity(Gravity.CENTER_HORIZONTAL);
-        page.setPadding(dp(16), dp(74), dp(16), dp(8));
+        page.setPadding(dp(16), dp(10), dp(16), dp(8));
 
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
