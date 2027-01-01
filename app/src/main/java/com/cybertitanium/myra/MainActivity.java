@@ -23,6 +23,7 @@ import java.util.*;
 public final class MainActivity extends Activity {
     static volatile boolean visible;
     static volatile MainActivity current;
+    private static boolean splashShown = false;
 
     static final int MIC = 10, CAM = 11, PROJECTION = 12, PERMISSIONS = 20, CONTACT_CALL = 21, PICK_PHOTO = 31, CAPTURE_PHOTO = 32, CAPTURE_CAM_PERM = 33;
     static final int TAB_HOME = 0, TAB_CHAT = 1, TAB_TRIGGERS = 2, TAB_SETTINGS = 3;
@@ -163,6 +164,7 @@ public final class MainActivity extends Activity {
         buildUi();
         applyThemeChrome();
         onOrbPrefsSync();
+        if (saved == null) showPearlSplashIfNeeded();
         installBundledWake();
     }
 
@@ -302,7 +304,7 @@ public final class MainActivity extends Activity {
         brandLogo.setBackground(null);
         brandLogo.setContentDescription("AQEEL AI Logo");
         LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(28), dp(28));
-        logoLp.rightMargin = dp(4);
+        logoLp.rightMargin = dp(6);
         top.addView(brandLogo, logoLp);
 
         brandView = new Ui.AqeelBrandView(this, t);
@@ -1682,6 +1684,60 @@ public final class MainActivity extends Activity {
         buildUi();
         if (settingsPanels != null && savedTab == TAB_SETTINGS) settingsPanels.open(savedSub);
         showTab(savedTab, false);
+    }
+
+    /** Displays the Pearl Infinity Loop launch splash once on cold start without delaying assistant invocations. */
+    private void showPearlSplashIfNeeded() {
+        if (splashShown || assistantInvocation || rootFrame == null) return;
+        splashShown = true;
+
+        FrameLayout splash = new FrameLayout(this);
+        splash.setClickable(true);
+        splash.setFocusable(true);
+        GradientDrawable pearlBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFFF6F8FC, 0xFFEDF2F7}
+        );
+        splash.setBackground(pearlBg);
+
+        LinearLayout center = new LinearLayout(this);
+        center.setOrientation(LinearLayout.VERTICAL);
+        center.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.aqeel_brand_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setContentDescription("AQEEL AI");
+        logo.setScaleX(0.92f);
+        logo.setScaleY(0.92f);
+        center.addView(logo, new LinearLayout.LayoutParams(dp(108), dp(108)));
+
+        TextView title = new TextView(this);
+        title.setText("AQEEL AI");
+        title.setTextSize(19f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setLetterSpacing(0.14f);
+        title.setTextColor(0xFF0F172A);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-2, -2);
+        titleLp.topMargin = dp(16);
+        center.addView(title, titleLp);
+
+        splash.addView(center, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        rootFrame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+
+        logo.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.05f)).start();
+
+        main.postDelayed(() -> splash.animate()
+                .alpha(0f)
+                .setDuration(280)
+                .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+                .withEndAction(() -> {
+                    if (rootFrame != null && splash.getParent() == rootFrame) {
+                        rootFrame.removeView(splash);
+                    }
+                })
+                .start(), 620);
     }
 
     private void installBundledWake() {
