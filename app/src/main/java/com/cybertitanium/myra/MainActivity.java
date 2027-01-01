@@ -248,13 +248,13 @@ public final class MainActivity extends Activity {
             if (bottomWrap != null) bottomWrap.setVisibility(imeOpen ? View.GONE : View.VISIBLE);
             if (composerDock != null && composerDock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) composerDock.getLayoutParams();
-                int nextBottom = dp(imeOpen ? 8 : 110);
+                int nextBottom = dp(imeOpen ? 8 : 126);
                 if (clp.bottomMargin != nextBottom) {
                     clp.bottomMargin = nextBottom;
                     composerDock.setLayoutParams(clp);
                 }
             }
-            if (chatView != null) chatView.setPadding(dp(16), dp(10), dp(16), dp(imeOpen ? 72 : 172));
+            if (chatView != null) chatView.setPadding(dp(14), dp(8), dp(14), dp(imeOpen ? 70 : 186));
             return insets;
         });
         rootPage.requestApplyInsets();
@@ -310,9 +310,9 @@ public final class MainActivity extends Activity {
         composerDock = buildComposer();
         Ui.clearShadow(composerDock);
         FrameLayout.LayoutParams compLp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        compLp.leftMargin = dp(16);
-        compLp.rightMargin = dp(16);
-        compLp.bottomMargin = dp(110);
+        compLp.leftMargin = dp(14);
+        compLp.rightMargin = dp(14);
+        compLp.bottomMargin = dp(126);
         rootPage.addView(composerDock, compLp);
 
         showTab(currentTab, false);
@@ -563,7 +563,7 @@ public final class MainActivity extends Activity {
     private LinearLayout buildChatView() {
         ThemeTokens t = ui.theme;
         LinearLayout page = ui.glassStageVertical();
-        page.setPadding(dp(16), dp(10), dp(16), dp(172));
+        page.setPadding(dp(14), dp(8), dp(14), dp(186));
 
         LinearLayout titleRow = ui.row();
         TextView title = ui.text("Chat", 25, t.textPrimary);
@@ -645,17 +645,30 @@ public final class MainActivity extends Activity {
         page.addView(chatSearchBox, sbLp);
         ui.gap(page, 10);
 
-        LinearLayout glassContainer = ui.vertical();
-        ui.applyLiquidCard(glassContainer, 26, false);
-        glassContainer.setPadding(dp(14), dp(14), dp(14), dp(12));
+        LinearLayout glassContainer = new LinearLayout(this);
+        glassContainer.setOrientation(LinearLayout.VERTICAL);
+        ui.applyLiquidCard(glassContainer, 24, false);
+        glassContainer.setClipChildren(true);
+        glassContainer.setClipToPadding(true);
+        final int chatRadiusPx = dp(24);
+        glassContainer.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), chatRadiusPx);
+            }
+        });
+        glassContainer.setClipToOutline(true);
+        glassContainer.setPadding(dp(14), dp(12), dp(14), dp(12));
 
         chatScroll = new ScrollView(this);
         chatScroll.setVerticalScrollBarEnabled(false);
         chatScroll.setVerticalFadingEdgeEnabled(false);
         chatScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        chatScroll.setClipToPadding(false);
-        chatScroll.setPadding(0, 0, 0, dp(6));
+        chatScroll.setClipChildren(true);
+        chatScroll.setClipToPadding(true);
+        chatScroll.setPadding(0, dp(2), 0, dp(6));
         chatList = ui.vertical();
+        chatList.setClipChildren(true);
+        chatList.setClipToPadding(true);
         chatScroll.addView(chatList, new ScrollView.LayoutParams(-1, -2));
         glassContainer.addView(chatScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 

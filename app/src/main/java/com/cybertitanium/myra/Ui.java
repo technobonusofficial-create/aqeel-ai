@@ -560,7 +560,7 @@ final class Ui {
         private static final String[] NAMES = {"Home", "Chat", "Voice", "Triggers", "Settings"};
         private static final String[] ICONS = {"home", "chat", "mic", "bolt", "sliders"};
         private static final float DAMPING_RATIO = 0.72f;
-        private static final float STIFFNESS = 280f;
+        private static final float STIFFNESS = 310f;
 
         private Ui ui;
         private boolean motionEnabled;
@@ -678,15 +678,17 @@ final class Ui {
                     if (this.listener != null) this.listener.onTabSelected(idx);
                 });
 
-                Icon ic = new Icon(ctx, ICONS[i], 0xFF64748B).setStrokeDp(2.0f);
-                FrameLayout.LayoutParams icLp = new FrameLayout.LayoutParams(Math.round(24f * d), Math.round(24f * d));
+                Icon ic = new Icon(ctx, ICONS[i], 0xFF64748B)
+                        .setStrokeDp(2.2f)
+                        .setGlyphFill(0.84f);
+                FrameLayout.LayoutParams icLp = new FrameLayout.LayoutParams(Math.round(30f * d), Math.round(30f * d));
                 icLp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
-                icLp.topMargin = Math.round(topHeadroom + 14f * d);
+                icLp.topMargin = Math.round(topHeadroom + 11f * d);
                 slot.addView(ic, icLp);
 
                 TextView lbl = new TextView(ctx);
                 lbl.setText(NAMES[i]);
-                lbl.setTextSize(10.8f);
+                lbl.setTextSize(11f);
                 lbl.setIncludeFontPadding(false);
                 lbl.setGravity(Gravity.CENTER);
                 lbl.setMaxLines(1);
@@ -694,7 +696,7 @@ final class Ui {
                 lbl.setEllipsize(TextUtils.TruncateAt.END);
                 FrameLayout.LayoutParams lblLp = new FrameLayout.LayoutParams(-1, -2);
                 lblLp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
-                lblLp.topMargin = Math.round(topHeadroom + 44f * d);
+                lblLp.topMargin = Math.round(topHeadroom + 44.5f * d);
                 slot.addView(lbl, lblLp);
 
                 tabSlots[i] = slot;
@@ -806,15 +808,15 @@ final class Ui {
                 float p = raw * raw * (3f - 2f * raw);
 
                 tabIcons[i].setTranslationY(-liftDelta * p);
-                float sc = 1f + 0.12f * p;
+                float sc = 1f + 0.16f * p;
                 tabIcons[i].setScaleX(sc);
                 tabIcons[i].setScaleY(sc);
                 tabIcons[i].setTint(ThemeTokens.blend(inactiveColor, 0xFFFFFFFF, p));
-                tabIcons[i].setShadow(p > 0.25f ? p * 0.34f : 0f);
+                tabIcons[i].setShadow(p > 0.25f ? p * 0.36f : 0f);
 
                 tabLabels[i].setTextColor(ThemeTokens.blend(inactiveColor, accentColor, p));
                 boolean isBold = p > 0.55f;
-                tabLabels[i].setTypeface(Typeface.create(isBold ? "sans-serif-medium" : "sans-serif",
+                tabLabels[i].setTypeface(Typeface.create("sans-serif-medium",
                         isBold ? Typeface.BOLD : Typeface.NORMAL));
             }
         }
@@ -1646,6 +1648,7 @@ final class Ui {
         String type;
         int color;
         float strokeDp = 1.75f;
+        float glyphFill = 0.46f;
         float shadowAlpha = 0f;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -1661,6 +1664,12 @@ final class Ui {
 
         Icon setStrokeDp(float strokeDp) {
             this.strokeDp = strokeDp;
+            invalidate();
+            return this;
+        }
+
+        Icon setGlyphFill(float glyphFill) {
+            this.glyphFill = glyphFill;
             invalidate();
             return this;
         }
@@ -1685,10 +1694,10 @@ final class Ui {
         protected void onDraw(Canvas c) {
             super.onDraw(c);
             float d = getResources().getDisplayMetrics().density;
-            float s = Math.min(getWidth(), getHeight()) * 0.46f;
+            float s = Math.min(getWidth(), getHeight()) * glyphFill;
             float x = getWidth() / 2f, y = getHeight() / 2f;
             p.setColor(color);
-            p.setStrokeWidth(Math.max(strokeDp * d, s * 0.11f));
+            p.setStrokeWidth(Math.max(strokeDp * d, s * 0.085f));
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStyle(Paint.Style.STROKE);

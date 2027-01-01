@@ -19,9 +19,14 @@ final class GeminiTextClient {
             .build();
 
     static void ask(Context context, String userText, Callback cb) {
+        String timeFallback = PersonalityMode.offlineTimeFallbackReply(userText);
         Prefs prefs = new Prefs(context);
         String key = prefs.secret("gemini");
         if (key.isEmpty()) {
+            if (timeFallback != null) {
+                ControlLane.ui.post(() -> cb.onReply(timeFallback));
+                return;
+            }
             ControlLane.ui.post(() -> cb.onError("No Gemini API key configured. Local device commands still work; add your API key in Settings for AI chat."));
             return;
         }

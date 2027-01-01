@@ -203,6 +203,7 @@ public final class MyraService extends Service {
         LiveClient l=live;if(l==null)return;
         String id=call.optString("id"),name=call.optString("name");
         if(canceledTools.contains(id))return;
+        if("get_current_time".equals(name)){handleTool(call);return;}
         if(epoch!=turnEpoch){l.respond(id,name,"This turn has ended. No action repeated.");return;}
         boolean quietComplete=false;
         if(!input.empty()&&SystemClock.elapsedRealtime()-lastTranscript>=1250){
@@ -252,6 +253,12 @@ public final class MyraService extends Service {
     void handleTool(JSONObject call){
         LiveClient l=live;if(l==null)return;String id=call.optString("id"),name=call.optString("name");JSONObject a=call.optJSONObject("args");
         if(canceledTools.remove(id))return;
+        if("get_current_time".equals(name)&&!id.isEmpty()){
+            l.allowNextReply();
+            l.respond(id,name,PersonalityMode.liveTimeToolResult());
+            toolAcknowledged=true;
+            return;
+        }
         if(id.isEmpty()||!name.equals("phone_action")||a==null){l.respond(id,name,"Unsupported action");return;}
         String user=!input.empty()?input.text():typedRequest;String action=a.optString("action");String result;
         DirectCommand direct=parseUser(user);

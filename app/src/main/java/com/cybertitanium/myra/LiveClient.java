@@ -67,7 +67,7 @@ final class LiveClient implements AutoCloseable {
                 "systemInstruction",obj("parts",arr(obj("text",systemText))),
                 "inputAudioTranscription",obj(),"outputAudioTranscription",obj());
         if(!testMode&&!speakOnly)try{
-            JSONArray tools=arr(obj("functionDeclarations",arr(PhoneActions.declaration())));
+            JSONArray tools=arr(obj("functionDeclarations",arr(PhoneActions.declaration(), PersonalityMode.timeToolDeclaration())));
             if(search)tools.put(obj("googleSearch",obj()));setup.put("tools",tools);
         }catch(JSONException ignored){}
         ws=http.newWebSocket(new Request.Builder().url(url).build(),new WebSocketListener(){

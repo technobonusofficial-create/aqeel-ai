@@ -130,12 +130,93 @@ final class PersonalityMode {
                 + "- If asked about your creator, Mohammad Akil Akhtar, or any of the 49 Akil facts, answer accurately using the Exact Creator Introduction and Knowledge Base below without greeting/salam prefix.";
     }
 
+    /** Injects real-time local device clock, date, and timezone so AI never guesses wrong time. */
+    static String liveDeviceClockContext() {
+        return liveDeviceClockContext(java.util.Calendar.getInstance(), java.util.TimeZone.getDefault());
+    }
+
+    static String liveDeviceClockContext(java.util.Calendar cal, java.util.TimeZone tz) {
+        String time24 = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(cal.getTime());
+        String time12 = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(cal.getTime());
+        String dateStr = new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH).format(cal.getTime());
+        String tzId = tz == null ? "UTC" : tz.getID();
+        return "[LIVE DEVICE CONTEXT — ALWAYS TRUST THIS EXACTLY]\n"
+                + "Current Local Time: " + time12 + " (" + time24 + ")\n"
+                + "Current Date: " + dateStr + "\n"
+                + "Timezone: " + tzId + "\n"
+                + "Location: West Bengal, India (unless user says otherwise)\n"
+                + "RULE: If the user asks the time, date, day, or morning/night, answer DIRECTLY from this exact live clock (or call get_current_time in Live Voice) in natural Bangla/Hinglish/English. NEVER guess, use an old clock, or claim you cannot see device time.\n"
+                + "TONE RULE: If corrected or spoken to bluntly, respond calmly, briefly, and respectfully without excuses or invented facts.";
+    }
+
+    static org.json.JSONObject timeToolDeclaration() {
+        return Json.obj(
+                "name", "get_current_time",
+                "description", "Get the phone's exact current local time, date, day of week, and timezone. Always call this when asked what time or date it is.",
+                "parameters", Json.obj("type", "OBJECT", "properties", Json.obj()));
+    }
+
+    static String liveTimeToolResult() {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        String time24 = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(cal.getTime());
+        String time12 = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(cal.getTime());
+        String dateStr = new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH).format(cal.getTime());
+        String tzId = java.util.TimeZone.getDefault().getID();
+        return Json.obj(
+                "time12", time12,
+                "time24", time24,
+                "date", dateStr,
+                "timezone", tzId,
+                "bangla", formatBanglaTime(cal)
+        ).toString();
+    }
+
+    static String formatBanglaTime(java.util.Calendar cal) {
+        int hour24 = cal.get(java.util.Calendar.HOUR_OF_DAY);
+        int minute = cal.get(java.util.Calendar.MINUTE);
+        int hour12 = hour24 % 12;
+        if (hour12 == 0) hour12 = 12;
+        String period;
+        if (hour24 >= 4 && hour24 < 6) period = "ভোর";
+        else if (hour24 >= 6 && hour24 < 12) period = "সকাল";
+        else if (hour24 >= 12 && hour24 < 16) period = "দুপুর";
+        else if (hour24 >= 16 && hour24 < 18) period = "বিকাল";
+        else if (hour24 >= 18 && hour24 < 20) period = "সন্ধ্যা";
+        else period = "রাত";
+        String hBn = toBengaliDigits(String.valueOf(hour12));
+        if (minute == 0) return "এখন " + period + " " + hBn + "টা।";
+        return "এখন " + period + " " + hBn + "টা বেজে " + toBengaliDigits(String.valueOf(minute)) + " মিনিট।";
+    }
+
+    static String offlineTimeFallbackReply(String userText) {
+        String low = userText == null ? "" : userText.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean isTimeQ = low.matches(".*(?:কটা বাজে|কয়টা বাজে|কয়টা বাজে|সময় কত|সময় কত|এখন কটা|koto baje|koyta baje|what time|current time|time now|time kya).*");
+        if (!isTimeQ) return null;
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        if (low.matches(".*[\\p{IsBengali}].*") || low.contains("koto") || low.contains("koyta")) {
+            return formatBanglaTime(cal);
+        }
+        String time12 = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(cal.getTime());
+        String dateStr = new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH).format(cal.getTime());
+        return "It's " + time12 + " (" + dateStr + ").";
+    }
+
+    private static String toBengaliDigits(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            b.append(ch >= '0' && ch <= '9' ? (char) ('০' + (ch - '0')) : ch);
+        }
+        return b.toString();
+    }
+
     /** Full system instruction for typed REST Chat client (`GeminiTextClient`). */
     static String buildTextSystemInstruction(String rawModeId, String assistantName,
                                              String userName, String lang, String memory) {
         String modeId = resolveId(rawModeId);
         String mem = memory == null ? "" : memory.substring(0, Math.min(800, memory.length()));
-        return buildPromptBlock(modeId, userName)
+        return liveDeviceClockContext()
+                + "\n\n" + buildPromptBlock(modeId, userName)
                 + "\n\n" + CREATOR_KNOWLEDGE_BASE
                 + "\nFallback language when user text is ambiguous: " + lang + ". "
                 + "Do not fabricate unseen data or device actions. User notes: " + mem;
@@ -148,13 +229,15 @@ final class PersonalityMode {
         String modeId = resolveId(rawModeId);
         String mem = memory == null ? "" : memory.substring(0, Math.min(1000, memory.length()));
         String tasks = tasksList == null ? "" : tasksList;
-        return buildPromptBlock(modeId, userName)
+        return liveDeviceClockContext()
+                + "\n\n" + buildPromptBlock(modeId, userName)
                 + "\n\n" + CREATOR_KNOWLEDGE_BASE
                 + "\nPreferred language fallback: " + preferred + "."
                 + " Support English, Bangladeshi Bengali, Hindi, and Hinglish naturally when spoken by the user."
                 + " Do not emit emojis in spoken voice audio."
                 + " When the wake utterance contains just the wake phrase, greet naturally without mentioning system instructions; when it already contains a task, handle the full task directly."
                 + " Never invent unseen data or a completed project."
+                + " Call get_current_time whenever the user asks the current time or date."
                 + " Use one phone_action tool for explicit device commands (scroll, search in current app, app launch, type, back, home, tap, play_video, pause_video, video_title)."
                 + " For search values supply ONLY exact requested query words."
                 + " For call use exact spoken contact name or phone number. For SMS, WhatsApp, and Telegram respect local verified recipient and draft rules."

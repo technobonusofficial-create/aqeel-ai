@@ -68,4 +68,22 @@ public class PersonalityModeTest {
         assertEquals("GF Mode — SANJIDA", VoiceStudio.cleanForSpeech("GF Mode — SANJIDA 💖"));
         assertEquals("Pro Assistant Mode", VoiceStudio.cleanForSpeech("Pro Assistant Mode ⚡"));
     }
+
+    @Test public void liveClockContextAndBanglaTimeFormattingAreAccurateAtNight() {
+        java.util.TimeZone ist = java.util.TimeZone.getTimeZone("Asia/Kolkata");
+        java.util.Calendar cal = java.util.Calendar.getInstance(ist);
+        cal.set(2027, java.util.Calendar.JANUARY, 1, 23, 35, 0);
+
+        String ctx = PersonalityMode.liveDeviceClockContext(cal, ist);
+        assertTrue(ctx.contains("LIVE DEVICE CONTEXT"));
+        assertTrue(ctx.contains("23:35"));
+        assertTrue(ctx.contains("Asia/Kolkata"));
+        assertTrue(ctx.contains("get_current_time"));
+
+        assertEquals("এখন রাত ১১টা বেজে ৩৫ মিনিট।", PersonalityMode.formatBanglaTime(cal));
+        assertTrue(PersonalityMode.buildTextSystemInstruction("gf", "Akil", "Akil", "bn", "").contains("LIVE DEVICE CONTEXT"));
+        assertTrue(PersonalityMode.buildLiveSystemInstruction("gf", "Akil", "Akil", "bn", "", "").contains("LIVE DEVICE CONTEXT"));
+        assertNotNull(PersonalityMode.offlineTimeFallbackReply("এখন কটা বাজে?"));
+        assertNull(PersonalityMode.offlineTimeFallbackReply("তুমি কেমন আছো?"));
+    }
 }
