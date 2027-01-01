@@ -263,7 +263,7 @@ final class SettingsPanels {
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setShape(GradientDrawable.OVAL);
         ringBg.setStroke(dp(1.5f), t.light ? 0xD9FFFFFF : 0x38FFFFFF);
-        ringBg.setColor(Color.TRANSPARENT);
+        ringBg.setColor(0x00000000);
         avatarWrap.setBackground(ringBg);
         avatarWrap.setPadding(dp(2), dp(2), dp(2), dp(2));
         avatarWrap.setClickable(true);
@@ -604,7 +604,7 @@ final class SettingsPanels {
         FrameLayout avatarFrame = new FrameLayout(activity);
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setShape(GradientDrawable.OVAL);
-        ringBg.setColor(Color.TRANSPARENT);
+        ringBg.setColor(0x00000000);
         ringBg.setStroke(dp(3), 0xFFFFFFFF);
         avatarFrame.setBackground(ringBg);
         avatarFrame.setPadding(dp(3), dp(3), dp(3), dp(3));
