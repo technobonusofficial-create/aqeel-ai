@@ -11,7 +11,7 @@ import java.util.*;
 import org.json.*;
 
 public final class AqeelService extends Service {
-    static volatile AqeelService instance;
+    public static volatile AqeelService instance;
     static final String START="start", STOP="stop", ARM="arm", SHARE="share", SHARE_STOP="share_stop",FEED_STOP="feed_stop",INVOKE="invoke";
     static final int NOTIFY_ID=42;
     final Handler main=new Handler(Looper.getMainLooper());
@@ -341,7 +341,7 @@ public final class AqeelService extends Service {
         }else if(live!=null&&live.ready()){resetTurn();typedRequest=text;userCaption=text;lastActivity=SystemClock.elapsedRealtime();live.text(text);}
         else if(live==null)startLive(text);else{queuedText=text;state="Connecting";notifyStatus();}
     }
-    static void notifyPersonalityChanged(Context c){
+    public static void notifyPersonalityChanged(Context c){
         AqeelService s=instance;
         if(s==null||s.stopping)return;
         s.main.post(()->{
@@ -400,7 +400,7 @@ public final class AqeelService extends Service {
         }catch(Exception e){stopFallback();state="Backup speech unavailable";notifyStatus();if(armed)main.postDelayed(this::startWake,1200);}
     }
     void stopFallback(){android.speech.SpeechRecognizer sr=fallbackRecognizer;fallbackRecognizer=null;if(sr!=null){try{sr.cancel();sr.destroy();}catch(Exception ignored){}}}
-    void pauseForCall(){
+    public void pauseForCall(){
         callPaused=true;main.post(()->{PrivateSpeech.stop();stopFallback();stopWake();endLive();stopScreen();state="SIM call · assistant microphone paused";notifyStatus();main.postDelayed(this::waitForCallEnd,3000);});
     }
     void waitForCallEnd(){
@@ -411,6 +411,6 @@ public final class AqeelService extends Service {
     }
     void endLive(){nativeTools.clear();conversationId++;LiveClient l=live;live=null;if(l!=null)l.close();AudioManager a=getSystemService(AudioManager.class);a.setSpeakerphoneOn(false);a.setMode(AudioManager.MODE_NORMAL);}
     void endConversation(){VoiceStudio.stop();stopScreen();endLive();if(armed){state="Returning to wake mode";notifyStatus();main.postDelayed(()->{if(armed&&!stopping&&!locked&&live==null)startWake();},500);}else{state="Session ended";notifyStatus();stopSelf();}}
-    void stopAll(){VoiceStudio.stop();PrivateSpeech.stop();ControlLane.cancel();com.aqeel.ai.service.AqeelController.getInstance(this).cancel();stopFallback();if(TouchService.instance!=null)TouchService.instance.invalidatePending();stopping=true;armed=false;stopWake();stopScreen();endLive();stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;stopSelf();}
-    @Override public void onDestroy(){ControlLane.cancel();com.aqeel.ai.service.AqeelController.getInstance(this).cancel();if(TouchService.instance!=null)TouchService.instance.invalidatePending();stopping=true;main.removeCallbacksAndMessages(null);stopFallback();armed=false;stopWake();stopScreen();endLive();unregisterReceiver(lockReceiver);if(instance==this)instance=null;super.onDestroy();}
+    void stopAll(){VoiceStudio.stop();PrivateSpeech.stop();ControlLane.cancel();com.aqeel.ai.service.AqeelController.getInstance(this).cancelActiveTask();stopFallback();if(TouchService.instance!=null)TouchService.instance.invalidatePending();stopping=true;armed=false;stopWake();stopScreen();endLive();stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;stopSelf();}
+    @Override public void onDestroy(){ControlLane.cancel();com.aqeel.ai.service.AqeelController.getInstance(this).cancelActiveTask();if(TouchService.instance!=null)TouchService.instance.invalidatePending();stopping=true;main.removeCallbacksAndMessages(null);stopFallback();armed=false;stopWake();stopScreen();endLive();unregisterReceiver(lockReceiver);if(instance==this)instance=null;super.onDestroy();}
 }
