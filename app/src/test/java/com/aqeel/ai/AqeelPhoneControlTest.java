@@ -2,6 +2,7 @@ package com.aqeel.ai;
 
 import com.aqeel.ai.data.AqeelPreferences;
 import com.aqeel.ai.tools.BlockedApps;
+import com.aqeel.ai.tools.ContactHelper;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -54,5 +55,25 @@ public class AqeelPhoneControlTest {
         DirectCommand scrollDown = DirectCommand.parse("নিচে স্ক্রল করো");
         assertNotNull(scrollDown);
         assertEquals("down", scrollDown.action);
+    }
+
+    @Test
+    public void phoneticContactMatchingResolvesBanglaToEnglishNames() {
+        assertTrue(ContactHelper.scoreNameMatch("বাবা", "Dad") >= 80);
+        assertTrue(ContactHelper.scoreNameMatch("বাবাকে", "Father") >= 80);
+        assertTrue(ContactHelper.scoreNameMatch("আব্বু", "Abbu") >= 90);
+        assertTrue(ContactHelper.scoreNameMatch("আম্মু", "Mom") >= 80);
+        assertTrue(ContactHelper.scoreNameMatch("ভাই", "Bro") >= 80);
+        assertTrue(ContactHelper.scoreNameMatch("রাহুল", "Rahul Das") >= 80);
+        assertTrue(ContactHelper.scoreNameMatch("সানি", "Sunny") >= 70);
+        assertTrue(ContactHelper.scoreNameMatch("আবির", "Abir") >= 90);
+    }
+
+    @Test
+    public void gfModeBansRoboticPhrasingAndVoiceCleansEmojis() {
+        String gfPrompt = PersonalityMode.buildPromptBlock(PersonalityMode.MODE_GF, "Akil", "MEHRIN");
+        assertTrue(gfPrompt.contains("MEHRIN"));
+        assertTrue(gfPrompt.contains("আমি আপনাকে কীভাবে সাহায্য করতে পারি?"));
+        assertEquals("হ্যাঁ বলো না!", VoiceStudio.cleanForSpeech("হ্যাঁ বলো না! 💖✨"));
     }
 }

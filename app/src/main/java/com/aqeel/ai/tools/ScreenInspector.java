@@ -140,6 +140,172 @@ public final class ScreenInspector {
         return tap(best.index, best.label, mode, userConfirmed);
     }
 
+    /**
+     * Phase 2 WhatsApp Auto-Send: waits for chat UI settle, fills EditText if needed,
+     * detects Send button via Priority 1 (resource ID), 2 (desc/text), 3 (layout heuristic),
+     * clicks via ACTION_CLICK + dispatchGesture fallback, and retries up to 3 times.
+     */
+    public JSONObject autoSendWhatsAppMessage(String pkg, String message) {
+        AqeelAccessibilityService service = AqeelAccessibilityService.instance;
+        if (service == null) {
+            return errorJson("accessibility_disabled", "accessibility_disabled",
+                    "Turn ON 'AQEEL AI Phone Control' in Android Accessibility Settings to auto-send WhatsApp messages.");
+        }
+        try { Thread.sleep(900L); } catch (InterruptedException ignored) {}
+
+        long waitDeadline = System.currentTimeMillis() + 1200L;
+        while (System.currentTimeMillis() < waitDeadline) {
+            Boolean inWa = runOnServiceThread(service, () -> {
+                AccessibilityNodeInfo r = service.actionRoot();
+                if (r == null) return false;
+                String p = r.getPackageName() == null ? "" : r.getPackageName().toString();
+                return p.equals("com.whatsapp") || p.equals("com.whatsapp.w4b");
+            });
+            if (Boolean.TRUE.equals(inWa)) break;
+            try { Thread.sleep(150L); } catch (InterruptedException ignored) { break; }
+        }
+
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            Boolean sent = runOnServiceThread(service, () -> attemptWhatsAppSendOnce(service, message));
+            if (Boolean.TRUE.equals(sent)) {
+                try { Thread.sleep(350L); } catch (InterruptedException ignored) {}
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("ok", true);
+                    o.put("status", "success");
+                    o.put("package", pkg == null ? "com.whatsapp" : pkg);
+                    o.put("message", "WhatsApp message sent.");
+                } catch (JSONException ignored) {}
+                return o;
+            }
+            if (attempt < 3) {
+                try { Thread.sleep(500L); } catch (InterruptedException ignored) {}
+            }
+        }
+        return errorJson("whatsapp_send_failed", "error",
+                "WhatsApp chat opened, but Send button could not be clicked automatically after 3 attempts.");
+    }
+
+    private Boolean attemptWhatsAppSendOnce(AqeelAccessibilityService service, String message) {
+        AccessibilityNodeInfo root = service.actionRoot();
+        if (root == null) return false;
+        String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+        if (!"com.whatsapp".equals(pkg) && !"com.whatsapp.w4b".equals(pkg)) return false;
+
+        AccessibilityNodeInfo entry = findWhatsAppEntry(root);
+        if (entry != null && message != null && !message.isEmpty()) {
+            CharSequence cur = entry.getText();
+            boolean empty = cur == null || cur.length() == 0
+                    || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && entry.isShowingHintText());
+            if (empty) {
+                Bundle args = new Bundle();
+                args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, message);
+                entry.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            }
+        }
+
+        int screenW = Math.max(1, context.getResources().getDisplayMetrics().widthPixels);
+        AccessibilityNodeInfo sendNode = findWhatsAppSendNode(root, entry, screenW);
+        if (sendNode == null) return false;
+
+        // Dual-method click: ACTION_CLICK (node or clickable parent) -> dispatchGesture center tap fallback
+        if (tryClickNodeOrParent(sendNode)) return true;
+        Rect rect = new Rect();
+        sendNode.getBoundsInScreen(rect);
+        if (rect.width() <= 0 || rect.height() <= 0) return false;
+        return dispatchTapGestureSync(service, rect.centerX(), rect.centerY(), false);
+    }
+
+    private AccessibilityNodeInfo findWhatsAppEntry(AccessibilityNodeInfo root) {
+        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+        q.add(root);
+        while (!q.isEmpty()) {
+            AccessibilityNodeInfo n = q.removeFirst();
+            if (n.isVisibleToUser() && n.isEditable()) {
+                String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+                String hint = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && n.getHintText() != null
+                        ? n.getHintText().toString().toLowerCase(Locale.ROOT) : "";
+                if (id.endsWith(":id/entry") || (!id.contains("search") && !hint.contains("search"))) {
+                    return n;
+                }
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) q.add(c);
+            }
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo findWhatsAppSendNode(AccessibilityNodeInfo root, AccessibilityNodeInfo entry, int screenW) {
+        List<AccessibilityNodeInfo> all = new ArrayList<>();
+        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+        q.add(root);
+        while (!q.isEmpty() && all.size() < 450) {
+            AccessibilityNodeInfo n = q.removeFirst();
+            if (n.isVisibleToUser() && n.isEnabled()) all.add(n);
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) q.add(c);
+            }
+        }
+
+        // Priority 1: Resource ID (com.whatsapp:id/send, com.whatsapp.w4b:id/send, :id/send*)
+        for (AccessibilityNodeInfo n : all) {
+            if (n.isEditable() || n.isPassword()) continue;
+            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            if ("com.whatsapp:id/send".equals(id) || "com.whatsapp.w4b:id/send".equals(id)
+                    || id.endsWith(":id/send") || id.endsWith(":id/send_button") || id.endsWith(":id/send_message_button")) {
+                return n;
+            }
+        }
+        // Priority 2: Content description / Text
+        for (AccessibilityNodeInfo n : all) {
+            if (n.isEditable() || n.isPassword()) continue;
+            String desc = n.getContentDescription() == null ? "" : n.getContentDescription().toString().trim().toLowerCase(Locale.ROOT);
+            String txt = n.getText() == null ? "" : n.getText().toString().trim().toLowerCase(Locale.ROOT);
+            if ("send".equals(desc) || "send message".equals(desc) || "পাঠান".equals(desc)
+                    || "send".equals(txt) || "send message".equals(txt) || "পাঠান".equals(txt)) {
+                return n;
+            }
+        }
+        // Priority 3: Layout heuristic — ImageButton / ImageView at bottom-right beside composer EditText
+        if (entry != null) {
+            Rect entryRect = new Rect();
+            entry.getBoundsInScreen(entryRect);
+            for (AccessibilityNodeInfo n : all) {
+                if (n.isEditable() || n.isPassword()) continue;
+                String cls = n.getClassName() == null ? "" : n.getClassName().toString();
+                if (!cls.endsWith("ImageButton") && !cls.endsWith("ImageView")) continue;
+                String desc = n.getContentDescription() == null ? "" : n.getContentDescription().toString().toLowerCase(Locale.ROOT);
+                if (desc.contains("voice") || desc.contains("audio") || desc.contains("attach") || desc.contains("camera")) {
+                    continue;
+                }
+                Rect r = new Rect();
+                n.getBoundsInScreen(r);
+                int cx = r.centerX(), cy = r.centerY();
+                if (cx > Math.max(entryRect.right - 20, (int) (screenW * 0.72f))
+                        && cy >= entryRect.top - 45 && cy <= entryRect.bottom + 45
+                        && r.width() > 20 && r.height() > 20) {
+                    return n;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean tryClickNodeOrParent(AccessibilityNodeInfo node) {
+        AccessibilityNodeInfo cur = node;
+        for (int depth = 0; depth < 3 && cur != null; depth++) {
+            if (cur.isClickable() && cur.isEnabled() && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true;
+            }
+            cur = cur.getParent();
+        }
+        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    }
+
     public JSONObject tap(int number, String label, String mode, boolean userConfirmed) {
         AqeelAccessibilityService service = AqeelAccessibilityService.instance;
         if (service == null) {
@@ -443,17 +609,43 @@ public final class ScreenInspector {
         AccessibilityNodeInfo root = service.actionRoot();
         AccessibilityNodeInfo node = root == null ? null : findMatchingNode(root, target);
         int actionId = longPress ? AccessibilityNodeInfo.ACTION_LONG_CLICK : AccessibilityNodeInfo.ACTION_CLICK;
-        if (node != null && node.performAction(actionId)) return true;
+        if (node != null) {
+            AccessibilityNodeInfo cur = node;
+            for (int depth = 0; depth < 3 && cur != null; depth++) {
+                if ((longPress ? cur.isLongClickable() : cur.isClickable()) && cur.performAction(actionId)) {
+                    return true;
+                }
+                cur = cur.getParent();
+            }
+            if (node.performAction(actionId)) return true;
+        }
 
         float cx = target.bounds.centerX();
         float cy = target.bounds.centerY();
         if (cx <= 0f || cy <= 0f) return false;
+        return dispatchTapGestureSync(service, cx, cy, longPress);
+    }
+
+    private boolean dispatchTapGestureSync(AqeelAccessibilityService service, float cx, float cy, boolean longPress) {
         Path path = new Path();
         path.moveTo(cx, cy);
         long dur = longPress ? 550L : 60L;
         GestureDescription g = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0L, dur)).build();
-        return service.dispatchGesture(g, null, null);
+        CountDownLatch latch = new CountDownLatch(1);
+        final boolean[] completed = {false};
+        boolean queued = service.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription gestureDescription) {
+                completed[0] = true;
+                latch.countDown();
+            }
+            @Override public void onCancelled(GestureDescription gestureDescription) {
+                latch.countDown();
+            }
+        }, null);
+        if (!queued) return false;
+        try { latch.await(900L, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) {}
+        return completed[0];
     }
 
     private boolean performTypeOnNode(AqeelAccessibilityService service, InspectedElement target,

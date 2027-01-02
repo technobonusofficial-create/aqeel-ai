@@ -83,7 +83,9 @@ public final class PhoneActions {
         try(Cursor cursor=c.getContentResolver().query(Phone.CONTENT_URI,new String[]{Phone.DISPLAY_NAME,Phone.NUMBER},null,null,null)){
           if(cursor!=null)while(cursor.moveToNext()){if(canonical(cursor.getString(0)).equals(canonical(value))){String n=cursor.getString(1);if(n!=null)numbers.add(asciiDigits(n).replaceAll("[^+0-9]",""));}}
         }catch(Exception ignored){}
-        return numbers.size()==1?numbers.iterator().next():null;
+        if(numbers.size()==1)return numbers.iterator().next();
+        com.aqeel.ai.tools.ContactHelper.Match m=com.aqeel.ai.tools.ContactHelper.findBestMatch(c,s);
+        return m!=null?m.number:null;
     }
     public static Intent appIntent(Context c,String value){return appIntent(c,value,true);}
     public static Intent appIntent(Context c,String value,boolean fuzzy){
@@ -128,7 +130,13 @@ public final class PhoneActions {
                     i=appIntent(c,value);
                     if(i==null){TouchService t=TouchService.instance;return t!=null&&AutomationState.ready(c)?t.openLauncherIcon(value):"বস, ইনস্টল করা অ্যাপের সঠিক নাম বলুন; একাধিক মিল থাকলে পুরো নাম দিন।";}
                     break;
-                case "youtube_search":i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(value)));if(c.getPackageManager().resolveActivity(new Intent(i).setPackage("com.google.android.youtube"),0)!=null)i.setPackage("com.google.android.youtube");break;
+                case "youtube_search":{
+                    Intent searchIntent=new Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube").putExtra(android.app.SearchManager.QUERY,value);
+                    if(searchIntent.resolveActivity(c.getPackageManager())!=null){i=searchIntent;break;}
+                    i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(value)));
+                    if(c.getPackageManager().resolveActivity(new Intent(i).setPackage("com.google.android.youtube"),0)!=null)i.setPackage("com.google.android.youtube");
+                    break;
+                }
                 case "web_search":i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/search?q="+Uri.encode(value)));break;
                 case "answer_call": {
                     if(c.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS)!=PackageManager.PERMISSION_GRANTED)return "বস, Settings থেকে call permission দিন।";

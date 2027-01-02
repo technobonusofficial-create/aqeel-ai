@@ -23,6 +23,10 @@ public final class ToolDeclarations {
                     map("app_name", prop("string", "Display name of the installed app", null)),
                     Arrays.asList("app_name")));
 
+            arr.put(decl("youtube_search", "Search YouTube directly for videos, songs, channels, or tutorials.",
+                    map("query", prop("string", "Exact YouTube search query", null)),
+                    Arrays.asList("query")));
+
             arr.put(decl("make_call", "Place a real phone call to a contact name or phone number.",
                     map("contact_or_number", prop("string", "Contact name or phone number", null)),
                     Arrays.asList("contact_or_number")));

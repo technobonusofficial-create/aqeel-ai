@@ -25,7 +25,7 @@ final class LiveClient implements AutoCloseable {
     private final Listener listener;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final OkHttpClient http=new OkHttpClient.Builder().readTimeout(0,TimeUnit.SECONDS).pingInterval(20,TimeUnit.SECONDS).build();
-    private final BlockingDeque<byte[]> playQueue=new LinkedBlockingDeque<>(256);
+    private final BlockingDeque<byte[]> playQueue=new LinkedBlockingDeque<>(1024);
     private final AtomicBoolean closed=new AtomicBoolean();
     private final Object micLock=new Object();
     private final StringBuilder turnTranscript=new StringBuilder();
@@ -198,7 +198,7 @@ final class LiveClient implements AutoCloseable {
                            turnState=VoiceTurnState.SPEAKING;
                            cooldownEpoch++;
                            synchronized(micLock){micCaptureWanted=false;micLock.notifyAll();}
-                           if(!playQueue.offer(samples)){playQueue.clear();playGeneration++; playQueue.offer(samples);}
+                           playQueue.offer(samples);
                            post(()->listener.onState("Speaking"));
                        }
                     }
@@ -299,15 +299,36 @@ final class LiveClient implements AutoCloseable {
             AudioTrack a=null;
             try{
                 int min=AudioTrack.getMinBufferSize(24000,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT);
+                int smoothBuf=Math.max(min*4,24000);
                 a=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     .setAudioFormat(new AudioFormat.Builder().setSampleRate(24000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                    .setBufferSizeInBytes(Math.max(min,4800)).setTransferMode(AudioTrack.MODE_STREAM).build();
+                    .setBufferSizeInBytes(smoothBuf).setTransferMode(AudioTrack.MODE_STREAM).build();
                 if(a.getState()!=AudioTrack.STATE_INITIALIZED)throw new IllegalStateException("AudioTrack not initialized");mouthMeter.reset();track=a;a.play();int gen=playGeneration;
+                boolean needPrebuffer=true;
+                java.io.ByteArrayOutputStream burst=new java.io.ByteArrayOutputStream(8192);
                 while(!closed.get()){
-                    if(gen!=playGeneration){a.pause();a.flush();mouthMeter.reset();a.play();gen=playGeneration;}
-                    byte[] bytes=playQueue.poll(40,TimeUnit.MILLISECONDS); if(bytes==null)continue;
-                    int pos=0;while(pos<bytes.length&&!closed.get()&&gen==playGeneration){
-                        int n=a.write(bytes,pos,Math.min(960,bytes.length-pos),AudioTrack.WRITE_BLOCKING);if(n<=0)break;mouthMeter.append(bytes,pos,n);pos+=n;
+                    if(gen!=playGeneration){a.pause();a.flush();mouthMeter.reset();a.play();gen=playGeneration;needPrebuffer=true;}
+                    byte[] bytes=playQueue.poll(40,TimeUnit.MILLISECONDS);
+                    if(bytes==null){needPrebuffer=true;continue;}
+                    burst.reset();
+                    burst.write(bytes);
+                    // Short jitter prebuffer on utterance start so network arrival gaps never stutter playback.
+                    if(needPrebuffer){
+                        long preDeadline=android.os.SystemClock.elapsedRealtime()+75L;
+                        while(!closed.get()&&gen==playGeneration&&burst.size()<3840){
+                            long left=preDeadline-android.os.SystemClock.elapsedRealtime();
+                            if(left<=0)break;
+                            byte[] extra=playQueue.poll(left,TimeUnit.MILLISECONDS);
+                            if(extra!=null)burst.write(extra);
+                        }
+                        needPrebuffer=false;
+                    } else {
+                        byte[] next;
+                        while(burst.size()<4800&&(next=playQueue.poll())!=null)burst.write(next);
+                    }
+                    byte[] batch=burst.toByteArray();
+                    int pos=0;while(pos<batch.length&&!closed.get()&&gen==playGeneration){
+                        int n=a.write(batch,pos,Math.min(2400,batch.length-pos),AudioTrack.WRITE_BLOCKING);if(n<=0)break;mouthMeter.append(batch,pos,n);pos+=n;
                     }
                 }
             }catch(Exception e){if(!closed.get())fail("Audio playback failed. Try reconnecting.");}

@@ -1,6 +1,7 @@
 package com.aqeel.ai.tools;
 
 import android.Manifest;
+import android.app.SearchManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -30,9 +31,15 @@ import java.util.*;
  */
 public final class DirectTools {
     private final Context context;
+    private final ScreenInspector screenInspector;
 
     public DirectTools(Context context) {
+        this(context, new ScreenInspector(context.getApplicationContext()));
+    }
+
+    public DirectTools(Context context, ScreenInspector screenInspector) {
         this.context = context.getApplicationContext();
+        this.screenInspector = screenInspector;
     }
 
     public JSONObject openApp(String appName) {
@@ -110,9 +117,11 @@ public final class DirectTools {
                     "Requested runtime permission. Ask the user to tap Allow on the permission popup.");
         }
 
-        String number = looksLikeNumber ? query.replaceAll("[^+0-9]", "") : resolveContactPhone(query);
+        ContactHelper.Match match = looksLikeNumber ? null : ContactHelper.findBestMatch(context, query);
+        String number = looksLikeNumber ? query.replaceAll("[^+0-9]", "") : (match != null ? match.number : null);
+        String resolvedName = match != null ? match.displayName : query;
         if (number == null || number.replaceAll("[^0-9]", "").length() < 3) {
-            return fail("contact_not_found", "error", "No contact found matching '" + query + "'.");
+            return fail("contact_not_found", "not_found", "No contact found matching '" + query + "'.");
         }
         if (PhoneNumberUtils.isEmergencyNumber(number)) {
             return fail("emergency_number", "error", "Please dial emergency numbers manually.");
@@ -123,7 +132,10 @@ public final class DirectTools {
             PhoneActions.launchIntent(context, intent);
             AqeelService svc = AqeelService.instance;
             if (svc != null) svc.pauseForCall();
-            return ok("Calling " + query, Collections.singletonMap("number", number));
+            Map<String, String> extras = new HashMap<>();
+            extras.put("number", number);
+            extras.put("contact", resolvedName);
+            return ok("Calling " + resolvedName, extras);
         } catch (Exception e) {
             return fail("call_failed", "error", "Could not place call: " + e.getMessage());
         }
@@ -145,9 +157,10 @@ public final class DirectTools {
             return fail("permission_required", "permission_required",
                     "Requested SMS/Contacts permission. Ask the user to tap Allow on the popup.");
         }
-        String number = looksLikeNumber ? query.replaceAll("[^+0-9]", "") : resolveContactPhone(query);
+        ContactHelper.Match match = looksLikeNumber ? null : ContactHelper.findBestMatch(context, query);
+        String number = looksLikeNumber ? query.replaceAll("[^+0-9]", "") : (match != null ? match.number : null);
         if (number == null || number.replaceAll("[^0-9]", "").length() < 7) {
-            return fail("contact_not_found", "error", "No valid phone number found for '" + query + "'.");
+            return fail("contact_not_found", "not_found", "No valid phone number found for '" + query + "'.");
         }
         String res = SmsSender.send(context, number, msg);
         return ok(res, Collections.singletonMap("number", number));
@@ -168,12 +181,14 @@ public final class DirectTools {
                         "Requested Contacts permission to look up WhatsApp number. Tap Allow on the popup.");
             }
         }
-        String rawNumber = looksLikeNumber ? query.replaceAll("[^+0-9]", "") : resolveContactPhone(query);
+        ContactHelper.Match match = looksLikeNumber ? null : ContactHelper.findBestMatch(context, query);
+        String rawNumber = looksLikeNumber ? query.replaceAll("[^+0-9]", "") : (match != null ? match.number : null);
+        String resolvedName = match != null ? match.displayName : query;
         if (rawNumber == null || rawNumber.replaceAll("[^0-9]", "").length() < 7) {
-            return fail("contact_not_found", "error", "No contact number found matching '" + query + "'.");
+            return fail("contact_not_found", "not_found", "No contact number found matching '" + query + "'.");
         }
         String waNum = formatWhatsAppDigits(rawNumber);
-        Uri uri = Uri.parse("https://wa.me/" + waNum + "?text=" + Uri.encode(msg));
+        Uri uri = Uri.parse("https://api.whatsapp.com/send?phone=" + waNum + "&text=" + Uri.encode(msg));
         PackageManager pm = context.getPackageManager();
         Intent i = new Intent(Intent.ACTION_VIEW, uri).setPackage("com.whatsapp");
         if (i.resolveActivity(pm) == null) {
@@ -183,14 +198,40 @@ public final class DirectTools {
             return fail("whatsapp_missing", "error", "WhatsApp is not installed on this device.");
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String waPkg = i.getPackage();
         PhoneActions.launchIntent(context, i);
 
-        AqeelAccessibilityService acc = AqeelAccessibilityService.instance;
-        if (acc != null && acc.supportsTouch()) {
-            acc.sendAfterLaunch(i.getPackage(), query, waNum, msg);
-            return ok("Opening WhatsApp and sending message to " + query, null);
+        if (AqeelAccessibilityService.instance != null) {
+            return screenInspector.autoSendWhatsAppMessage(waPkg, msg);
         }
-        return ok("Opened WhatsApp chat for " + query + " with your message filled.", null);
+        return fail("accessibility_disabled", "accessibility_disabled",
+                "Opened WhatsApp chat for " + resolvedName + " with message filled; turn ON 'AQEEL AI Phone Control' to tap Send automatically.");
+    }
+
+    public JSONObject searchYouTube(String query) {
+        String q = query == null ? "" : query.trim();
+        if (q.isEmpty()) return fail("invalid_arg", "error", "Search query is required.");
+        PackageManager pm = context.getPackageManager();
+        try {
+            // Primary Method: direct YouTube ACTION_SEARCH intent
+            Intent searchIntent = new Intent(Intent.ACTION_SEARCH);
+            searchIntent.setPackage("com.google.android.youtube");
+            searchIntent.putExtra(SearchManager.QUERY, q);
+            searchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (searchIntent.resolveActivity(pm) != null) {
+                PhoneActions.launchIntent(context, searchIntent);
+                return ok("Searching YouTube for '" + q + "'", Collections.singletonMap("query", q));
+            }
+            // Fallback Method: YouTube deep link search URL
+            Uri searchUri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q));
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW, searchUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Intent ytView = new Intent(viewIntent).setPackage("com.google.android.youtube");
+            Intent chosen = ytView.resolveActivity(pm) != null ? ytView : viewIntent;
+            PhoneActions.launchIntent(context, chosen);
+            return ok("Searching YouTube for '" + q + "'", Collections.singletonMap("query", q));
+        } catch (Exception e) {
+            return fail("youtube_search_failed", "error", "Failed to search YouTube: " + e.getMessage());
+        }
     }
 
     public JSONObject openUrl(String url) {
@@ -325,23 +366,8 @@ public final class DirectTools {
     }
 
     private String resolveContactPhone(String query) {
-        String exact = PhoneActions.contactNumber(context, query);
-        if (exact != null && !exact.isEmpty()) return exact;
-        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            return null;
-        }
-        try (Cursor c = context.getContentResolver().query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
-                new String[]{"%" + query + "%"},
-                null)) {
-            if (c != null && c.moveToFirst()) {
-                String num = c.getString(1);
-                if (num != null && !num.trim().isEmpty()) return PhoneActions.asciiDigits(num).replaceAll("[^+0-9]", "");
-            }
-        } catch (Exception ignored) {}
-        return null;
+        ContactHelper.Match match = ContactHelper.findBestMatch(context, query);
+        return match != null ? match.number : null;
     }
 
     private static String formatWhatsAppDigits(String raw) {

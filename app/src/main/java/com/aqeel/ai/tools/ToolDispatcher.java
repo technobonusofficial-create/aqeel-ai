@@ -31,13 +31,13 @@ public final class ToolDispatcher {
     }
 
     private static final int MAX_STEPS = 25;
-    private static final long TOOL_TIMEOUT_SECONDS = 5L;
+    private static final long TOOL_TIMEOUT_SECONDS = 8L;
     private static final int MAX_AUDIT_ENTRIES = 50;
     private static final Set<String> PHONE_TASK_TOOLS = new HashSet<>(Arrays.asList(
             "read_screen", "inspect_screen", "tap_element", "tap", "type_text",
             "scroll_screen", "scroll", "go_home", "go_back", "open_recents", "press_key",
-            "wait", "open_app", "open_url", "make_call", "call_contact",
-            "send_sms", "send_whatsapp_message"
+            "wait", "open_app", "open_url", "youtube_search", "search_youtube",
+            "make_call", "call_contact", "send_sms", "send_whatsapp_message"
     ));
 
     private final AqeelPreferences prefs;
@@ -57,7 +57,7 @@ public final class ToolDispatcher {
         this.prefs = prefs;
         this.voiceListener = voiceListener;
         this.screenInspector = new ScreenInspector(app);
-        this.directTools = new DirectTools(app);
+        this.directTools = new DirectTools(app, this.screenInspector);
     }
 
     public synchronized void resetTaskState() {
@@ -181,6 +181,9 @@ public final class ToolDispatcher {
                         args.optString("message", ""));
             case "open_url":
                 return directTools.openUrl(args.optString("url", ""));
+            case "youtube_search":
+            case "search_youtube":
+                return directTools.searchYouTube(args.optString("query", args.optString("value", "")));
             case "media_control":
                 return directTools.mediaControl(args.optString("action", ""));
             case "set_volume":

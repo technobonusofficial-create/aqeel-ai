@@ -790,11 +790,20 @@ public class TouchService extends AccessibilityService {
         try{while(!q.isEmpty()&&count++<450){AccessibilityNodeInfo n=q.removeFirst();try{
             String label=String.valueOf(n.getText()).toLowerCase(Locale.ROOT),desc=String.valueOf(n.getContentDescription()).toLowerCase(Locale.ROOT),id=String.valueOf(n.getViewIdResourceName());
             if(!n.isEditable()&&!n.isPassword()&&n.isVisibleToUser()&&n.isEnabled()&&(n.isClickable()||n.getChildCount()==0)
-                &&(label.matches("send|পাঠান|পাঠাও")||desc.matches("send|send message|পাঠান|পাঠাও|মেসেজ পাঠান")||id.matches(".*:id/(?:send|send_button|send_message_button|compose_send_button|send_btn|send_message|send_icon|sendButton)"))){
+                &&(id.equals("com.whatsapp:id/send")||id.equals("com.whatsapp.w4b:id/send")||label.matches("send|send message|পাঠান|পাঠাও")||desc.matches("send|send message|পাঠান|পাঠাও|মেসেজ পাঠান")||id.matches(".*:id/(?:send|send_button|send_message_button|compose_send_button|send_btn|send_message|send_icon|sendButton)"))){
                 if(found!=null){Rect a=new Rect(),b=new Rect();found.getBoundsInScreen(a);n.getBoundsInScreen(b);if(!TouchTargets.sameCard(a,b)){many=true;break;}}else found=AccessibilityNodeInfo.obtain(n);
             }
             for(int i=0;i<n.getChildCount();i++){AccessibilityNodeInfo c=n.getChild(i);if(c!=null)q.add(c);}
-        }finally{n.recycle();}}return !many&&found!=null&&touchVisible(found);
+        }finally{n.recycle();}}
+            if(!many&&found!=null){
+                if(touchVisible(found))return true;
+                Rect r=new Rect();found.getBoundsInScreen(r);
+                if(r.width()>0&&r.height()>0){
+                    android.graphics.Path p=new android.graphics.Path();p.moveTo(r.centerX(),r.centerY());
+                    return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,60)).build(),null,null);
+                }
+            }
+            return false;
         }finally{if(found!=null)found.recycle();while(!q.isEmpty())q.removeFirst().recycle();}
     }
     void sendVerified(String pkg,int window,String expected,int token,int attempt){
