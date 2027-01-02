@@ -192,6 +192,24 @@ final class DirectCommand {
         if(m.matches())return new DirectCommand("tap",m.group(1).toLowerCase(Locale.ROOT));
         m=Pattern.compile("^(.{1,80}?)\\s+(?:ট্যাপ করো|ক্লিক করো|ক্লিক করে দাও|ক্লিক করে ওপেন করো|ক্লিক করে খুলে দাও|ট্যাপ করে দাও|চাপো|চাপ দাও|ক্লিক দাও|ট্যাপ দাও)$").matcher(s);
         if(m.matches())return new DirectCommand("tap",m.group(1).toLowerCase(Locale.ROOT));
+        // Hinglish CommandParser variants
+        m=Pattern.compile("(?i)^(?:whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ)\\s+(?:karo|bhejo|send)\\s+(.{1,80}?)\\s+ko\\s+(.{1,500})$").matcher(s);
+        if(m.matches())return new DirectCommand("whatsapp_send",m.group(1).trim(),m.group(2).trim());
+        m=Pattern.compile("(?i)^sms\\s+(?:bhejo|send|karo)\\s+(.{1,80}?)\\s+ko\\s+(.{1,500})$").matcher(s);
+        if(m.matches())return new DirectCommand("sms_send",m.group(1).trim(),m.group(2).trim());
+        m=Pattern.compile("(?i)^youtube\\s+(?:par|pe|mein|me)\\s+(.{1,350}?)\\s+search(?:\\s+karo)?$").matcher(s);
+        if(m.matches())return new DirectCommand("youtube_search",m.group(1).trim());
+        m=Pattern.compile("(?i)^(.{1,100}?)\\s+(?:ko|ke)\\s+(?:call|phone|dial)\\s+(?:karo|do|lagao)$").matcher(s);
+        if(m.matches())return new DirectCommand("call",m.group(1).trim());
+        m=Pattern.compile("(?i)^(.{1,80}?)\\s+(?:kholo|chalu karo|open karo)$").matcher(s);
+        if(m.matches())return new DirectCommand("open_app",m.group(1).trim());
+        if(n.matches("(?i)(?:.{1,40}\\s+)?(?:band karo|app band karo|অ্যাপ বন্ধ করো|close app)$"))return new DirectCommand("home","");
+        if(n.matches("(?i)(?:volume\\s+(?:badhao|tez karo|zyada karo)|awaz\\s+badhao)"))return new DirectCommand("volume","up");
+        if(n.matches("(?i)(?:volume\\s+(?:kam karo|ghatao|slow karo)|awaz\\s+kam karo)"))return new DirectCommand("volume","down");
+        if(n.matches("(?i)(?:torch|flashlight)\\s+on(?:\\s+karo)?"))return new DirectCommand("flashlight","on");
+        if(n.matches("(?i)(?:torch|flashlight)\\s+off(?:\\s+karo)?"))return new DirectCommand("flashlight","off");
+        if(n.matches("(?i)(?:wifi|wi-fi)\\s*(?:on|off|panel|settings)?(?:\\s+karo)?"))return new DirectCommand("settings","wifi");
+        if(n.matches("(?i)bluetooth\\s*(?:settings|on|off|panel)?(?:\\s+karo)?"))return new DirectCommand("settings","bluetooth");
         return null;
     }
     private static boolean nonCommand(String n){

@@ -6,18 +6,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.database.Cursor;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.SystemClock;
 import android.provider.AlarmClock;
-import android.provider.ContactsContract;
 import android.provider.Settings;
 import android.telephony.PhoneNumberUtils;
 import android.view.KeyEvent;
+import android.widget.Toast;
 import com.aqeel.ai.AqeelService;
+import com.aqeel.ai.ControlLane;
 import com.aqeel.ai.PhoneActions;
 import com.aqeel.ai.SmsSender;
 import com.aqeel.ai.service.AqeelAccessibilityService;
@@ -148,22 +149,29 @@ public final class DirectTools {
             return fail("invalid_arg", "error", "Both recipient and message are required.");
         }
         boolean looksLikeNumber = query.replaceAll("[^0-9]", "").length() >= 7;
-        String[] required = looksLikeNumber
-                ? new String[]{Manifest.permission.SEND_SMS}
-                : new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS};
-        String[] missing = PermissionProxyActivity.missingPermissions(context, required);
-        if (missing.length > 0) {
-            PermissionProxyActivity.requestNonBlocking(context, missing);
-            return fail("permission_required", "permission_required",
-                    "Requested SMS/Contacts permission. Ask the user to tap Allow on the popup.");
+        if (!looksLikeNumber && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            String[] missing = PermissionProxyActivity.missingPermissions(context, new String[]{Manifest.permission.READ_CONTACTS});
+            if (missing.length > 0) {
+                PermissionProxyActivity.requestNonBlocking(context, missing);
+                return fail("permission_required", "permission_required",
+                        "Requested Contacts permission to look up SMS recipient. Tap Allow on the popup.");
+            }
         }
         ContactHelper.Match match = looksLikeNumber ? null : ContactHelper.findBestMatch(context, query);
         String number = looksLikeNumber ? query.replaceAll("[^+0-9]", "") : (match != null ? match.number : null);
         if (number == null || number.replaceAll("[^0-9]", "").length() < 7) {
             return fail("contact_not_found", "not_found", "No valid phone number found for '" + query + "'.");
         }
-        String res = SmsSender.send(context, number, msg);
-        return ok(res, Collections.singletonMap("number", number));
+        if (context.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+            String res = SmsSender.send(context, number, msg);
+            return ok(res, Collections.singletonMap("number", number));
+        }
+        // Modern Android compliant SMS intent fallback (opens default SMS app pre-filled without forcing SEND_SMS)
+        Intent smsIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("smsto:" + number))
+                .putExtra("sms_body", msg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PhoneActions.launchIntent(context, smsIntent);
+        return ok("Opened Messages for " + query + " with your text ready to send.", Collections.singletonMap("number", number));
     }
 
     public JSONObject sendWhatsAppMessage(String contactOrNumber, String message) {
@@ -204,8 +212,9 @@ public final class DirectTools {
         if (AqeelAccessibilityService.instance != null) {
             return screenInspector.autoSendWhatsAppMessage(waPkg, msg);
         }
+        ScreenInspector.notifyAccessibilityDisabled(context);
         return fail("accessibility_disabled", "accessibility_disabled",
-                "Opened WhatsApp chat for " + resolvedName + " with message filled; turn ON 'AQEEL AI Phone Control' to tap Send automatically.");
+                "Opened WhatsApp chat for " + resolvedName + " with message filled; turn ON 'AQEEL AI Phone Control' in Accessibility Settings to tap Send automatically.");
     }
 
     public JSONObject searchYouTube(String query) {
@@ -345,7 +354,11 @@ public final class DirectTools {
         String s = section == null ? "settings" : section.toLowerCase(Locale.ROOT).trim();
         String action;
         switch (s) {
-            case "wifi": action = Settings.ACTION_WIFI_SETTINGS; break;
+            case "wifi":
+                action = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                        ? Settings.Panel.ACTION_WIFI
+                        : Settings.ACTION_WIFI_SETTINGS;
+                break;
             case "bluetooth": action = Settings.ACTION_BLUETOOTH_SETTINGS; break;
             case "display": action = Settings.ACTION_DISPLAY_SETTINGS; break;
             case "sound": action = Settings.ACTION_SOUND_SETTINGS; break;
@@ -355,6 +368,9 @@ public final class DirectTools {
         }
         try {
             Intent i = new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (Settings.Panel.ACTION_WIFI.equals(action) && i.resolveActivity(context.getPackageManager()) == null) {
+                i = new Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
             if (Settings.ACTION_APP_NOTIFICATION_SETTINGS.equals(action)) {
                 i.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
             }
@@ -374,7 +390,7 @@ public final class DirectTools {
         String num = raw.replaceAll("[^+0-9]", "");
         if (num.startsWith("+")) return num.substring(1);
         if (num.startsWith("01") && num.length() == 11) return "880" + num.substring(1);
-        if (num.length() == 10 && num.matches("^[6-9].*")) return "91" + num;
+        if (num.length() == 10) return "91" + num;
         return num;
     }
 

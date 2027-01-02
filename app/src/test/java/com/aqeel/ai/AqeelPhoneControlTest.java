@@ -76,4 +76,33 @@ public class AqeelPhoneControlTest {
         assertTrue(gfPrompt.contains("আমি আপনাকে কীভাবে সাহায্য করতে পারি?"));
         assertEquals("হ্যাঁ বলো না!", VoiceStudio.cleanForSpeech("হ্যাঁ বলো না! 💖✨"));
     }
+
+    @Test
+    public void hinglishCommandParserAndPrivacySafePrimeContactsWork() {
+        DirectCommand openYt = DirectCommand.parse("YouTube kholo");
+        assertNotNull(openYt);
+        assertEquals("open_app", openYt.action);
+
+        DirectCommand callAbbu = DirectCommand.parse("Abbu ko call karo");
+        assertNotNull(callAbbu);
+        assertEquals("call", callAbbu.action);
+        assertEquals("Abbu", callAbbu.label);
+
+        DirectCommand waMom = DirectCommand.parse("WhatsApp karo Mom ko hello");
+        assertNotNull(waMom);
+        assertEquals("whatsapp_send", waMom.action);
+        assertEquals("Mom", waMom.label);
+        assertEquals("hello", waMom.message);
+
+        DirectCommand ytSearch = DirectCommand.parse("YouTube par Bangla gaan search karo");
+        assertNotNull(ytSearch);
+        assertEquals("youtube_search", ytSearch.action);
+        assertEquals("Bangla gaan", ytSearch.label);
+
+        assertEquals("up", DirectCommand.parse("volume badhao").label);
+        assertEquals("on", DirectCommand.parse("torch on karo").label);
+        assertEquals("wifi", DirectCommand.parse("WiFi on karo").label);
+        assertTrue(AqeelPreferences.DEFAULT_PRIME_CONTACTS_JSON.contains("+919000000000"));
+        assertTrue(AqeelPreferences.DEFAULT_PRIME_CONTACTS_JSON.contains("+919000000001"));
+    }
 }

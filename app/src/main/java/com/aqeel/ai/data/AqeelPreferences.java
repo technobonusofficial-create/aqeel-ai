@@ -43,7 +43,22 @@ public final class AqeelPreferences {
         return prefs.flag("voice_send");
     }
 
+    public static final String KEY_PRIME_CONTACTS = "prime_contacts_json";
+    public static final String DEFAULT_PRIME_CONTACTS_JSON =
+            "[{\"name\":\"Abbu\",\"number\":\"+919000000000\"},{\"name\":\"Mom\",\"number\":\"+919000000001\"}]";
+
     public boolean isDirectCallEnabled() {
         return prefs.flag("direct_call");
+    }
+
+    public String getPrimeContactsJson() {
+        String raw = prefs.get(KEY_PRIME_CONTACTS, "");
+        return raw.trim().isEmpty() ? DEFAULT_PRIME_CONTACTS_JSON : raw;
+    }
+
+    public void setPrimeContactsJson(String json) {
+        if (json != null && !json.trim().isEmpty()) {
+            prefs.setCommit(KEY_PRIME_CONTACTS, json.trim());
+        }
     }
 }

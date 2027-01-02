@@ -3,14 +3,19 @@ package com.aqeel.ai.tools;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.provider.Settings;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
+import android.widget.Toast;
+import com.aqeel.ai.ControlLane;
+import com.aqeel.ai.PhoneActions;
 import com.aqeel.ai.service.AqeelAccessibilityService;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -83,6 +88,7 @@ public final class ScreenInspector {
     public JSONObject inspect() {
         AqeelAccessibilityService service = AqeelAccessibilityService.instance;
         if (service == null) {
+            notifyAccessibilityDisabled(context);
             return errorJson("accessibility_disabled", "accessibility_disabled",
                     "Turn ON 'AQEEL AI Phone Control' in Android Accessibility Settings.");
         }
@@ -148,6 +154,7 @@ public final class ScreenInspector {
     public JSONObject autoSendWhatsAppMessage(String pkg, String message) {
         AqeelAccessibilityService service = AqeelAccessibilityService.instance;
         if (service == null) {
+            notifyAccessibilityDisabled(context);
             return errorJson("accessibility_disabled", "accessibility_disabled",
                     "Turn ON 'AQEEL AI Phone Control' in Android Accessibility Settings to auto-send WhatsApp messages.");
         }
@@ -821,7 +828,25 @@ public final class ScreenInspector {
         }
     }
 
+    public static void notifyAccessibilityDisabled(Context context) {
+        if (context == null) return;
+        final Context app = context.getApplicationContext();
+        ControlLane.ui.post(() -> Toast.makeText(
+                app,
+                "Turn ON 'AQEEL AI Phone Control' in Accessibility Settings",
+                Toast.LENGTH_LONG
+        ).show());
+        try {
+            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PhoneActions.launchIntent(app, i);
+        } catch (Exception ignored) {}
+    }
+
     private static JSONObject errorJson(String error, String status, String hint) {
+        if ("accessibility_disabled".equals(status)) {
+            // Best-effort notice handled by caller or ControlLane
+        }
         JSONObject o = new JSONObject();
         try {
             o.put("ok", false);
