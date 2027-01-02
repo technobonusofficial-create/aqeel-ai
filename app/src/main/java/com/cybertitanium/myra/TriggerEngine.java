@@ -242,14 +242,26 @@ final class TriggerEngine {
             applyNightSilenceNow(app);
         }
 
-        // Clap to wake: only listen when enabled, permission granted, and neither WakeEngine nor LiveClient holds the mic
+        // Clap to wake: run lightweight microphone foreground service when enabled & mic isn't busy
         MyraService svc = MyraService.instance;
         boolean micBusy = svc != null && (svc.live != null || svc.wake != null || svc.callPaused);
         boolean micGranted = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-        if (prefs.flag(KEY_CLAP) && activityVisible && micGranted && !micBusy) {
-            startClap();
+        if (prefs.flag(KEY_CLAP) && micGranted && !micBusy) {
+            if (activityVisible && ClapWakeService.instance == null) {
+                try {
+                    stopClap();
+                    app.startForegroundService(new Intent(app, ClapWakeService.class).setAction(ClapWakeService.ACTION_START));
+                } catch (Exception ignored) {
+                    startClap();
+                }
+            }
         } else {
             stopClap();
+            if (ClapWakeService.instance != null) {
+                try {
+                    app.startService(new Intent(app, ClapWakeService.class).setAction(ClapWakeService.ACTION_STOP));
+                } catch (Exception ignored) {}
+            }
         }
     }
 

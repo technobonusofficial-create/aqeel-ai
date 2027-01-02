@@ -24,6 +24,7 @@ public final class MyraService extends Service {
     final Set<String> canceledTools=new HashSet<>();
     final Runnable heartbeat=new Runnable(){@Override public void run(){
         if(stopping)return;long now=SystemClock.elapsedRealtime();
+        if(live!=null&&live.ready()&&(live.isAudioActive()||live.turnState()!=LiveClient.VoiceTurnState.LISTENING))lastActivity=now;
         if(live!=null&&live.ready()&&armed&&now-lastActivity>35_000){endConversation();}
         if(armed&&wake!=null&&!locked&&!callPaused&&prefs.p.getBoolean("checkin",true)&&!TriggerEngine.isNightQuietNow(MyraService.this)&&now>=nextCheckIn&&live==null){
             nextCheckIn=now+checkInMillis();startLive("Greet briefly and ask naturally how work is going. Mention pending tasks only if the local list actually contains them. Do not propose any phone action.");
@@ -136,7 +137,7 @@ public final class MyraService extends Service {
                     String greet=PersonalityMode.wakeGreetingInstruction(livePersonalityMode,lang,aName,liveGfName);
                     live.text(greet);
                 }}
-            @Override public void onState(String s){if(current())state=s;}
+            @Override public void onState(String s){if(current()){state=s;lastActivity=SystemClock.elapsedRealtime();}}
             @Override public void onInput(String text,boolean finished){if(current()){
                 long now=SystemClock.elapsedRealtime();
                 if(actionDone&&!text.trim().isEmpty()&&now-lastTranscript>1700&&(!finished||!text.startsWith(input.text())))resetTurn();
@@ -245,7 +246,9 @@ public final class MyraService extends Service {
             String tag=PersonalityMode.MODE_GF.equals(livePersonalityMode)&&!liveGfName.isEmpty()?liveGfName:"Live";
             ChatStore.add(this,false,output.toString().trim(),tag);
         }
-        input.clear();output.setLength(0);typedRequest="";transcriptFinal=false;turnEnding=false;actionDone=false;toolAcknowledged=false;turnEndedAt=0;turnEpoch++;state="Listening";notifyStatus();
+        input.clear();output.setLength(0);typedRequest="";transcriptFinal=false;turnEnding=false;actionDone=false;toolAcknowledged=false;turnEndedAt=0;turnEpoch++;
+        if(live==null||live.turnState()==LiveClient.VoiceTurnState.LISTENING)state="Listening";
+        notifyStatus();
         if(live!=null)live.allowNextReply();
     }
     boolean runUtterance(String spoken){

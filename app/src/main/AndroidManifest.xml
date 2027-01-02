@@ -72,6 +72,7 @@
             </intent-filter>
         </receiver>
         <service android:name=".MyraService" android:exported="false" android:foregroundServiceType="microphone|mediaProjection"/>
+        <service android:name=".ClapWakeService" android:exported="false" android:foregroundServiceType="microphone"/>
         <service android:name=".ShakeTorchService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled offline shake-to-toggle flashlight trigger"/>
         </service>

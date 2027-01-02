@@ -1533,8 +1533,9 @@ public final class MainActivity extends Activity {
         float ttsLvl = VoiceStudio.ttsEnergy();
 
         OrbView.State orbState = OrbView.State.IDLE;
-        if (chatThinking || (live && !ready)) orbState = OrbView.State.THINKING;
-        else if (ttsLvl > 0.05f || (s != null && s.state != null && s.state.toLowerCase(Locale.ROOT).contains("speak"))) orbState = OrbView.State.SPEAKING;
+        LiveClient.VoiceTurnState turnState = ready ? s.live.turnState() : LiveClient.VoiceTurnState.IDLE;
+        if (chatThinking || (live && !ready) || turnState == LiveClient.VoiceTurnState.THINKING) orbState = OrbView.State.THINKING;
+        else if (ttsLvl > 0.05f || turnState == LiveClient.VoiceTurnState.SPEAKING || (s != null && s.state != null && s.state.toLowerCase(Locale.ROOT).contains("speak"))) orbState = OrbView.State.SPEAKING;
         else if (listeningOverlay || ready) orbState = OrbView.State.LISTENING;
 
         if (homeOrb != null) {
@@ -1552,7 +1553,8 @@ public final class MainActivity extends Activity {
         }
 
         if (listeningOverlay && listenTitle != null && listenSub != null) {
-            listenTitle.setText(orbState == OrbView.State.THINKING ? "Connecting..."
+            listenTitle.setText(live && !ready ? "Connecting..."
+                    : orbState == OrbView.State.THINKING ? "Thinking..."
                     : orbState == OrbView.State.SPEAKING ? "Speaking..." : "Listening...");
             String detail;
             if (s != null && !s.caption.trim().isEmpty()) detail = s.caption.trim();
@@ -2087,6 +2089,12 @@ public final class MainActivity extends Activity {
             assistantInvocation = false;
             main.postDelayed(this::startListeningFlow, 350);
         }
+    }
+
+    void triggerClapWakeFromService() {
+        if (!resumed) return;
+        toast("Clap detected · waking AQEEL AI");
+        startListeningFlow();
     }
 
     @Override
