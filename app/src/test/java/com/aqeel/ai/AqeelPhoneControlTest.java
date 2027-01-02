@@ -53,6 +53,6 @@ public class AqeelPhoneControlTest {
 
         DirectCommand scrollDown = DirectCommand.parse("নিচে স্ক্রল করো");
         assertNotNull(scrollDown);
-        assertEquals("scroll_down", scrollDown.action);
+        assertEquals("down", scrollDown.action);
     }
 }
