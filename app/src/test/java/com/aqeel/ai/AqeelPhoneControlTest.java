@@ -42,7 +42,7 @@ public class AqeelPhoneControlTest {
     public void eightCloudVoicesAndDefaultsConfigured() {
         assertEquals(8, AqeelPreferences.ALL_VOICES.length);
         assertEquals("Aoede", AqeelPreferences.ALL_VOICES[0]);
-        assertEquals("AQEEL", ProfileStore.DEFAULT_ASSISTANT_NAME);
+        assertEquals("Akil", ProfileStore.DEFAULT_ASSISTANT_NAME);
     }
 
     @Test
@@ -51,8 +51,8 @@ public class AqeelPhoneControlTest {
         assertNotNull(openYt);
         assertEquals("open_app", openYt.action);
 
-        DirectCommand readScr = DirectCommand.parse("স্ক্রিন পড়ো");
-        assertNotNull(readScr);
-        assertEquals("read_screen", readScr.action);
+        DirectCommand scrollDown = DirectCommand.parse("নিচে স্ক্রল করো");
+        assertNotNull(scrollDown);
+        assertEquals("scroll_down", scrollDown.action);
     }
 }
