@@ -9,7 +9,7 @@ public class AqeelPhoneControlTest {
     @Test
     public void strictPhoneControlRulePresentInTextAndLivePrompts() {
         String textSys = PersonalityMode.buildTextSystemInstruction(
-                PersonalityMode.MODE_ASSISTANT, "AQEEL", "Akil", "SANJIDA", "bn", "");
+                PersonalityMode.MODE_PRO, "AQEEL", "Akil", "SANJIDA", "bn", "");
         String liveSys = PersonalityMode.buildLiveSystemInstruction(
                 PersonalityMode.MODE_GF, "AQEEL", "Akil", "SANJIDA", "bn", "", "");
         assertTrue(textSys.contains("[STRICT PHONE CONTROL & AUTOMATION RULE]"));
