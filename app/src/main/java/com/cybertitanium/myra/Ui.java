@@ -1959,7 +1959,76 @@ final class Ui {
                                 x + (float) Math.cos(a) * s * 0.52f, y + (float) Math.sin(a) * s * 0.52f, p);
                     }
                     break;
+                case "flip": {
+                    c.drawArc(new RectF(x - s * 0.36f, y - s * 0.34f, x + s * 0.36f, y + s * 0.34f), -160, 130, false, p);
+                    c.drawArc(new RectF(x - s * 0.36f, y - s * 0.34f, x + s * 0.36f, y + s * 0.34f), 20, 130, false, p);
+                    c.drawLine(x + s * 0.28f, y - s * 0.30f, x + s * 0.38f, y - s * 0.10f, p);
+                    c.drawLine(x + s * 0.38f, y - s * 0.10f, x + s * 0.16f, y - s * 0.14f, p);
+                    c.drawLine(x - s * 0.28f, y + s * 0.30f, x - s * 0.38f, y + s * 0.10f, p);
+                    c.drawLine(x - s * 0.38f, y + s * 0.10f, x - s * 0.16f, y + s * 0.14f, p);
+                    break;
+                }
             }
+        }
+    }
+
+    /** Crisp rounded 2dp corner scanner reticle overlay for Neural Lens viewfinder. */
+    static final class LensReticleOverlay extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final ThemeTokens theme;
+
+        LensReticleOverlay(Context c, ThemeTokens theme) {
+            super(c);
+            this.theme = theme;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            float d = getResources().getDisplayMetrics().density;
+            float pad = 16f * d;
+            float leg = 18f * d;
+            float r = 10f * d;
+            paint.setStrokeWidth(2.1f * d);
+            paint.setColor(0xD8FFFFFF);
+            paint.setShadowLayer(4f * d, 0f, 1f * d, ThemeTokens.withAlpha(theme.primaryAccent, 0x80));
+
+            // Top-left
+            Path tl = new Path();
+            tl.moveTo(pad, pad + leg);
+            tl.lineTo(pad, pad + r);
+            tl.quadTo(pad, pad, pad + r, pad);
+            tl.lineTo(pad + leg, pad);
+            canvas.drawPath(tl, paint);
+
+            // Top-right
+            Path tr = new Path();
+            tr.moveTo(w - pad - leg, pad);
+            tr.lineTo(w - pad - r, pad);
+            tr.quadTo(w - pad, pad, w - pad, pad + r);
+            tr.lineTo(w - pad, pad + leg);
+            canvas.drawPath(tr, paint);
+
+            // Bottom-left
+            Path bl = new Path();
+            bl.moveTo(pad, h - pad - leg);
+            bl.lineTo(pad, h - pad - r);
+            bl.quadTo(pad, h - pad, pad + r, h - pad);
+            bl.lineTo(pad + leg, h - pad);
+            canvas.drawPath(bl, paint);
+
+            // Bottom-right
+            Path br = new Path();
+            br.moveTo(w - pad - leg, h - pad);
+            br.lineTo(w - pad - r, h - pad);
+            br.quadTo(w - pad, h - pad, w - pad, h - pad - r);
+            br.lineTo(w - pad, h - pad - leg);
+            canvas.drawPath(br, paint);
         }
     }
 }

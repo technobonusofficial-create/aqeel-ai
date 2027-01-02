@@ -17,7 +17,7 @@ public final class MyraService extends Service {
     final Handler main=new Handler(Looper.getMainLooper());
     Prefs prefs; volatile LiveClient live; WakeEngine wake; ScreenShare screen; android.speech.SpeechRecognizer fallbackRecognizer;
     boolean armed,stopping,foreground,locked,actionDone,callPaused; volatile boolean sharing,stopCameraRequested;
-    String state="Ready",caption="",userCaption="",lastStatus="",lastRoute="No voice command yet",queuedText,typedRequest="",livePersonalityMode="";
+    String state="Ready",caption="",userCaption="",lastStatus="",lastRoute="No voice command yet",queuedText,typedRequest="",livePersonalityMode="",liveGfName="";
     long conversationId,lastActivity,nextCheckIn,lastTranscript; int wakeGeneration,wakeRetries,cloudReconnectRetries;
     final TranscriptBuffer input=new TranscriptBuffer(); final StringBuilder output=new StringBuilder();
     boolean transcriptFinal,turnEnding,toolAcknowledged; long turnEpoch,turnEndedAt;
@@ -133,7 +133,7 @@ public final class MyraService extends Service {
                 else if(wakeAudio==null||wakeAudio.length==0){
                     String lang=prefs.get("language","en");
                     String aName=ProfileStore.assistantName(MyraService.this);
-                    String greet=PersonalityMode.wakeGreetingInstruction(livePersonalityMode,lang,aName);
+                    String greet=PersonalityMode.wakeGreetingInstruction(livePersonalityMode,lang,aName,liveGfName);
                     live.text(greet);
                 }}
             @Override public void onState(String s){if(current())state=s;}
@@ -179,9 +179,11 @@ public final class MyraService extends Service {
         String assistantName=ProfileStore.assistantName(this);
         String userProfile=ProfileStore.rawDisplayName(this);
         String pMode=PersonalityMode.activeId(prefs);
+        String gf=PersonalityMode.gfName(prefs);
         livePersonalityMode=pMode;
+        liveGfName=gf;
         String instruction=PersonalityMode.buildLiveSystemInstruction(
-                pMode,assistantName,userProfile,preferred,prefs.get("memory",""),Tasks.list(this));
+                pMode,assistantName,userProfile,gf,preferred,prefs.get("memory",""),Tasks.list(this));
         live.connect(key,prefs.get("model","gemini-live-1"),prefs.get("voice","Aoede"),preferred,instruction,prefs.flag("proactive"),prefs.flag("online_search"),wakeAudio);
         main.postDelayed(()->{if(token==conversationId&&live!=null)endConversation();},15*60*1000);
     }
@@ -239,7 +241,10 @@ public final class MyraService extends Service {
     }
     void resetTurn(){
         if(!input.empty()&&typedRequest.isEmpty())ChatStore.add(this,true,input.text(),"Voice");
-        if(output.length()>0)ChatStore.add(this,false,output.toString().trim(),"Live");
+        if(output.length()>0){
+            String tag=PersonalityMode.MODE_GF.equals(livePersonalityMode)&&!liveGfName.isEmpty()?liveGfName:"Live";
+            ChatStore.add(this,false,output.toString().trim(),tag);
+        }
         input.clear();output.setLength(0);typedRequest="";transcriptFinal=false;turnEnding=false;actionDone=false;toolAcknowledged=false;turnEndedAt=0;turnEpoch++;state="Listening";notifyStatus();
         if(live!=null)live.allowNextReply();
     }
@@ -307,7 +312,7 @@ public final class MyraService extends Service {
             // No synthetic Gemini turn for a successful local command, and no duplicate tool dispatch.
             if(input.empty()&&live!=null)live.allowNextReply();
             notifyStatus();
-        }else if(live!=null&&!PersonalityMode.activeId(prefs).equals(livePersonalityMode)){
+        }else if(live!=null&&(!PersonalityMode.activeId(prefs).equals(livePersonalityMode)||!PersonalityMode.gfName(prefs).equals(liveGfName))){
             endLive();startLive(text);
         }else if(live!=null&&live.ready()){resetTurn();typedRequest=text;userCaption=text;lastActivity=SystemClock.elapsedRealtime();live.text(text);}
         else if(live==null)startLive(text);else{queuedText=text;state="Connecting";notifyStatus();}

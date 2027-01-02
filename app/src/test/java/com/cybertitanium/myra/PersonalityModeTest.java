@@ -71,19 +71,56 @@ public class PersonalityModeTest {
 
     @Test public void liveClockContextAndBanglaTimeFormattingAreAccurateAtNight() {
         java.util.TimeZone ist = java.util.TimeZone.getTimeZone("Asia/Kolkata");
-        java.util.Calendar cal = java.util.Calendar.getInstance(ist);
-        cal.set(2027, java.util.Calendar.JANUARY, 1, 23, 35, 0);
+        java.util.Calendar calNight = java.util.Calendar.getInstance(ist);
+        calNight.set(2027, java.util.Calendar.JANUARY, 1, 23, 35, 0);
 
-        String ctx = PersonalityMode.liveDeviceClockContext(cal, ist);
-        assertTrue(ctx.contains("LIVE DEVICE CONTEXT"));
-        assertTrue(ctx.contains("23:35"));
-        assertTrue(ctx.contains("Asia/Kolkata"));
-        assertTrue(ctx.contains("get_current_time"));
+        String ctxNight = PersonalityMode.liveDeviceClockContext(calNight, ist);
+        assertTrue(ctxNight.contains("STRICT LIVE CLOCK & DAY-PERIOD"));
+        assertTrue(ctxNight.contains("23:35"));
+        assertTrue(ctxNight.contains("NIGHT (PM/AM)"));
+        assertTrue(ctxNight.contains("Asia/Kolkata"));
+        assertEquals("এখন রাত ১১টা বেজে ৩৫ মিনিট।", PersonalityMode.formatBanglaTime(calNight));
 
-        assertEquals("এখন রাত ১১টা বেজে ৩৫ মিনিট।", PersonalityMode.formatBanglaTime(cal));
-        assertTrue(PersonalityMode.buildTextSystemInstruction("gf", "Akil", "Akil", "bn", "").contains("LIVE DEVICE CONTEXT"));
-        assertTrue(PersonalityMode.buildLiveSystemInstruction("gf", "Akil", "Akil", "bn", "", "").contains("LIVE DEVICE CONTEXT"));
+        java.util.Calendar calMorning = java.util.Calendar.getInstance(ist);
+        calMorning.set(2027, java.util.Calendar.JANUARY, 2, 9, 5, 0);
+        String ctxMorning = PersonalityMode.liveDeviceClockContext(calMorning, ist);
+        assertTrue(ctxMorning.contains("09:05"));
+        assertTrue(ctxMorning.contains("MORNING (AM)"));
+        assertTrue(ctxMorning.contains("সকাল"));
+        assertEquals("এখন সকাল ৯টা বেজে ৫ মিনিট।", PersonalityMode.formatBanglaTime(calMorning));
+
+        assertEquals("দুপুর", PersonalityMode.dayPeriods(13)[1]);
+        assertEquals("বিকেল", PersonalityMode.dayPeriods(16)[1]);
+        assertEquals("সন্ধ্যা", PersonalityMode.dayPeriods(19)[1]);
+
+        assertTrue(PersonalityMode.buildTextSystemInstruction("gf", "Akil", "Akil", "SANJIDA", "bn", "").contains("STRICT LIVE CLOCK & DAY-PERIOD"));
+        assertTrue(PersonalityMode.buildLiveSystemInstruction("gf", "Akil", "Akil", "SANJIDA", "bn", "", "").contains("STRICT LIVE CLOCK & DAY-PERIOD"));
         assertNotNull(PersonalityMode.offlineTimeFallbackReply("এখন কটা বাজে?"));
         assertNull(PersonalityMode.offlineTimeFallbackReply("তুমি কেমন আছো?"));
+    }
+
+    @Test public void customGfNameOverridesSanjidaAcrossPromptAndIdentityResponder() {
+        assertEquals("SANJIDA", PersonalityMode.DEFAULT_GF_NAME);
+        assertEquals("SANJIDA", PersonalityMode.sanitizeGfName("   "));
+        assertEquals("Ayesha", PersonalityMode.sanitizeGfName("  Ayesha  "));
+        assertEquals(20, PersonalityMode.sanitizeGfName("ABCDEFGHIJKLMNOPQRSTUVWXYZ").length());
+
+        String sys = PersonalityMode.buildTextSystemInstruction("gf", "Akil", "Akil", "Ayesha", "bn", "");
+        assertTrue(sys.contains("Your name is \"Ayesha\""));
+        assertTrue(sys.contains("NEVER call yourself \"SANJIDA\""));
+
+        String bnName = IdentityResponder.matchWithProfilesAndMode("তোমার নাম কি?", "Akil", "Akil", "gf", "Ayesha");
+        assertNotNull(bnName);
+        assertTrue(bnName.contains("Ayesha"));
+        assertFalse(bnName.contains("SANJIDA"));
+
+        String enName = IdentityResponder.matchWithProfilesAndMode("What is your name?", "Akil", "Akil", "gf", "Ayesha");
+        assertNotNull(enName);
+        assertTrue(enName.contains("Ayesha"));
+        assertFalse(enName.contains("SANJIDA"));
+
+        String creator = IdentityResponder.matchWithProfilesAndMode("তোমাকে কে বানিয়েছে?", "Akil", "Akil", "gf", "Ayesha");
+        assertNotNull(creator);
+        assertTrue(creator.contains("Mohammad Akil Akhtar") || creator.contains("মোহাম্মদ আকিল আখতার"));
     }
 }

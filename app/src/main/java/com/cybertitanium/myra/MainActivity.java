@@ -55,8 +55,10 @@ public final class MainActivity extends Activity {
     OrbView homeOrb, listenOrb;
     TextView homeGreeting, homeSubtitle, homeStatusPill;
     TextView cardVoiceSub, cardLensSub, cardTriggersSub, cardChatSub;
-    ImageView homeCameraPreview, listenCameraPreview;
-    LinearLayout homeCameraCard;
+    TextureView homeCameraPreview, listenCameraPreview;
+    FrameLayout homeCameraCard, listenCameraCard;
+    TextView homeLensStatus, listenLensStatus;
+    Ui.Icon homeLensTorchIcon, listenLensTorchIcon;
 
     // Listening widgets
     TextView listenTitle, listenSub, listenMuteBtn, listenStopBtn;
@@ -128,6 +130,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onProfileChanged() {
                 updateGreeting();
+                syncHeaderSubtitle();
             }
             @Override public void onTriggersChanged() {
                 triggers.sync(resumed);
@@ -357,6 +360,7 @@ public final class MainActivity extends Activity {
         headerSubtitleTv = ui.text(headerSubtitleText(), 10.5f, t.textSecondary);
         headerSubtitleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         headerSubtitleTv.setMaxLines(1);
+        headerSubtitleTv.setVisibility(headerSubtitleText().isEmpty() ? View.GONE : View.VISIBLE);
         titleStack.addView(headerSubtitleTv);
         dock.addView(titleStack, new LinearLayout.LayoutParams(0, -2, 1f));
 
@@ -412,11 +416,16 @@ public final class MainActivity extends Activity {
     }
 
     private String headerSubtitleText() {
-        String mode = PersonalityMode.activeId(prefs);
-        if (PersonalityMode.MODE_GF.equals(mode)) return "SANJIDA";
-        if (PersonalityMode.MODE_FRIENDLY.equals(mode)) return "Bestie";
-        if (PersonalityMode.MODE_PRO.equals(mode)) return "Pro";
-        return "Liquid Glass";
+        String nick = prefs.get("profile_nickname", "").trim();
+        String prof = !nick.isEmpty() ? nick : ProfileStore.rawDisplayName(this);
+        return prof == null ? "" : prof.trim();
+    }
+
+    private void syncHeaderSubtitle() {
+        if (headerSubtitleTv == null) return;
+        String sub = headerSubtitleText();
+        headerSubtitleTv.setText(sub);
+        headerSubtitleTv.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private LinearLayout buildHomeView() {
@@ -463,16 +472,13 @@ public final class MainActivity extends Activity {
         homeStatusPill.setOnClickListener(v -> controlSetup());
         container.addView(homeStatusPill, new LinearLayout.LayoutParams(-2, -2));
 
-        homeCameraCard = ui.vertical();
-        homeCameraCard.setPadding(dp(8), dp(8), dp(8), dp(8));
-        homeCameraCard.setBackground(ui.glassCard(18));
-        Ui.clearShadow(homeCameraCard);
+        homeCameraPreview = new TextureView(this);
+        homeLensStatus = ui.text("Back Camera · Live", 10.5f, 0xFFFFFFFF);
+        homeLensTorchIcon = new Ui.Icon(this, "bolt", 0xFFFFFFFF);
+        homeCameraCard = buildNeuralLensFrame(homeCameraPreview, homeLensStatus, homeLensTorchIcon);
         homeCameraCard.setVisibility(View.GONE);
-        homeCameraPreview = new ImageView(this);
-        homeCameraPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        homeCameraCard.addView(homeCameraPreview, new LinearLayout.LayoutParams(dp(140), dp(84)));
-        LinearLayout.LayoutParams camLp = new LinearLayout.LayoutParams(-2, -2);
-        camLp.topMargin = dp(6);
+        LinearLayout.LayoutParams camLp = new LinearLayout.LayoutParams(dp(230), dp(144));
+        camLp.topMargin = dp(8);
         container.addView(homeCameraCard, camLp);
 
         View midSpacer = new View(this);
@@ -1169,17 +1175,21 @@ public final class MainActivity extends Activity {
 
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int bigSize = Math.max(dp(210), Math.min(dp(240), Math.min(Math.round(screenW * 0.64f), Math.round(screenH * 0.36f))));
+        int bigSize = Math.max(dp(176), Math.min(dp(224), Math.min(Math.round(screenW * 0.56f), Math.round(screenH * 0.30f))));
         listenOrb = new OrbView(this);
         applyOrbPreferences(listenOrb);
         middleHost.addView(listenOrb, new LinearLayout.LayoutParams(bigSize, bigSize));
 
-        listenCameraPreview = new ImageView(this);
-        listenCameraPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        listenCameraPreview.setVisibility(View.GONE);
-        LinearLayout.LayoutParams camLp = new LinearLayout.LayoutParams(dp(140), dp(86));
-        camLp.topMargin = dp(8);
-        middleHost.addView(listenCameraPreview, camLp);
+        listenCameraPreview = new TextureView(this);
+        listenLensStatus = ui.text("Back Camera · Live", 10.5f, 0xFFFFFFFF);
+        listenLensTorchIcon = new Ui.Icon(this, "bolt", 0xFFFFFFFF);
+        listenCameraCard = buildNeuralLensFrame(listenCameraPreview, listenLensStatus, listenLensTorchIcon);
+        listenCameraCard.setVisibility(View.GONE);
+        LinearLayout.LayoutParams camLp = new LinearLayout.LayoutParams(-1, Math.min(dp(188), Math.round(screenH * 0.23f)));
+        camLp.leftMargin = dp(12);
+        camLp.rightMargin = dp(12);
+        camLp.topMargin = dp(10);
+        middleHost.addView(listenCameraCard, camLp);
 
         page.addView(middleHost, new LinearLayout.LayoutParams(-1, 0, 1f));
 
@@ -1337,7 +1347,8 @@ public final class MainActivity extends Activity {
         if (composerInput != null) {
             composerInput.setHint("Message AQEEL AI...");
         }
-        if (headerSubtitleTv != null) headerSubtitleTv.setText(headerSubtitleText());
+        syncHeaderSubtitle();
+        if (camera != null) camera.attachTextureView(homeCameraPreview);
         if (tab == TAB_CHAT) renderChatMessages();
         if (tab == TAB_TRIGGERS) {
             syncTriggerSwitches();
@@ -1362,6 +1373,7 @@ public final class MainActivity extends Activity {
         }
         listeningView.setVisibility(View.VISIBLE);
         Ui.springEnter(listeningView, prefs.flag("motion_enabled"));
+        if (camera != null) camera.attachTextureView(listenCameraPreview);
         updateNavHighlights(true);
     }
 
@@ -1418,7 +1430,8 @@ public final class MainActivity extends Activity {
         String identityReply = IdentityResponder.match(this, text);
         if (identityReply != null) {
             String badge = (PersonalityMode.MODE_GF.equals(PersonalityMode.activeId(prefs))
-                    && !IdentityResponder.isDeveloperQuestion(text)) ? "SANJIDA" : "Akil AI";
+                    && !IdentityResponder.isDeveloperQuestion(text))
+                    ? PersonalityMode.gfName(prefs) : "Akil AI";
             ChatStore.add(this, false, identityReply, badge);
             renderChatMessages();
             String spokenOut = IdentityResponder.speechReply(this, text);
@@ -1456,7 +1469,8 @@ public final class MainActivity extends Activity {
         GeminiTextClient.ask(this, text, new GeminiTextClient.Callback() {
             @Override public void onReply(String reply) {
                 chatThinking = false;
-                String senderLabel = PersonalityMode.MODE_GF.equals(PersonalityMode.activeId(prefs)) ? "SANJIDA" : "AQEEL";
+                String senderLabel = PersonalityMode.MODE_GF.equals(PersonalityMode.activeId(prefs))
+                        ? PersonalityMode.gfName(prefs) : "AQEEL";
                 ChatStore.add(MainActivity.this, false, reply, senderLabel);
                 renderChatMessages();
                 if (prefs.flag("sound_enabled") && !TriggerEngine.isNightQuietNow(MainActivity.this)) {
@@ -1510,10 +1524,7 @@ public final class MainActivity extends Activity {
 
     private void refresh() {
         MyraService s = MyraService.instance;
-        String subTxt = headerSubtitleText();
-        if (headerSubtitleTv != null && !subTxt.equals(headerSubtitleTv.getText().toString())) {
-            headerSubtitleTv.setText(subTxt);
-        }
+        syncHeaderSubtitle();
         boolean live = s != null && s.live != null;
         boolean ready = live && s.live.ready();
         boolean wake = s != null && s.armed;
@@ -1596,8 +1607,117 @@ public final class MainActivity extends Activity {
                 }, null);
     }
 
+    private FrameLayout buildNeuralLensFrame(TextureView tv, TextView statusTv, Ui.Icon torchIcon) {
+        ThemeTokens t = ui.theme;
+        FrameLayout card = new FrameLayout(this);
+        final int rad = dp(26);
+        GradientDrawable frameBg = new GradientDrawable();
+        frameBg.setColor(0xFF101828);
+        frameBg.setCornerRadius(rad);
+        card.setBackground(frameBg);
+        card.setClipChildren(true);
+        card.setClipToPadding(true);
+        card.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
+            }
+        });
+        card.setClipToOutline(true);
+
+        card.addView(tv, new FrameLayout.LayoutParams(-1, -1));
+        card.addView(new Ui.LensReticleOverlay(this, t), new FrameLayout.LayoutParams(-1, -1));
+
+        // 1.5dp specular liquid-glass border overlay
+        View rimOverlay = new View(this);
+        GradientDrawable rim = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xD9FFFFFF, ThemeTokens.withAlpha(t.primaryAccent, 0x8C), 0xBFFFFFFF});
+        rim.setColor(Color.TRANSPARENT);
+        rim.setCornerRadius(rad);
+        rim.setStroke(Math.max(2, dp(1.5f)), 0xD8FFFFFF);
+        rimOverlay.setBackground(rim);
+        card.addView(rimOverlay, new FrameLayout.LayoutParams(-1, -1));
+
+        // Top-left "LIVE LENS" frosted badge
+        LinearLayout livePill = ui.row();
+        livePill.setPadding(dp(10), dp(5), dp(10), dp(5));
+        livePill.setBackground(ui.shape(0x8A0F172A, 999, 0x4DFFFFFF));
+        View greenDot = new View(this);
+        greenDot.setBackground(ui.shape(0xFF22C55E, 99, 0));
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(7), dp(7));
+        dotLp.rightMargin = dp(6);
+        livePill.addView(greenDot, dotLp);
+        TextView liveTxt = ui.text("LIVE LENS", 10f, 0xFFFFFFFF);
+        liveTxt.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        liveTxt.setLetterSpacing(0.06f);
+        livePill.addView(liveTxt);
+        FrameLayout.LayoutParams lpLive = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        lpLive.leftMargin = dp(12);
+        lpLive.topMargin = dp(12);
+        card.addView(livePill, lpLive);
+
+        // Top-right Flip, Torch & Close circular glass controls
+        LinearLayout ctrlRow = ui.row();
+        ctrlRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        FrameLayout flipBtn = new FrameLayout(this);
+        flipBtn.setBackground(ui.shape(0x8A0F172A, 999, 0x4DFFFFFF));
+        flipBtn.setClickable(true);
+        flipBtn.setFocusable(true);
+        flipBtn.setContentDescription("Flip Camera");
+        flipBtn.addView(new Ui.Icon(this, "flip", 0xFFFFFFFF), new FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER));
+        flipBtn.setOnClickListener(v -> {
+            if (camera != null) camera.flipCamera();
+        });
+        ctrlRow.addView(flipBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
+        View g1 = new View(this);
+        ctrlRow.addView(g1, new LinearLayout.LayoutParams(dp(6), 1));
+
+        FrameLayout torchBtn = new FrameLayout(this);
+        torchBtn.setBackground(ui.shape(0x8A0F172A, 999, 0x4DFFFFFF));
+        torchBtn.setClickable(true);
+        torchBtn.setFocusable(true);
+        torchBtn.setContentDescription("Toggle Flashlight");
+        torchBtn.addView(torchIcon, new FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER));
+        torchBtn.setOnClickListener(v -> {
+            if (camera != null) camera.toggleTorch();
+        });
+        ctrlRow.addView(torchBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
+        View g2 = new View(this);
+        ctrlRow.addView(g2, new LinearLayout.LayoutParams(dp(6), 1));
+
+        FrameLayout closeBtn = new FrameLayout(this);
+        closeBtn.setBackground(ui.shape(0x8A0F172A, 999, 0x4DFFFFFF));
+        closeBtn.setClickable(true);
+        closeBtn.setFocusable(true);
+        closeBtn.setContentDescription("Close Neural Lens");
+        closeBtn.addView(new Ui.Icon(this, "close", 0xFFFFFFFF), new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER));
+        closeBtn.setOnClickListener(v -> stopCamera());
+        ctrlRow.addView(closeBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
+        FrameLayout.LayoutParams lpCtrl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        lpCtrl.rightMargin = dp(12);
+        lpCtrl.topMargin = dp(12);
+        card.addView(ctrlRow, lpCtrl);
+
+        // Bottom-center scan status pill
+        statusTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        statusTv.setPadding(dp(12), dp(5), dp(12), dp(5));
+        statusTv.setBackground(ui.shape(0x8A0F172A, 999, 0x4DFFFFFF));
+        FrameLayout.LayoutParams lpStat = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lpStat.bottomMargin = dp(10);
+        card.addView(statusTv, lpStat);
+
+        return card;
+    }
+
     private void startCamera() {
         if (!resumed || camera != null) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, CAM);
+            return;
+        }
         MyraService s = MyraService.instance;
         if (s == null || s.live == null || !s.live.ready()) {
             if (!prefs.secret("gemini").isEmpty()) startListeningFlow();
@@ -1605,20 +1725,24 @@ public final class MainActivity extends Activity {
         }
         if (s != null) s.stopCameraRequested = false;
         if (homeCameraCard != null) homeCameraCard.setVisibility(View.VISIBLE);
-        if (listenCameraPreview != null) listenCameraPreview.setVisibility(View.VISIBLE);
-        camera = new CameraVision(this, new CameraVision.Listener() {
+        if (listenCameraCard != null) listenCameraCard.setVisibility(View.VISIBLE);
+        TextureView activeTv = listeningOverlay ? listenCameraPreview : homeCameraPreview;
+        camera = new CameraVision(this, activeTv, new CameraVision.Listener() {
             @Override public void frame(byte[] bytes) {
                 MyraService sv = MyraService.instance;
                 if (camera != null && sv != null && resumed) {
                     sv.frame(bytes);
-                    Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                    main.post(() -> {
-                        if (camera != null) {
-                            if (homeCameraPreview != null) homeCameraPreview.setImageBitmap(b);
-                            if (listenCameraPreview != null) listenCameraPreview.setImageBitmap(b);
-                        }
-                    });
                 }
+            }
+            @Override public void onCameraStateChanged(boolean frontFacing, boolean torchOn) {
+                main.post(() -> {
+                    String label = (frontFacing ? "Front Camera · Live" : "Back Camera · Live") + (torchOn ? " · Torch" : "");
+                    if (homeLensStatus != null) homeLensStatus.setText(label);
+                    if (listenLensStatus != null) listenLensStatus.setText(label);
+                    int tc = torchOn ? 0xFFFACC15 : 0xFFFFFFFF;
+                    if (homeLensTorchIcon != null) homeLensTorchIcon.setTint(tc);
+                    if (listenLensTorchIcon != null) listenLensTorchIcon.setTint(tc);
+                });
             }
             @Override public void error() { main.post(() -> { stopCamera(); toast("Camera could not start."); }); }
         });
@@ -1628,12 +1752,8 @@ public final class MainActivity extends Activity {
         CameraVision c = camera;
         camera = null;
         if (c != null) c.close();
-        if (homeCameraPreview != null) homeCameraPreview.setImageDrawable(null);
         if (homeCameraCard != null) homeCameraCard.setVisibility(View.GONE);
-        if (listenCameraPreview != null) {
-            listenCameraPreview.setImageDrawable(null);
-            listenCameraPreview.setVisibility(View.GONE);
-        }
+        if (listenCameraCard != null) listenCameraCard.setVisibility(View.GONE);
     }
 
     private void toggleScreenShare() {
@@ -1910,6 +2030,22 @@ public final class MainActivity extends Activity {
             return;
         }
         if (!granted) {
+            if (req == CAM) {
+                ui.showGlassConfirm(
+                        "Grant Camera Permission",
+                        "Neural Lens requires camera access to display the live rounded viewfinder.",
+                        "Grant Camera Permission", "Cancel",
+                        () -> {
+                            try {
+                                Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.fromParts("package", getPackageName(), null));
+                                startActivity(i);
+                            } catch (Exception e) {
+                                toast("Enable Camera permission in App Settings.");
+                            }
+                        }, null);
+                return;
+            }
             toast("Permission is needed for this feature.");
             return;
         }
@@ -1942,6 +2078,7 @@ public final class MainActivity extends Activity {
         installBundledWake();
         triggers.sync(true);
         syncTriggerSwitches();
+        syncHeaderSubtitle();
         updateTriggerSummary();
         if (settingsPanels != null && currentTab == TAB_SETTINGS) settingsPanels.render();
         main.removeCallbacks(tick);

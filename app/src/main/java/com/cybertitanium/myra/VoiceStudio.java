@@ -199,7 +199,7 @@ final class VoiceStudio {
         holder[0] = client;
         activeCloudClient = client;
         client.speakOnly();
-        String inst = PersonalityMode.buildPromptBlock(mode, ProfileStore.rawDisplayName(appCtx))
+        String inst = PersonalityMode.buildPromptBlock(mode, ProfileStore.rawDisplayName(appCtx), PersonalityMode.gfName(p))
                 + " You are outputting cloud voice audio only; speak the user's requested lines verbatim cleanly with zero emojis.";
         client.connect(key, model, voice, lang, inst, false, false, null);
 

@@ -148,21 +148,25 @@ final class IdentityResponder {
     }
 
     static String match(String raw) {
-        return match(null, raw, false, "", ProfileStore.DEFAULT_ASSISTANT_NAME, PersonalityMode.MODE_PRO);
+        return match(null, raw, false, "", ProfileStore.DEFAULT_ASSISTANT_NAME, PersonalityMode.MODE_PRO, PersonalityMode.DEFAULT_GF_NAME);
     }
 
     static String match(Context c, String raw) {
+        Prefs p = c == null ? null : new Prefs(c);
         String prof = c == null ? "" : ProfileStore.rawDisplayName(c);
         String asst = c == null ? ProfileStore.DEFAULT_ASSISTANT_NAME : ProfileStore.assistantName(c);
-        String mode = c == null ? PersonalityMode.MODE_PRO : PersonalityMode.activeId(new Prefs(c));
-        return match(c, raw, false, prof, asst, mode);
+        String mode = p == null ? PersonalityMode.MODE_PRO : PersonalityMode.activeId(p);
+        String gf = p == null ? PersonalityMode.DEFAULT_GF_NAME : PersonalityMode.gfName(p);
+        return match(c, raw, false, prof, asst, mode, gf);
     }
 
     static String speechReply(Context c, String raw) {
+        Prefs p = c == null ? null : new Prefs(c);
         String prof = c == null ? "" : ProfileStore.rawDisplayName(c);
         String asst = c == null ? ProfileStore.DEFAULT_ASSISTANT_NAME : ProfileStore.assistantName(c);
-        String mode = c == null ? PersonalityMode.MODE_PRO : PersonalityMode.activeId(new Prefs(c));
-        return match(c, raw, true, prof, asst, mode);
+        String mode = p == null ? PersonalityMode.MODE_PRO : PersonalityMode.activeId(p);
+        String gf = p == null ? PersonalityMode.DEFAULT_GF_NAME : PersonalityMode.gfName(p);
+        return match(c, raw, true, prof, asst, mode, gf);
     }
 
     /** Pure JVM overload for deterministic unit tests without Android Context. */
@@ -171,18 +175,24 @@ final class IdentityResponder {
                 profileName == null ? "" : profileName.trim(),
                 (assistantName == null || assistantName.trim().isEmpty())
                         ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName.trim(),
-                PersonalityMode.MODE_PRO);
+                PersonalityMode.MODE_PRO,
+                PersonalityMode.DEFAULT_GF_NAME);
     }
 
     static String matchWithProfilesAndMode(String raw, String profileName, String assistantName, String modeId) {
+        return matchWithProfilesAndMode(raw, profileName, assistantName, modeId, PersonalityMode.DEFAULT_GF_NAME);
+    }
+
+    static String matchWithProfilesAndMode(String raw, String profileName, String assistantName, String modeId, String customGfName) {
         return match(null, raw, false,
                 profileName == null ? "" : profileName.trim(),
                 (assistantName == null || assistantName.trim().isEmpty())
                         ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName.trim(),
-                PersonalityMode.resolveId(modeId));
+                PersonalityMode.resolveId(modeId),
+                PersonalityMode.sanitizeGfName(customGfName));
     }
 
-    private static String match(Context c, String raw, boolean forSpeech, String profileName, String assistantName, String modeId) {
+    private static String match(Context c, String raw, boolean forSpeech, String profileName, String assistantName, String modeId, String customGfName) {
         if (raw == null) return null;
         String s = raw.trim();
         if (s.isEmpty()) return null;
@@ -191,7 +201,7 @@ final class IdentityResponder {
             return answerUserName(s, profileName);
         }
         if (isAssistantNameQuestion(s)) {
-            return answerAssistantName(s, assistantName, modeId);
+            return answerAssistantName(s, assistantName, modeId, customGfName);
         }
         if (!isDeveloperQuestion(s)) return null;
 
@@ -243,19 +253,20 @@ final class IdentityResponder {
                 : "Your profile name isn't set yet. What should I call you, or you can save it in Settings → Profile?";
     }
 
-    private static String answerAssistantName(String s, String assistantName, String modeId) {
+    private static String answerAssistantName(String s, String assistantName, String modeId, String customGfName) {
         if (PersonalityMode.MODE_GF.equals(modeId)) {
+            String gf = PersonalityMode.sanitizeGfName(customGfName);
             if (ASSIST_NAME_BN.matcher(s).find() || ASSIST_NAME_BN_LATIN.matcher(s).find()
                     || s.matches("(?s).*[\\u0980-\\u09FF].*")) {
-                return "আমি সাঞ্জিদা (SANJIDA)! তোমার কথাই তো ভাবছিলাম, বলো না কী হয়েছে? ❤️";
+                return "আমার নাম " + gf + "! তুমি ভুলে গেলে নাকি? ❤️";
             }
             if (ASSIST_NAME_HI.matcher(s).find() || s.matches("(?s).*[\\u0900-\\u097F].*")) {
-                return "मैं संजीदा (SANJIDA) हूँ! बस तुम्हारा ही इंतज़ार कर रही थी, बोलो ना क्या बात है? ❤️";
+                return "मेरा नाम " + gf + " है! भूल गए क्या? ❤️";
             }
             if (ASSIST_NAME_HINGLISH.matcher(s).find()) {
-                return "Main SANJIDA hoon! Bas tumhara hi intezaar kar rahi thi, bolo na kya chahiye? ❤️";
+                return "Mera naam " + gf + " hai! Bhool gaye kya? ❤️";
             }
-            return "I'm SANJIDA! Always right here for you — tell me what's on your mind? ❤️";
+            return "My name is " + gf + "! Right here for you ❤️";
         }
         String name = (assistantName == null || assistantName.isEmpty())
                 ? ProfileStore.DEFAULT_ASSISTANT_NAME : assistantName;

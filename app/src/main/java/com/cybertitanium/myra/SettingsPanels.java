@@ -2136,6 +2136,7 @@ final class SettingsPanels {
     private void addPersonalityCard() {
         ThemeTokens t = ui.theme;
         String activeMode = PersonalityMode.activeId(prefs);
+        String activeGf = PersonalityMode.gfName(prefs);
         LinearLayout pCard = card("Personality Mode", null, 0);
         for (int i = 0; i < PersonalityMode.IDS.length; i++) {
             final String modeId = PersonalityMode.IDS[i];
@@ -2149,7 +2150,7 @@ final class SettingsPanels {
             item.setFocusable(true);
             Ui.attachPressEffect(item, prefs.flag("motion_enabled"));
 
-            TextView lbl = ui.text(PersonalityMode.LABELS[i], 14, sel ? t.chipSelectedText : t.textPrimary);
+            TextView lbl = ui.text(PersonalityMode.labelFor(modeId, prefs), 14, sel ? t.chipSelectedText : t.textPrimary);
             lbl.setTypeface(Typeface.create("sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
             item.addView(lbl, new LinearLayout.LayoutParams(0, -2, 1f));
 
@@ -2160,12 +2161,165 @@ final class SettingsPanels {
             item.setOnClickListener(v -> {
                 PersonalityMode.save(prefs, modeId);
                 MyraService.notifyPersonalityChanged(activity);
-                host.onToast("Personality: " + PersonalityMode.labelFor(modeId));
+                host.onToast("Personality: " + PersonalityMode.labelFor(modeId, prefs));
                 render();
             });
             pCard.addView(item, new LinearLayout.LayoutParams(-1, -2));
             if (i < PersonalityMode.IDS.length - 1) ui.gap(pCard, 8);
         }
+
+        // Custom GF Name editor card inside Settings -> Personality & Mood
+        LinearLayout gfCard = card("GF Name", null, 1);
+        LinearLayout gfRow = ui.row();
+        gfRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout gfText = ui.vertical();
+        TextView gfTitle = ui.text("Companion Name", 15, t.textPrimary);
+        gfTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        gfText.addView(gfTitle);
+        ui.gap(gfText, 3);
+        TextView gfPreview = ui.text(activeGf + (PersonalityMode.MODE_GF.equals(activeMode) ? " · Active" : " · Applies in GF Mode"),
+                12.5f, t.accentBlue);
+        gfText.addView(gfPreview);
+        gfRow.addView(gfText, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView editBtn = ui.text("Edit", 13.5f, t.accentBlue);
+        editBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        editBtn.setGravity(Gravity.CENTER);
+        editBtn.setPadding(dp(16), dp(9), dp(16), dp(9));
+        GradientDrawable editBg = new GradientDrawable();
+        editBg.setColor(t.light ? 0xD8FFFFFF : 0x26FFFFFF);
+        editBg.setCornerRadius(dp(14));
+        editBg.setStroke(Math.max(1, dp(1)), t.light ? 0x80FFFFFF : 0x44FFFFFF);
+        editBtn.setBackground(ui.waterDropDrawable(editBg, 14));
+        editBtn.setClickable(true);
+        editBtn.setFocusable(true);
+        Ui.attachPressEffect(editBtn, prefs.flag("motion_enabled"), 0.94f);
+        editBtn.setOnClickListener(v -> showCustomGfNameModal());
+        gfRow.addView(editBtn);
+        gfCard.addView(gfRow, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void showCustomGfNameModal() {
+        ThemeTokens t = ui.theme;
+        android.app.Dialog dlg = new android.app.Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCanceledOnTouchOutside(true);
+
+        FrameLayout overlay = new FrameLayout(activity);
+        overlay.setBackgroundColor(t.light ? 0x470F172A : 0x66060910);
+        overlay.setOnClickListener(v -> dlg.dismiss());
+
+        int screenW = activity.getResources().getDisplayMetrics().widthPixels;
+        int modalW = Math.min(screenW - dp(40), dp(360));
+
+        LinearLayout modal = ui.vertical();
+        GradientDrawable modalBg = new GradientDrawable();
+        modalBg.setColor(t.light ? 0xE6FFFFFF : 0xE8181C24);
+        modalBg.setCornerRadius(dp(28));
+        modalBg.setStroke(Math.max(1, dp(1)), t.light ? 0x99FFFFFF : 0x38FFFFFF);
+        modal.setBackground(modalBg);
+        modal.setElevation(dp(12));
+        modal.setPadding(dp(22), dp(22), dp(22), dp(22));
+        modal.setClickable(true);
+
+        LinearLayout hdr = ui.row();
+        TextView hdrTitle = ui.text("Edit GF Name", 18, t.textPrimary);
+        hdrTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        hdr.addView(hdrTitle, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        FrameLayout closeBtn = new FrameLayout(activity);
+        closeBtn.setBackground(ui.waterDropDrawable(
+                ui.shape(t.light ? 0x140F172A : 0x1FFFFFFF, 17, 0), 17));
+        Ui.clearShadow(closeBtn);
+        closeBtn.setClickable(true);
+        closeBtn.setFocusable(true);
+        Ui.attachPressEffect(closeBtn, prefs.flag("motion_enabled"));
+        closeBtn.addView(new Ui.Icon(activity, "close", t.textPrimary),
+                new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER));
+        closeBtn.setOnClickListener(v -> dlg.dismiss());
+        hdr.addView(closeBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        modal.addView(hdr, new LinearLayout.LayoutParams(-1, -2));
+        ui.gap(modal, 14);
+
+        EditText gfEt = singleLayerField(modal, "GF Name", PersonalityMode.gfName(prefs), "Enter custom GF name...");
+        gfEt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(PersonalityMode.MAX_GF_NAME_LEN)});
+
+        TextView resetLink = ui.text("Reset to SANJIDA", 12.5f, t.accentBlue);
+        resetLink.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        resetLink.setPadding(dp(4), dp(6), dp(8), dp(6));
+        resetLink.setClickable(true);
+        resetLink.setFocusable(true);
+        resetLink.setOnClickListener(v -> {
+            gfEt.setText(PersonalityMode.DEFAULT_GF_NAME);
+            gfEt.setSelection(gfEt.getText().length());
+        });
+        modal.addView(resetLink, new LinearLayout.LayoutParams(-2, -2));
+        ui.gap(modal, 10);
+
+        LinearLayout actionRow = ui.row();
+        TextView cancelPill = ui.text("Cancel", 14.5f, t.textPrimary);
+        cancelPill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        cancelPill.setGravity(Gravity.CENTER);
+        cancelPill.setClickable(true);
+        cancelPill.setFocusable(true);
+        cancelPill.setBackground(ui.waterDropDrawable(
+                ui.shape(t.light ? 0x120F172A : 0x18FFFFFF, 999, t.border), 999));
+        Ui.attachPressEffect(cancelPill, prefs.flag("motion_enabled"), 0.94f);
+        cancelPill.setOnClickListener(v -> dlg.dismiss());
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        cLp.rightMargin = dp(8);
+        actionRow.addView(cancelPill, cLp);
+
+        TextView savePill = ui.text("Save", 14.5f, t.light ? 0xFFFFFFFF : t.saveText);
+        savePill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        savePill.setGravity(Gravity.CENTER);
+        savePill.setClickable(true);
+        savePill.setFocusable(true);
+        GradientDrawable pillBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{t.saveGradStart, t.saveGradEnd});
+        pillBg.setCornerRadius(dp(999));
+        savePill.setBackground(ui.waterDropDrawable(pillBg, 999));
+        savePill.setElevation(dp(6));
+        Ui.attachPressEffect(savePill, prefs.flag("motion_enabled"), 0.94f);
+        savePill.setOnClickListener(v -> {
+            String saved = PersonalityMode.saveGfName(prefs, gfEt.getText().toString());
+            MyraService.notifyPersonalityChanged(activity);
+            render();
+            host.onToast("GF name updated to " + saved);
+            dlg.dismiss();
+        });
+        actionRow.addView(savePill, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        modal.addView(actionRow, new LinearLayout.LayoutParams(-1, -2));
+
+        FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(modalW, -2, Gravity.CENTER);
+        overlay.addView(modal, cardLp);
+        dlg.setContentView(overlay);
+
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            w.setDimAmount(0f);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            if (Build.VERSION.SDK_INT >= 31) {
+                try {
+                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                    WindowManager.LayoutParams attrs = w.getAttributes();
+                    attrs.setBlurBehindRadius(22);
+                    w.setAttributes(attrs);
+                } catch (Throwable ignored) {}
+            }
+        }
+        overlay.setAlpha(0f);
+        modal.setScaleX(0.90f);
+        modal.setScaleY(0.90f);
+        modal.setTranslationY(dp(18));
+        modal.setAlpha(0f);
+        dlg.show();
+        overlay.animate().alpha(1f).setDuration(220).start();
+        modal.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f)
+                .setDuration(320)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.05f))
+                .start();
     }
 
     private LinearLayout detailRowBox() {

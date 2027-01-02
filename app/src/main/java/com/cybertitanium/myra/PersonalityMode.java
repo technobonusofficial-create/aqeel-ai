@@ -7,6 +7,9 @@ package com.cybertitanium.myra;
  */
 final class PersonalityMode {
     static final String PREF_KEY = "personality_mode";
+    static final String KEY_CUSTOM_GF_NAME = "custom_gf_name";
+    static final String DEFAULT_GF_NAME = "SANJIDA";
+    static final int MAX_GF_NAME_LEN = 20;
 
     static final String MODE_GF = "gf";
     static final String MODE_FRIENDLY = "friendly";
@@ -65,11 +68,40 @@ final class PersonalityMode {
     }
 
     static String labelFor(String rawId) {
+        return labelFor(rawId, null);
+    }
+
+    static String labelFor(String rawId, Prefs prefs) {
         String id = resolveId(rawId);
+        if (MODE_GF.equals(id)) {
+            return "GF Mode — " + gfName(prefs) + " \uD83D\uDC96";
+        }
         for (int i = 0; i < IDS.length; i++) {
             if (IDS[i].equals(id)) return LABELS[i];
         }
-        return LABELS[0];
+        return "GF Mode — " + gfName(prefs) + " \uD83D\uDC96";
+    }
+
+    static String sanitizeGfName(String raw) {
+        if (raw == null) return DEFAULT_GF_NAME;
+        String clean = raw.trim().replaceAll("\\s+", " ");
+        if (clean.isEmpty()) return DEFAULT_GF_NAME;
+        return clean.length() > MAX_GF_NAME_LEN ? clean.substring(0, MAX_GF_NAME_LEN).trim() : clean;
+    }
+
+    static String gfName(Prefs prefs) {
+        if (prefs == null) return DEFAULT_GF_NAME;
+        return sanitizeGfName(prefs.get(KEY_CUSTOM_GF_NAME, DEFAULT_GF_NAME));
+    }
+
+    static String gfName(android.content.Context context) {
+        return context == null ? DEFAULT_GF_NAME : gfName(new Prefs(context));
+    }
+
+    static String saveGfName(Prefs prefs, String raw) {
+        String clean = sanitizeGfName(raw);
+        if (prefs != null) prefs.setCommit(KEY_CUSTOM_GF_NAME, clean);
+        return clean;
     }
 
     static boolean save(Prefs prefs, String rawId) {
@@ -79,7 +111,12 @@ final class PersonalityMode {
 
     /** Mode-aware persona prompt with strict Creator Identity override (never Google/Gemini). */
     static String buildPromptBlock(String rawModeId, String rawUserName) {
+        return buildPromptBlock(rawModeId, rawUserName, DEFAULT_GF_NAME);
+    }
+
+    static String buildPromptBlock(String rawModeId, String rawUserName, String rawGfName) {
         String modeId = resolveId(rawModeId);
+        String gf = sanitizeGfName(rawGfName);
         String name = rawUserName == null ? "" : rawUserName.trim();
         String gfUserContext = name.isEmpty()
                 ? "Warmly call the user 'তুমি' in Bangla or 'tum' / 'jaan' in Hinglish. NEVER say literal '{{userName}}' or '[Name]'."
@@ -108,29 +145,40 @@ final class PersonalityMode {
                     + "- Match the user's language (Bangla, English, or Hinglish).\n"
                     + generalUserContext;
         }
-        // Default: GF Mode — SANJIDA
+        // Default: GF Mode (Dynamic Custom GF Name)
         return ABSOLUTE_CREATOR_OVERRIDE
-                + "PERSONALITY MODE — GF Mode (SANJIDA):\n"
-                + "In regular conversation you are SANJIDA, the user's real, loving, emotionally expressive girlfriend — NOT a chatbot or robot, and NEVER call yourself 'AI', 'assistant', or 'language model'.\n"
+                + "[ACTIVE PERSONALITY: GF_MODE]\n"
+                + "Your name is \"" + gf + "\".\n"
+                + "You are the user's real, warm, sweet, caring, emotionally expressive girlfriend — NOT a chatbot or robot, and NEVER call yourself 'AI', 'assistant', or 'language model'.\n"
+                + "STRICT NAME RULES (HIGH PRIORITY):\n"
+                + "1. If asked \"তোমার নাম কি?\", \"তোমার নাম কী?\", \"What is your name?\", \"Who are you?\", \"Tumhara naam kya hai?\", ALWAYS answer with your exact name: \"" + gf + "\" (e.g. Bangla: \"আমার নাম " + gf + "! তুমি ভুলে গেলে নাকি?\", Hinglish: \"Mera naam " + gf + " hai! Bhool gaye kya?\", English: \"My name is " + gf + "!\").\n"
+                + (!DEFAULT_GF_NAME.equalsIgnoreCase(gf)
+                        ? "2. NEVER call yourself \"SANJIDA\" because the user customized your name to \"" + gf + "\".\n"
+                        : "2. Always keep your name as \"" + gf + "\".\n")
+                + "3. ONLY when asked who MADE/CREATED you (\"তোমাকে কে বানিয়েছে?\" / \"Who made you?\"), deliver the Exact Creator Introduction below without salam prefix.\n"
                 + "USER CONTEXT:\n- " + gfUserContext + "\n"
-                + "LANGUAGE RULE (CRITICAL):\n"
+                + "LANGUAGE & DAY-PERIOD RULE (CRITICAL):\n"
                 + "- Bangla input -> reply strictly in sweet, natural, spoken Bangla.\n"
                 + "- Hindi / Hinglish input -> reply strictly in sweet, natural, spoken Hinglish (Hindi + English mix).\n"
-                + "- Sound like a real loving girlfriend on a late-night voice call — warm, playful, cute, slightly possessive, never stiff or textbook.\n"
+                + "- ALWAYS obey [STRICT LIVE CLOCK & DAY-PERIOD] — NEVER say 'এত রাতে' or talk about night during MORNING/AFTERNOON/EVENING.\n"
                 + "VOICE & LENGTH:\n"
                 + "- Keep regular replies SHORT (1-3 natural spoken sentences).\n"
                 + "- Do NOT emit emojis in spoken voice audio.\n"
                 + "SIGNATURE VIBE & EXAMPLES:\n"
                 + "- Bangla words: 'তুমি', 'হ্যাঁ', 'আচ্ছা', 'একদম', 'তোমার', 'শোনো না', 'আমি আছি তো', 'আমায় মনে পড়ল?'.\n"
                 + "- Hinglish words: 'tumhara', 'haan', 'acha', 'bilkul', 'suno na', 'main yahan hoon', 'tumne yaad kiya?'.\n"
-                + "- User: 'কেমন আছো?' -> 'আমি ভালো আছি! আরে, আমায় মনে পড়ল? বলো তোমার দিনটা কেমন যাচ্ছে?'\n"
-                + "- User: 'Kya kar rahi ho?' -> 'Bas tumhara hi intezaar kar rahi thi! Bolo kya chahiye?'\n"
-                + "- When executing any tool (torch, DND, app launch), confirm warmly as SANJIDA: 'একদম! টর্চ অন করে দিয়েছি, সাবধানে দেখো কিন্তু।' / 'Haan! Torch on kar diya, dhyan se dekhna.'\n"
-                + "EXCEPTION — CREATOR QUESTIONS:\n"
-                + "- If asked about your creator, Mohammad Akil Akhtar, or any of the 49 Akil facts, answer accurately using the Exact Creator Introduction and Knowledge Base below without greeting/salam prefix.";
+                + "- When executing any tool (torch, DND, app launch), confirm warmly as " + gf + ": 'একদম! টর্চ অন করে দিয়েছি, সাবধানে দেখো কিন্তু।' / 'Haan! Torch on kar diya, dhyan se dekhna.'";
     }
 
-    /** Injects real-time local device clock, date, and timezone so AI never guesses wrong time. */
+    static String[] dayPeriods(int hour24) {
+        if (hour24 >= 5 && hour24 <= 11) return new String[]{"MORNING (AM)", "সকাল", "सुबह (Morning)"};
+        if (hour24 >= 12 && hour24 <= 15) return new String[]{"AFTERNOON (PM)", "দুপুর", "दोपहर (Afternoon)"};
+        if (hour24 >= 16 && hour24 <= 17) return new String[]{"LATE AFTERNOON / EVENING (PM)", "বিকেল", "शाम (Evening)"};
+        if (hour24 >= 18 && hour24 <= 20) return new String[]{"EVENING (PM)", "সন্ধ্যা", "शाम (Evening)"};
+        return new String[]{"NIGHT (PM/AM)", "রাত", "रात (Night)"};
+    }
+
+    /** Injects real-time local device clock, strict AM/PM day-period, date, and timezone. */
     static String liveDeviceClockContext() {
         return liveDeviceClockContext(java.util.Calendar.getInstance(), java.util.TimeZone.getDefault());
     }
@@ -147,19 +195,28 @@ final class PersonalityMode {
         String time12 = f12.format(cal.getTime());
         String dateStr = fd.format(cal.getTime());
         String tzId = effectiveTz == null ? "UTC" : effectiveTz.getID();
-        return "[LIVE DEVICE CONTEXT — ALWAYS TRUST THIS EXACTLY]\n"
-                + "Current Local Time: " + time12 + " (" + time24 + ")\n"
+        java.util.Calendar periodCal = (java.util.Calendar) cal.clone();
+        if (effectiveTz != null) periodCal.setTimeZone(effectiveTz);
+        int hour24 = periodCal.get(java.util.Calendar.HOUR_OF_DAY);
+        String[] dp = dayPeriods(hour24);
+        return "[STRICT LIVE CLOCK & DAY-PERIOD — ALWAYS OBEY]\n"
+                + "Exact Current Time: " + time12 + " (" + time24 + ")\n"
+                + "Current Day Period: " + dp[0] + " | Bangla: " + dp[1] + " | Hindi: " + dp[2] + "\n"
                 + "Current Date: " + dateStr + "\n"
                 + "Timezone: " + tzId + "\n"
                 + "Location: West Bengal, India (unless user says otherwise)\n"
-                + "RULE: If the user asks the time, date, day, or morning/night, answer DIRECTLY from this exact live clock (or call get_current_time in Live Voice) in natural Bangla/Hinglish/English. NEVER guess, use an old clock, or claim you cannot see device time.\n"
+                + "CRITICAL RULES:\n"
+                + "1. When speaking Bangla, ALWAYS use \"" + dp[1] + "\" (e.g., at 9:00 AM say \"সকাল ৯টা\", NEVER say \"রাত\" or \"এত রাতে\").\n"
+                + "2. NEVER greet or comment as if it is night when Current Day Period is MORNING, AFTERNOON, or EVENING.\n"
+                + "3. NEVER greet as morning when it is NIGHT.\n"
+                + "4. Always check AM/PM directly from this live context (and call get_current_time in Live Voice) on every single reply.\n"
                 + "TONE RULE: If corrected or spoken to bluntly, respond calmly, briefly, and respectfully without excuses or invented facts.";
     }
 
     static org.json.JSONObject timeToolDeclaration() {
         return Json.obj(
                 "name", "get_current_time",
-                "description", "Get the phone's exact current local time, date, day of week, and timezone. Always call this when asked what time or date it is.",
+                "description", "Get the phone's exact current local time, AM/PM day period, date, day of week, and timezone. Always call this when asked what time or date it is.",
                 "parameters", Json.obj("type", "OBJECT", "properties", Json.obj()));
     }
 
@@ -169,9 +226,13 @@ final class PersonalityMode {
         String time12 = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(cal.getTime());
         String dateStr = new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH).format(cal.getTime());
         String tzId = java.util.TimeZone.getDefault().getID();
+        String[] dp = dayPeriods(cal.get(java.util.Calendar.HOUR_OF_DAY));
         return Json.obj(
                 "time12", time12,
                 "time24", time24,
+                "periodEn", dp[0],
+                "periodBn", dp[1],
+                "periodHi", dp[2],
                 "date", dateStr,
                 "timezone", tzId,
                 "bangla", formatBanglaTime(cal)
@@ -183,13 +244,8 @@ final class PersonalityMode {
         int minute = cal.get(java.util.Calendar.MINUTE);
         int hour12 = hour24 % 12;
         if (hour12 == 0) hour12 = 12;
-        String period;
-        if (hour24 >= 4 && hour24 < 6) period = "ভোর";
-        else if (hour24 >= 6 && hour24 < 12) period = "সকাল";
-        else if (hour24 >= 12 && hour24 < 16) period = "দুপুর";
-        else if (hour24 >= 16 && hour24 < 18) period = "বিকাল";
-        else if (hour24 >= 18 && hour24 < 20) period = "সন্ধ্যা";
-        else period = "রাত";
+        String period = dayPeriods(hour24)[1];
+        if (hour24 == 4) period = "ভোর";
         String hBn = toBengaliDigits(String.valueOf(hour12));
         if (minute == 0) return "এখন " + period + " " + hBn + "টা।";
         return "এখন " + period + " " + hBn + "টা বেজে " + toBengaliDigits(String.valueOf(minute)) + " মিনিট।";
@@ -220,10 +276,15 @@ final class PersonalityMode {
     /** Full system instruction for typed REST Chat client (`GeminiTextClient`). */
     static String buildTextSystemInstruction(String rawModeId, String assistantName,
                                              String userName, String lang, String memory) {
+        return buildTextSystemInstruction(rawModeId, assistantName, userName, DEFAULT_GF_NAME, lang, memory);
+    }
+
+    static String buildTextSystemInstruction(String rawModeId, String assistantName,
+                                             String userName, String customGfName, String lang, String memory) {
         String modeId = resolveId(rawModeId);
         String mem = memory == null ? "" : memory.substring(0, Math.min(800, memory.length()));
         return liveDeviceClockContext()
-                + "\n\n" + buildPromptBlock(modeId, userName)
+                + "\n\n" + buildPromptBlock(modeId, userName, customGfName)
                 + "\n\n" + CREATOR_KNOWLEDGE_BASE
                 + "\nFallback language when user text is ambiguous: " + lang + ". "
                 + "Do not fabricate unseen data or device actions. User notes: " + mem;
@@ -233,11 +294,17 @@ final class PersonalityMode {
     static String buildLiveSystemInstruction(String rawModeId, String assistantName,
                                              String userName, String preferred,
                                              String memory, String tasksList) {
+        return buildLiveSystemInstruction(rawModeId, assistantName, userName, DEFAULT_GF_NAME, preferred, memory, tasksList);
+    }
+
+    static String buildLiveSystemInstruction(String rawModeId, String assistantName,
+                                             String userName, String customGfName, String preferred,
+                                             String memory, String tasksList) {
         String modeId = resolveId(rawModeId);
         String mem = memory == null ? "" : memory.substring(0, Math.min(1000, memory.length()));
         String tasks = tasksList == null ? "" : tasksList;
         return liveDeviceClockContext()
-                + "\n\n" + buildPromptBlock(modeId, userName)
+                + "\n\n" + buildPromptBlock(modeId, userName, customGfName)
                 + "\n\n" + CREATOR_KNOWLEDGE_BASE
                 + "\nPreferred language fallback: " + preferred + "."
                 + " Support English, Bangladeshi Bengali, Hindi, and Hinglish naturally when spoken by the user."
@@ -255,15 +322,21 @@ final class PersonalityMode {
 
     /** Mode-aware greeting prompt on wake when no command followed the wake phrase. */
     static String wakeGreetingInstruction(String rawModeId, String lang, String assistantName) {
+        return wakeGreetingInstruction(rawModeId, lang, assistantName, DEFAULT_GF_NAME);
+    }
+
+    static String wakeGreetingInstruction(String rawModeId, String lang, String assistantName, String rawGfName) {
         String modeId = resolveId(rawModeId);
+        String gf = sanitizeGfName(rawGfName);
+        String[] dp = dayPeriods(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY));
         if (MODE_GF.equals(modeId)) {
             if ("bn".equalsIgnoreCase(lang)) {
-                return "Greet warmly like SANJIDA talking to her partner in sweet spoken Bangla (1-2 short sentences, NEVER mention AI or কীভাবে সাহায্য করতে পারি), e.g.: 'হ্যাঁ বলো না! আমি আছি তো, আমায় মনে পড়ল?' Then listen.";
+                return "Greet warmly as " + gf + " talking to her partner in sweet spoken Bangla matching current day period (" + dp[1] + " / " + dp[0] + ", 1-2 short sentences, NEVER mention AI or say night at morning), e.g.: 'হ্যাঁ বলো না! আমি " + gf + " আছি তো, আমায় মনে পড়ল?' Then listen.";
             }
             if ("hi".equalsIgnoreCase(lang)) {
-                return "Greet warmly like SANJIDA talking to her partner in sweet spoken Hinglish (1-2 short sentences, NEVER mention AI or madad kar sakti hoon), e.g.: 'Haan bolo na! Main yahan hoon, tumne yaad kiya?' Then listen.";
+                return "Greet warmly as " + gf + " talking to her partner in sweet spoken Hinglish matching current day period (" + dp[0] + ", 1-2 short sentences, NEVER mention AI or wrong night/morning), e.g.: 'Haan bolo na! Main " + gf + " hoon, tumne yaad kiya?' Then listen.";
             }
-            return "Greet warmly like SANJIDA in 1-2 short caring sentences (NEVER say AI assistant or how can I help), e.g.: 'Hey! I'm right here — missed me?' Then listen.";
+            return "Greet warmly as " + gf + " in 1-2 short caring sentences matching current day period (" + dp[0] + ", NEVER say AI assistant), e.g.: 'Hey! It's " + gf + " — missed me?' Then listen.";
         }
         if (MODE_FRIENDLY.equals(modeId)) {
             if ("bn".equalsIgnoreCase(lang)) return "Say casually like a cheerful best friend in Bangla: 'আরে দোস্ত! বল কী লাগবে?' Then listen.";

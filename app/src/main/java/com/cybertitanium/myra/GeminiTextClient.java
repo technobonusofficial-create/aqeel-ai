@@ -38,7 +38,7 @@ final class GeminiTextClient {
             String assistantName = ProfileStore.assistantName(context);
             String userName = ProfileStore.rawDisplayName(context);
             String sys = PersonalityMode.buildTextSystemInstruction(
-                    PersonalityMode.activeId(prefs), assistantName, userName, lang, memory);
+                    PersonalityMode.activeId(prefs), assistantName, userName, PersonalityMode.gfName(prefs), lang, memory);
             JSONObject body = new JSONObject()
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
                     .put("contents", new JSONArray().put(new JSONObject()
