@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.provider.ContactsContract;
 import com.aqeel.ai.PhoneActions;
+import java.text.Normalizer;
 import java.util.*;
 
 /**
@@ -216,17 +217,18 @@ public final class ContactHelper {
     public static String transliterateBangla(String input) {
         if (input == null || input.isEmpty()) return "";
         if (!hasBangla(input)) return input.toLowerCase(Locale.ROOT);
+        String nfc = Normalizer.normalize(input, Normalizer.Form.NFC);
 
-        StringBuilder out = new StringBuilder(input.length() * 2);
-        int len = input.length();
+        StringBuilder out = new StringBuilder(nfc.length() * 2);
+        int len = nfc.length();
         for (int i = 0; i < len; i++) {
-            char ch = input.charAt(i);
-            char next = (i + 1 < len) ? input.charAt(i + 1) : '\0';
+            char ch = nfc.charAt(i);
+            char next = (i + 1 < len) ? nfc.charAt(i + 1) : '\0';
             if (ch == ' ') {
                 out.append(' ');
                 continue;
             }
-            if (ch == '\u09CD') { // Hasant suppresses inherent 'a'
+            if (ch == '\u09CD' || ch == '\u09BC') { // Hasant / Nukta
                 continue;
             }
             String mapped = mapBanglaChar(ch);
@@ -305,18 +307,18 @@ public final class ContactHelper {
             case 'ব': return "b";
             case 'ভ': return "bh";
             case 'ম': return "m";
-            case 'র': case 'ড়': case 'ঢ়': case 'ড়': return "r";
+            case 'র': case '\u09DC': case '\u09DD': return "r";
             case 'ল': return "l";
             case 'শ': case 'ষ': return "sh";
             case 'স': return "s";
             case 'হ': return "h";
-            case 'য়': case 'য়': return "y";
+            case '\u09DF': return "y";
             default: return null;
         }
     }
 
     private static boolean isBanglaConsonant(char c) {
-        return (c >= 'ক' && c <= 'হ') || c == 'ড়' || c == 'ঢ়' || c == 'ড়' || c == 'য়' || c == 'য়';
+        return (c >= 'ক' && c <= 'হ') || c == '\u09DC' || c == '\u09DD' || c == '\u09DF';
     }
 
     private static boolean hasBangla(String s) {
