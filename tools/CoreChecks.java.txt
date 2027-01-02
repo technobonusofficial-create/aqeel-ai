@@ -1,12 +1,12 @@
 import java.io.ByteArrayOutputStream;
 import java.util.*;
 import java.util.regex.*;
-class MyraV4Test {
+class AqeelCoreChecks {
  static int count;
  static void ok(boolean v,String name){if(!v)throw new AssertionError(name);count++;System.out.println("PASS "+name);}
  static void command(String text,String action,String value){DirectCommand c=DirectCommand.parse(text);ok(c!=null&&c.action.equals(action)&&(value==null||c.label.equals(value)),text);}
  public static void main(String[] a){
- command("মাইরা স্ক্রল ডাউন করে দাও","down","");
+ command("আকিল স্ক্রল ডাউন করে দাও","down","");
  command("স্কুল ডাউন করে দাও","down","");
  command("উপরে স্ক্রল করো","up","");
  command("পুরো নিচে স্ক্রল করে দাও","down_long","");
@@ -23,7 +23,7 @@ class MyraV4Test {
  command("Hello world লিখে দাও","type","Hello world");
  command("গুগলে বাংলা গান সার্চ করো","web_search","বাংলা গান");
  command("রবিকে কল দাও","call","রবি");
- command("hello myra send message","send","");
+ command("hello aqeel send message","send","");
  command("টেলিগ্রাম @codingbrother1: হ্যালো","telegram_draft","codingbrother1");
  command("বিজি মোড চালু করো","busy_on","30");
  command("৬০ মিনিটের জন্য বিজি মোড চালু করো","busy_on","60");
@@ -31,8 +31,8 @@ class MyraV4Test {
  command("বিজি মোড স্ট্যাটাস","busy_status","");
  command("swipe left","left","");
  ok(DirectCommand.parse("তুমি কি স্ক্রল করতে পারো?")==null,"question does not execute");
- ok(DirectCommand.parse("Myra delete everything")==null,"unsupported command rejected");
- command("মাইরা, একটু স্ক্রোল ডাউন করে দেও তো","down","");
+ ok(DirectCommand.parse("Aqeel delete everything")==null,"unsupported command rejected");
+ command("আকিল, একটু স্ক্রোল ডাউন করে দেও তো","down","");
  command("এই স্ক্রিনটা নিচের দিকে স্ক্রল করো","down","");
  command("আরও স্ক্রল আপ করে দাও","up","");
  command("নিচের দিকে যাও","down","");
@@ -51,9 +51,9 @@ class MyraV4Test {
  ok(DirectCommand.validatedTouch("এই ফেসবুকের স্ক্রিনে একটু স্ক্রল ডাউন করে দাও","scroll_up","now")==null,"opposite model action rejected");
  ok(DirectCommand.validatedTouch("ওখানে বাংলা গান সার্চ করে দাও","search_current","বাংলা গান")!=null,"exact query verified");
  ok(DirectCommand.validatedTouch("ওখানে বাংলা গান সার্চ করে দাও","search_current","অন্য গান")==null,"invented query rejected");
- TranscriptBuffer tr=new TranscriptBuffer();tr.add("মাইরা ");tr.add("স্ক্রল");tr.add(" ডাউন করো");ok(tr.text().equals("মাইরা স্ক্রল ডাউন করো"),"streamed transcription fragments");
+ TranscriptBuffer tr=new TranscriptBuffer();tr.add("আকিল ");tr.add("স্ক্রল");tr.add(" ডাউন করো");ok(tr.text().equals("আকিল স্ক্রল ডাউন করো"),"streamed transcription fragments");
  tr.clear();tr.add("স্ক্রল");tr.add("স্ক্রল ডাউন");tr.add("স্ক্রল ডাউন করো");ok(tr.text().equals("স্ক্রল ডাউন করো"),"cumulative transcription");
- command("মাইরা, তুমি ইউটিউবে গিয়ে বাংলা গান লিখে সার্চ করো, ঠিক আছে","youtube_search","বাংলা গান");
+ command("আকিল, তুমি ইউটিউবে গিয়ে বাংলা গান লিখে সার্চ করো, ঠিক আছে","youtube_search","বাংলা গান");
  command("আচ্ছা তুমি এই অ্যাপে আমার জন্য AI tools লিখে সার্চ করো","search","AI tools");
  command("সার্চ বক্সে “আমার জন্য গান” লিখে সার্চ করো","search","আমার জন্য গান");
  command("ক্যাপকাট ওপেন করে দাও","open_app","ক্যাপকাট");
@@ -76,25 +76,25 @@ class MyraV4Test {
  ok(AppNames.key("চ্যাট জি পি টি").equals("chatgpt"),"ChatGPT speech alias");
  ok(AppNames.score("Spotfy","Spotify",true)==80,"conservative near app label");
  ok(AppNames.score("Spotfy","Spotify",false)==0,"bare app requires exact key");
- ok(!AppNames.bareCandidate("মাইরা"),"wake name alone not app launch");
- command("মাইরা, সার্চ আইকনে ক্লিক করো","tap","search");
+ ok(!AppNames.bareCandidate("আকিল"),"wake name alone not app launch");
+ command("আকিল, সার্চ আইকনে ক্লিক করো","tap","search");
  command("ষাট আইকনে ক্লিক করো","tap","search");
  command("সার্চ অপশনে ক্লিক করে বাংলা গান লিখে সার্চ করে দাও","search","বাংলা গান");
- command("মাইরা, স্ক্রল করে নিচে যাও","down","");
+ command("আকিল, স্ক্রল করে নিচে যাও","down","");
  command("স্ক্রলটা উপরে করো","up","");
- command("মাইরা, ভিডিওটা প্লে করে দাও","play_video","");
+ command("আকিল, ভিডিওটা প্লে করে দাও","play_video","");
  command("Robot tutorial নামের ভিডিওতে ক্লিক করো","video_title","Robot tutorial");
  command("ZIP To APK BUILD ওপেন করে দিবে","open_app","ZIP To APK BUILD");
  command("MT Manager ওপেন করো","open_app","MT Manager");
- command("মাইরা টেলিবট ক্রিয়েটর ওপেন করে দাও","open_app","টেলিবট ক্রিয়েটর");
+ command("আকিল টেলিবট ক্রিয়েটর ওপেন করে দাও","open_app","টেলিবট ক্রিয়েটর");
  command("সার্চ বক্সে ৬০ লিখে সার্চ করো","search","৬০");
  ok(AppNames.key("জিপ টু এপিকে বিল্ড").equals(AppNames.key("ZIP To APK BUILD")),"user installed ZIP to APK label");
  ok(AppNames.key("টেলিবট ক্রিয়েটর").equals(AppNames.key("Telebot Creator")),"user installed Telebot creator label");
  ok(AppNames.key("বঙ্গোরা টিভি অ্যাডমিন").equals(AppNames.key("BONGORA TV ADMIN")),"Bongora Admin distinct");
  ok(AppNames.score("বঙ্গোরা টিভি","BONGORA TV ADMIN",false)==0,"Bongora TV not Admin");
  ok(AppNames.score("ফেসবুক লাইট","Lite",true)==100,"Facebook Lite");
- ok(QueryText.containsWakePrefix("হ্যালো মাইরা ইউটিউব ওপেন করো"),"wake name in live utterance");
- ok(!QueryText.containsWakePrefix("আজ মাইরা কি করবে"),"wake name mid-sentence not trigger");
+ ok(QueryText.containsWakePrefix("হ্যালো আকিল ইউটিউব ওপেন করো"),"wake name in live utterance");
+ ok(!QueryText.containsWakePrefix("আজ আকিল কি করবে"),"wake name mid-sentence not trigger");
  tr.clear();tr.add("স্ক্রল");tr.add("ডাউন");tr.add("করো");ok(tr.spaced().equals("স্ক্রল ডাউন করো"),"space-free transcript fallback");
  FeedEndTracker end=new FeedEndTracker();
  ok(!end.observe("v1",2000,10000,true,false),"mid playback no advance");
@@ -138,26 +138,26 @@ class MyraV4Test {
  ok(GeminiErrors.terminal(403,"forbidden"),"permission failure not retried");
  ok(!GeminiErrors.terminal(1008,"unknown model"),"schema/model issue eligible for fallback");
  ok(!GeminiErrors.explain(403,"invalid key=AIza01234567890123456789012345678901234567","AIza01234567890123456789012345678901234567").contains("AIza"),"API secret redaction");
- command("মাইরা টেলিগ্রাম অ্যাপটিতে ক্লিক করো","open_app","টেলিগ্রাম");
- command("মাইরা CapCut অ্যাপ আইকনে ট্যাপ করো","open_app","CapCut");
- command("মাইরা ক্যাপকাট ওপেন করে টেমপ্লেট লিখে সার্চ করো","app_search","ক্যাপকাট");
+ command("আকিল টেলিগ্রাম অ্যাপটিতে ক্লিক করো","open_app","টেলিগ্রাম");
+ command("আকিল CapCut অ্যাপ আইকনে ট্যাপ করো","open_app","CapCut");
+ command("আকিল ক্যাপকাট ওপেন করে টেমপ্লেট লিখে সার্চ করো","app_search","ক্যাপকাট");
  command("ক্যাপকাট ওপেন করে স্ক্রল ডাউন করো","app_action","ক্যাপকাট");
  command("স্ক্রিনের মাঝখানে ট্যাপ করো","tap_relative","মাঝখানে");
  command("tap top left","tap_relative","top left");
  command("যেকোনো ভিডিও প্লে করো","video_index","1");
  ok(DirectCommand.relativePoint("top right")[0]>.5f,"explicit relative tap coordinates");
  ok(DirectCommand.relativePoint("unknown")==null,"no guessed position");
- ok(DirectCommand.safeStable(DirectCommand.parse("মাইরা টেলিগ্রাম ওপেন করো"),"মাইরা টেলিগ্রাম ওপেন করো"),"complete stable app command");
+ ok(DirectCommand.safeStable(DirectCommand.parse("আকিল টেলিগ্রাম ওপেন করো"),"আকিল টেলিগ্রাম ওপেন করো"),"complete stable app command");
  ok(DirectCommand.safeStable(DirectCommand.parse("বাংলা গান সার্চ করো"),"বাংলা গান সার্চ করো"),"stable explicit search with final verb");
  ok(!DirectCommand.safeStable(DirectCommand.parse("সার্চ করো বাংলা"),"সার্চ করো বাংলা"),"incomplete query needs final input");
  ok(!DirectCommand.safeStable(DirectCommand.parse("রবিকে কল দাও"),"রবিকে কল দাও"),"call never from partial transcript");
  ok(!DirectCommand.safeStable(DirectCommand.parse("রবিকে মেসেজ পাঠাও: আসছি"),"রবিকে মেসেজ পাঠাও: আসছি"),"send never from partial transcript");
- ok(LaunchPolicy.decide("target","target","myra","myra",0,false).equals(LaunchPolicy.OPEN),"actual target foreground required");
- ok(LaunchPolicy.decide("target","myra","myra","myra",2,false).equals(LaunchPolicy.RETRY),"stuck in MYRA gets one retry");
- ok(LaunchPolicy.decide("target","myra","myra","myra",3,true).equals(LaunchPolicy.WAIT),"no repeated launch retries");
- ok(LaunchPolicy.decide("target","other","myra","myra",3,false).equals(LaunchPolicy.WAIT),"do not relaunch over different app");
- ok(LaunchPolicy.decide("target","myra","myra","myra",12,true).equals(LaunchPolicy.TIMEOUT),"bounded launch timeout");
- command("মাইরা গুরুত্বপূর্ণ মেইলগুলো শোনাও","mail_summary","");
+ ok(LaunchPolicy.decide("target","target","aqeel","aqeel",0,false).equals(LaunchPolicy.OPEN),"actual target foreground required");
+ ok(LaunchPolicy.decide("target","aqeel","aqeel","aqeel",2,false).equals(LaunchPolicy.RETRY),"stuck in AQEEL AI gets one retry");
+ ok(LaunchPolicy.decide("target","aqeel","aqeel","aqeel",3,true).equals(LaunchPolicy.WAIT),"no repeated launch retries");
+ ok(LaunchPolicy.decide("target","other","aqeel","aqeel",3,false).equals(LaunchPolicy.WAIT),"do not relaunch over different app");
+ ok(LaunchPolicy.decide("target","aqeel","aqeel","aqeel",12,true).equals(LaunchPolicy.TIMEOUT),"bounded launch timeout");
+ command("আকিল গুরুত্বপূর্ণ মেইলগুলো শোনাও","mail_summary","");
  command("আমার ইমেইলের গুরুত্বপূর্ণ মেইলগুলো পড়ে শোনাও","mail_summary","");
  command("ChatGPT অ্যাপে এখন কী চলছে","app_status","ChatGPT");
  command("ChatGPT দিয়ে একটা গেম প্রজেক্ট তৈরি করো","chatgpt_job","গেম প্রজেক্ট");

@@ -1,9 +1,9 @@
 plugins { id 'com.android.application' }
 android {
-    namespace 'com.cybertitanium.myra'
+    namespace 'com.aqeel.ai'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.cybertitanium.myra'
+        applicationId 'com.aqeel.ai'
         minSdk 26
         targetSdk 35
         versionCode 12

@@ -1,0 +1,58 @@
+package com.aqeel.ai;
+
+import com.aqeel.ai.data.AqeelPreferences;
+import com.aqeel.ai.tools.BlockedApps;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class AqeelPhoneControlTest {
+    @Test
+    public void strictPhoneControlRulePresentInTextAndLivePrompts() {
+        String textSys = PersonalityMode.buildTextSystemInstruction(
+                PersonalityMode.MODE_ASSISTANT, "AQEEL", "Akil", "SANJIDA", "bn", "");
+        String liveSys = PersonalityMode.buildLiveSystemInstruction(
+                PersonalityMode.MODE_GF, "AQEEL", "Akil", "SANJIDA", "bn", "", "");
+        assertTrue(textSys.contains("[STRICT PHONE CONTROL & AUTOMATION RULE]"));
+        assertTrue(liveSys.contains("[STRICT PHONE CONTROL & AUTOMATION RULE]"));
+        assertTrue(textSys.contains("status == \"success\""));
+        assertTrue(liveSys.contains("AQEEL AI Phone Control"));
+        assertTrue(textSys.contains("Mohammad Akil Akhtar"));
+    }
+
+    @Test
+    public void blockedAppsRejectsFinancialPasswordsAndLuhnCards() {
+        assertTrue(BlockedApps.isBlockedApp("com.bKash.customerapp", "bKash"));
+        assertTrue(BlockedApps.isBlockedApp("com.google.android.apps.walletnfcrel", "Wallet"));
+        assertTrue(BlockedApps.isBlockedApp("com.example.app", "My Bank Mobile"));
+        assertFalse(BlockedApps.isBlockedApp("com.google.android.youtube", "YouTube"));
+        assertFalse(BlockedApps.isBlockedApp("com.whatsapp", "WhatsApp"));
+
+        assertTrue(BlockedApps.isSensitiveTextInput(true, "Normal", "hello"));
+        assertTrue(BlockedApps.isSensitiveTextInput(false, "Enter OTP", "123456"));
+        assertTrue(BlockedApps.isSensitiveTextInput(false, "Password field", "abc"));
+        assertTrue(BlockedApps.isSensitiveTextInput(false, "Message", "4111 1111 1111 1111"));
+        assertFalse(BlockedApps.isSensitiveTextInput(false, "Search YouTube", "lo-fi beats"));
+
+        assertTrue(BlockedApps.isRiskyTapLabel("Confirm Payment"));
+        assertTrue(BlockedApps.isRiskyTapLabel("Delete Account"));
+        assertFalse(BlockedApps.isRiskyTapLabel("Search"));
+    }
+
+    @Test
+    public void eightCloudVoicesAndDefaultsConfigured() {
+        assertEquals(8, AqeelPreferences.ALL_VOICES.length);
+        assertEquals("Aoede", AqeelPreferences.ALL_VOICES[0]);
+        assertEquals("AQEEL", ProfileStore.DEFAULT_ASSISTANT_NAME);
+    }
+
+    @Test
+    public void phoneControlBanglaCommandsParseWithoutLegacyBrand() {
+        DirectCommand openYt = DirectCommand.parse("ইউটিউব খোলো");
+        assertNotNull(openYt);
+        assertEquals("open_app", openYt.action);
+
+        DirectCommand readScr = DirectCommand.parse("স্ক্রিন পড়ো");
+        assertNotNull(readScr);
+        assertEquals("read_screen", readScr.action);
+    }
+}

@@ -9,4 +9,5 @@
         <item name="android:windowActionModeOverlay">true</item>
     </style>
     <string name="accessibility_description">Optional, explicit spoken or typed commands for Back, Home, scrolling, writing in non-sensitive editable fields and safe taps in supported apps. Optional Send in supported chats only after a separate spoken request. Explicit in-app search on recognized search fields. No autonomous actions, password access, or collection of screen content.</string>
+    <string name="aqeel_accessibility_desc">Optional explicit voice and chat commands via AQEEL AI Phone Control: open apps, scroll, read visible screen elements, tap controls, type in non-sensitive fields, and assist with WhatsApp/SMS delivery. Never reads passwords, OTPs, or banking apps.</string>
 </resources>
